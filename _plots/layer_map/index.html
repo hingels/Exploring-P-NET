@@ -173,14 +173,14 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
       </select></label>
       <label class="slider" for="s-lw">Line width <input type="range" id="s-lw" min="0" max="1" step="0.05" value="1"> <output id="o-lw" for="s-lw">1.00 ×</output></label>
       <label><input type="checkbox" id="s-fade" checked> Fade edges in layers with many edges</label>
-      <label class="c-dead"><input type="checkbox" id="s-dead"> Hide nodes with no inputs or no outputs <span class="count" id="c-dead"></span></label>
+      <label class="c-dead"><input type="checkbox" id="s-dead"> Hide nodes with no path from any gene or no path to the output <span class="count" id="c-dead"></span></label>
       <label class="c-trivial"><input type="checkbox" id="s-trivial"> Hide trivial nodes <span class="count" id="c-trivial"></span></label>
       <label class="c-repeat"><input type="checkbox" id="s-repeats" checked> Mark repeated nodes and link their instances <span class="count" id="c-rep"></span></label>
       <label class="slider" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="0.5"> <output id="o-arc" for="s-arc">0.50 × chord</output></label>
       <label class="c-multi"><input type="checkbox" id="s-multi"> Mark nodes with more than one parent <span class="count" id="c-multi"></span></label>
       <label class="c-added"><input type="checkbox" id="s-added" checked> Highlight what the bug fix adds <span class="count" id="c-added"></span></label>
       <label class="c-dropped"><input type="checkbox" id="s-dropped"> Show relations P-NET's masks drop <span class="count" id="c-dropped"></span></label>
-      <p class="help">Equally spaced per layer spreads each layer evenly over the full height. Equally spaced throughout the plot gives every layer the same spacing and lines up the layers' centroids, leaving nodes with no inputs or no outputs out of the centroid. Not equally spaced places each pathway at the average height of its children. A trivial node is a node outside the first and last columns with exactly one input and one output. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one, and each pair of instances gets an arc. The arc center offset sets the shape of both the repeated-node arcs and the dashed dropped-relation arcs. The bug-fix highlight marks the nodes and edges that the trained model lacks. Fading makes each layer's edges more transparent the more edges it has, so the 15,651 gene-to-pathway edges don't turn into a solid block. Dropped Reactome relations come from the human hierarchy P-NET was built from: in P-NET's layers, a dashed arc, with an arrow from parent to child, where both pathways are in the network, and a diamond on a pathway whose relation leads to a pathway the network leaves out because it sits deeper than level 5. Select a marked pathway to list them. Relations between two pathways in the network count as edges everywhere: for trivial nodes, multiple parents, missing inputs or outputs, and the ancestor and descendant trace. P-NET's masks are the 0/1 matrices that decide which weights exist between consecutive layers; a relation they drop has no weight anywhere in the network. The Network setting offers three alternatives to P-NET's layers. The two longest-route choices keep P-NET's construction (padding copies, edges only between neighboring columns) but put each pathway at its longest route from the top instead of its shortest, the smallest change that makes every relation point down. A pathway's copies reach down to one level above its deepest child, and a child connects to the copy just above it. "P-NET's pathways, moved to extra levels" keeps P-NET's 1,939 pathways and its gene connections and adds the 17 relations its masks drop between them; 38 pathways move, and the network needs 7 levels instead of 5. "All pathways" also removes the five-level limit: all 2,222 human pathways in 12 levels, genes attached to leaf pathways as in P-NET, and every Reactome relation as an edge, including the 317 P-NET's masks drop. "Topological generations" builds a different network from the same genes and pathways. It has one node per pathway (padding copies merged) and an edge for every gene membership and every Reactome relation between pathways in the network, including the 17 the masks drop. Each node goes in the first column to the right of all its children (its topological generation), with genes alone in the first column, so every edge runs from a child on the left to a parent on the right, possibly across several columns.</p>
+      <p class="help">Equally spaced per layer spreads each layer evenly over the full height. Equally spaced throughout the plot gives every layer the same spacing and lines up the layers' centroids, leaving nodes with no inputs or no outputs out of the centroid. Not equally spaced places each pathway at the average height of its children. A trivial node is a node outside the first and last columns with exactly one input and one output. Light orange marks every pathway with no path from any gene and every node with no path to the output (the last column, or the top-level pathways in the topological generations). That covers nodes with no inputs or no outputs and everything that only connects to them; these nodes and their edges are hidden together. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one, and each pair of instances gets an arc. The arc center offset sets the shape of both the repeated-node arcs and the dashed dropped-relation arcs. The bug-fix highlight marks the nodes and edges that the trained model lacks. Fading makes each layer's edges more transparent the more edges it has, so the 15,651 gene-to-pathway edges don't turn into a solid block. Dropped Reactome relations come from the human hierarchy P-NET was built from: in P-NET's layers, a dashed arc, with an arrow from parent to child, where both pathways are in the network, and a diamond on a pathway whose relation leads to a pathway the network leaves out because it sits deeper than level 5. Select a marked pathway to list them. Relations between two pathways in the network count as edges everywhere: for trivial nodes, multiple parents, missing inputs or outputs, and the ancestor and descendant trace. P-NET's masks are the 0/1 matrices that decide which weights exist between consecutive layers; a relation they drop has no weight anywhere in the network. The Network setting offers three alternatives to P-NET's layers. The two longest-route choices keep P-NET's construction (padding copies, edges only between neighboring columns) but put each pathway at its longest route from the top instead of its shortest, the smallest change that makes every relation point down. A pathway's copies reach down to one level above its deepest child, and a child connects to the copy just above it. "P-NET's pathways, moved to extra levels" keeps P-NET's 1,939 pathways and its gene connections and adds the 17 relations its masks drop between them; 38 pathways move, and the network needs 7 levels instead of 5. "All pathways" also removes the five-level limit: all 2,222 human pathways in 12 levels, genes attached to leaf pathways as in P-NET, and every Reactome relation as an edge, including the 317 P-NET's masks drop. "Topological generations" builds a different network from the same genes and pathways. It has one node per pathway (padding copies merged) and an edge for every gene membership and every Reactome relation between pathways in the network, including the 17 the masks drop. Each node goes in the first column to the right of all its children (its topological generation), with genes alone in the first column, so every edge runs from a child on the left to a parent on the right, possibly across several columns.</p>
     </fieldset>
     <div class="explorer">
       <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
@@ -304,10 +304,29 @@ function makeGraph(spec, dr) {
   }
   // node classes, counting every edge (including Reactome relations the masks drop)
   const deg = (a, l, i) => a[l][i].length;
-  const dead = names.map((nm, l) => nm.map((_, i) => spec.layered
+  let dead = names.map((nm, l) => nm.map((_, i) => spec.layered
     ? (l < L - 1 && deg(out, l, i) === 0) || (l > 0 && deg(inn, l, i) === 0)  // P-NET: every layer but the last feeds the next
     : (l === 0 ? deg(out, l, i) === 0 : deg(inn, l, i) === 0)));               // re-layered: genes need a parent, pathways a child
   const trivial = names.map((nm, l) => nm.map((_, i) => l > 0 && l < L - 1 && deg(out, l, i) === 1 && deg(inn, l, i) === 1));
+  // Detached nodes: a pathway with no path from any gene, or any node with no path to the output (P-NET-style
+  // networks: the last layer; topological generations: the top-level pathways). Two searches, each started from all
+  // seeds at once, so every node is checked in one pass over the edges. This includes every node with no inputs or
+  // no outputs (dead0) and every chain of nodes that only leads to such nodes.
+  const reach = (seeds, adj, lo, ix) => {
+    const mark = names.map(n => new Uint8Array(n.length)), stack = [];
+    for (const [l, i] of seeds) { mark[l][i] = 1; stack.push([l, i]); }
+    while (stack.length) {
+      const [l, i] = stack.pop();
+      for (const k of adj[l][i]) { const nl = E[k + lo], ni = E[k + ix]; if (!mark[nl][ni]) { mark[nl][ni] = 1; stack.push([nl, ni]); } }
+    }
+    return mark;
+  };
+  const fromGenes = reach(names[0].map((_, i) => [0, i]), out, 2, 3);
+  const outputs = [];
+  names.forEach((n, l) => n.forEach((_, i) => { if (spec.layered ? l === L - 1 : (l > 0 && out[l][i].length === 0)) outputs.push([l, i]); }));
+  const toOutput = reach(outputs, inn, 0, 1);
+  const dead0 = dead;
+  dead = names.map((n, l) => n.map((_, i) => (l > 0 && !fromGenes[l][i]) || !toOutput[l][i]));
   const multi = names.map((nm, l) => nm.map((_, i) => deg(out, l, i) > 1));
   // repeated: the same Reactome pathway in more than one layer (only the layered network has copies)
   const byId = new Map();
@@ -315,7 +334,7 @@ function makeGraph(spec, dr) {
   const groups = [...byId.values()].filter(g => g.length > 1);
   const rep = names.map(n => new Array(n.length).fill(null));
   groups.forEach(g => g.forEach(([l, i]) => rep[l][i] = g));
-  const G = { L, layered: spec.layered, arcs: !!spec.arcs, LN: spec.layerNames, LD: spec.layerDesc, names, ids, E, out, inn, order, rank, dead, trivial, multi,
+  const G = { L, layered: spec.layered, arcs: !!spec.arcs, LN: spec.layerNames, LD: spec.layerDesc, names, ids, E, out, inn, order, rank, dead, dead0, fromGenes, toOutput, trivial, multi,
     groups, rep, addedNode: spec.addedNode, refs: spec.refs, posById, geneIdx };
   G.dropped = buildDropped(dr, posById, !!spec.arcs);
   return G;
@@ -390,7 +409,7 @@ function init(d, dr) {
 
 function updateCounts() {
   const sum = a => a.reduce((s, row) => s + row.filter(Boolean).length, 0);
-  $('c-dead').textContent = fmt(sum(G.dead)) + ' nodes';
+  $('c-dead').textContent = `${fmt(sum(G.dead))} nodes (${fmt(sum(G.dead0))} with no inputs or no outputs)`;
   $('c-trivial').textContent = fmt(sum(G.trivial)) + ' nodes';
   $('c-multi').textContent = fmt(sum(G.multi)) + ' nodes';
   const inst = G.groups.reduce((s, g) => s + g.length, 0), pairs = G.groups.reduce((s, g) => s + g.length * (g.length - 1) / 2, 0);
@@ -414,10 +433,11 @@ function rebuild() {
     const l = E[k], a = E[k + 1], m0 = E[k + 2], b = E[k + 3], f = E[k + 4];
     if (G.arcs && (f & XREL)) continue;
     if (!vis[l][a]) continue;
-    if (vis[m0][b]) e.push(l, a, m0, b, ((G.trivial[l][a] || G.trivial[m0][b]) ? 1 : 0) | (f & (ADDED | XREL)));
+    if (vis[m0][b]) e.push(l, a, m0, b, ((G.trivial[l][a] || G.trivial[m0][b]) ? 1 : 0) | ((G.dead[l][a] || G.dead[m0][b]) ? 8 : 0) | (f & (ADDED | XREL)));
     else if (S.hideTrivial && G.trivial[m0][b]) {
-      let m = m0, t = b, kind = 1 | (f & (ADDED | XREL));
-      while (G.trivial[m][t]) { const k2 = G.out[m][t][0]; kind |= E[k2 + 4] & (ADDED | XREL); m = E[k2 + 2]; t = E[k2 + 3]; }
+      let m = m0, t = b, kind = 1 | (f & (ADDED | XREL)) | (G.dead[l][a] ? 8 : 0);
+      while (G.trivial[m][t]) { if (G.dead[m][t]) kind |= 8; const k2 = G.out[m][t][0]; kind |= E[k2 + 4] & (ADDED | XREL); m = E[k2 + 2]; t = E[k2 + 3]; }
+      if (G.dead[m][t]) kind |= 8;
       if (vis[m][t]) e.push(l, a, m, t, kind);
     }
   }
@@ -459,7 +479,7 @@ function rebuild() {
   }
   const sorted = G.names.map((_, l) => { const idx = byY(l); return { idx, ys: Float64Array.from(idx, i => y[l][i]) }; });
   const baseCount = new Array(L).fill(0);
-  for (let k = 0; k < edges.length; k += 5) if (!(edges[k + 4] & 1)) baseCount[edges[k]]++;
+  for (let k = 0; k < edges.length; k += 5) if (!(edges[k + 4] & 9)) baseCount[edges[k]]++;
   D = { vis, edges, y, sorted, baseCount };
 }
 
@@ -596,8 +616,8 @@ function fit(text, maxW) {
 }
 
 // ---------- drawing ----------
-// 0 ordinary, 1 trivial, 2 added by the fix, 3 dropped relation shown as an edge (re-layered view)
-const edgeClass = kind => (S.added && (kind & ADDED)) ? 2 : (S.dropped && (kind & XREL)) ? 3 : (kind & 1) ? 1 : 0;
+// 0 ordinary, 1 trivial, 2 added by the fix, 3 dropped relation shown as an edge, 4 touches a node with no inputs or outputs
+const edgeClass = kind => (S.added && (kind & ADDED)) ? 2 : (S.dropped && (kind & XREL)) ? 3 : (kind & 8) ? 4 : (kind & 1) ? 1 : 0;
 function lines(w) { if (S.lw <= 0) return false; ctx.lineWidth = w * S.lw; return true; }
 function arrowHeads(heads) { // [x, y, unit tangent x, unit tangent y], centered on (x, y)
   const len = 5 + 4 * S.lw, half = 2.5 + 2 * S.lw;
@@ -646,6 +666,8 @@ function draw() {
   }
   ctx.strokeStyle = colors.trivial; ctx.globalAlpha = 0.6;
   if (lines(0.9)) strokeClass(1, -1);
+  ctx.strokeStyle = colors.dead; ctx.globalAlpha = 0.55;
+  if (lines(0.9)) strokeClass(4, -1);
   ctx.strokeStyle = colors.added; ctx.globalAlpha = 0.75;
   if (S.added && lines(1)) strokeClass(2, -1);
   // re-layered view: the relations P-NET's masks drop are ordinary edges here, dashed, arrow from parent to child
@@ -718,7 +740,7 @@ function draw() {
     for (let a = a0; a < a1; a++) {
       const i = idx[a], y = sy(ys[a]), tr = inTrace(l, i);
       const isAdded = S.added && G.addedNode[l][i];
-      ctx.fillStyle = tr ? colors.accent : isAdded ? colors.added : G.trivial[l][i] ? colors.trivial : G.dead[l][i] ? colors.dead : colors.muted;
+      ctx.fillStyle = tr ? colors.accent : isAdded ? colors.added : G.dead[l][i] ? colors.dead : G.trivial[l][i] ? colors.trivial : colors.muted;
       const rr = tr || isAdded || G.trivial[l][i] ? Math.max(r, 1.6) : r;
       ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
       const inner = isSel(l, i) || (S.repeats && G.rep[l][i]);
@@ -785,6 +807,7 @@ cv.addEventListener('pointermove', e => {
     if (h.l > 0) tags.push(G.ids[h.l][h.i]);
     if (G.addedNode[h.l][h.i]) tags.push('added by the bug fix');
     if (G.trivial[h.l][h.i]) tags.push('trivial');
+    if (G.dead[h.l][h.i]) tags.push((G.dead0[h.l][h.i] ? 'no inputs or no outputs' : (h.l > 0 && !G.fromGenes[h.l][h.i]) ? 'no path from any gene' : 'no path to the output'));
     if (G.rep[h.l][h.i]) tags.push(G.rep[h.l][h.i].length + ' instances');
     if (G.multi[h.l][h.i]) tags.push(G.out[h.l][h.i].length + ' parents');
     const drs = G.dropped.byNode.get(KEY(h.l, h.i));
@@ -868,7 +891,7 @@ function renderInspector() {
   if (G.trivial[l][i]) tags.push('<span class="tag t-trivial">trivial node</span>');
   if (grp) tags.push(`<span class="tag t-repeat">repeated node · ${grp.length - 1} repeat${grp.length > 2 ? 's' : ''}</span>`);
   if (G.multi[l][i]) tags.push(`<span class="tag t-multi">${parents.length} parents</span>`);
-  if (G.dead[l][i]) tags.push('<span class="tag t-dead">no inputs or no outputs</span>');
+  if (G.dead[l][i]) tags.push(`<span class="tag t-dead">${(G.dead0[l][i] ? 'no inputs or no outputs' : (l > 0 && !G.fromGenes[l][i]) ? 'no path from any gene' : 'no path to the output')}</span>`);
   if (tags.length) html += `<div class="tags">${tags.join('')}</div>`;
   if (!D.vis[l][i]) html += '<p class="note">Hidden by the current view settings.</p>';
   html += '<dl class="kv">';
@@ -914,7 +937,7 @@ function updateLegend() {
   const set = (id, show, text) => { const el = document.getElementById(id); el.hidden = !show; if (text) el.querySelector('.lg-text').textContent = text; };
   const anyLines = S.lw > 0;
   set('lg-trace', !!sel);
-  set('lg-dead', !S.hideDead);
+  set('lg-dead', !S.hideDead, anyLines ? 'no path from any gene or no path to the output, and its edges' : 'no path from any gene or no path to the output');
   set('lg-trivial', !S.hideTrivial || anyLines, S.hideTrivial ? 'edge replacing a chain of trivial nodes' : anyLines ? 'trivial node and its edges' : 'trivial node');
   set('lg-repeat', S.repeats && !!G && G.groups.length > 0, anyLines ? 'repeated node, with arcs between instances' : 'repeated node');
   set('lg-multi', S.multi);
