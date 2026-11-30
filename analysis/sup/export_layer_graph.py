@@ -179,8 +179,81 @@ spans = [pos[p][0] - pos[c][0] for c, p in kept | extra]
 print('re-layered: generation sizes', [len(g) for g in gens], '| edges', len(kept | extra),
       '(%d relations the masks drop)' % len(extra), '| longest edge spans', max(spans), 'columns')
 
+# ---------- longest-route networks: P-NET's layered construction (padding copies, edges only between
+# neighboring columns), but each pathway sits at its longest route from the top within the chosen set of
+# pathways, which is the smallest change of levels under which every relation points down a level or more.
+# Each pathway has a chain of padding copies reaching down to one level above its deepest child (or to the
+# deepest pathway level if it gets genes); a child connects to the copy one level above it. Every Reactome
+# relation between the chosen pathways becomes an edge; the ones P-NET's masks drop are flagged.
+dropped_rel = {(p, c) for p, c in reactome} - {(p, c) for c, p in kept}  # relations P-NET's (patched) masks drop
+
+
+def longest_route_network(pathways, gene_links, label):
+    """pathways: the pathway ids to include; gene_links: {pathway: genes} for the pathways that get genes."""
+    rel = [(p, c) for p, c in sorted(reactome) if p in pathways and c in pathways]
+    hn = nx.DiGraph()
+    hn.add_nodes_from(pathways)
+    hn.add_edges_from(rel)
+    assert nx.is_directed_acyclic_graph(hn)
+    lvl = {}
+    for n in nx.topological_sort(hn):
+        lvl[n] = 1 + max((lvl[q] for q in hn.predecessors(n)), default=0)
+    lmax = max(lvl.values())
+    deepest = {q: max([lvl[c] for c in hn.successors(q)] + ([lmax + 1] if q in gene_links else [])) for q in hn}
+    assert all(deepest[q] > lvl[q] for q in hn), 'a pathway with neither children nor genes'
+    col = lambda level: lmax + 1 - level  # column 0 = genes, column lmax = top-level pathways
+    cols = [list(genes)] + [[] for _ in range(lmax)]
+    for q in hn:
+        for v in range(lvl[q], deepest[q]):  # the pathway itself, then its padding copies
+            cols[col(v)].append(q)
+    for j in range(1, lmax + 1):
+        cols[j].sort()
+    at = [{n: i for i, n in enumerate(c)} for c in cols]
+    edges_, xrel_ = [[] for _ in range(lmax)], [[] for _ in range(lmax)]
+
+    def link(lower_col, child, parent, flag=False):
+        pair = (at[lower_col][child], at[lower_col + 1][parent])
+        edges_[lower_col].extend(pair)
+        if flag:
+            xrel_[lower_col].extend(pair)
+    for q, gs in sorted(gene_links.items()):
+        for g in gs:
+            link(0, g, q)
+    for q in hn:
+        for v in range(lvl[q] + 1, deepest[q]):  # copy at level v -> instance at level v - 1
+            link(col(v), q, q)
+    for q, c in rel:
+        link(col(lvl[c]), c, q, (q, c) in dropped_rel)
+    moved = sum(1 for q in pathways if q in depth_in_pnet and lvl[q] != depth_in_pnet[q])
+    print(label + ': deepest level', lmax, '| column sizes', [len(c) for c in cols],
+          '| edges', sum(len(e) // 2 for e in edges_), '| relations P-NET drops:', sum(len(x) // 2 for x in xrel_),
+          '| pathways at a different level than in P-NET:', moved)
+    return {'names': [cols[0]] + [[id2name.get(q, q) for q in c] for c in cols[1:]],
+            'ids': [[]] + cols[1:], 'edges': edges_, 'xrel': xrel_}
+
+
+gene_set = set(genes)
+depth_in_pnet = {}  # level from the top (1 = top-level) of each pathway's highest instance in P-NET's network
+for l, m in enumerate(patched, start=1):
+    for q in m['upper']:
+        depth_in_pnet[q] = N_LEVELS + 1 - l
+# all human pathways, no level limit; as in P-NET, only leaf pathways' gene sets are used
+all_pathways = {q for pair in reactome for q in pair}
+has_child = {q for q, c in reactome}
+genes_of = pg.groupby('group')['gene'].apply(set).to_dict()
+longest = longest_route_network(all_pathways, {q: sorted(genes_of.get(q, set()) & gene_set) for q in all_pathways - has_child},
+                                'longest route, all pathways')
+# P-NET's pathways and gene connections, moved to extra levels only where a relation between them requires it
+pnet_gene_links = {}
+for g, q in kept:
+    if g in gene_set:
+        pnet_gene_links.setdefault(q, set()).add(g)
+for q in patched[0]['upper']:  # every pathway P-NET pads down to the genes keeps that link, even without genes
+    pnet_gene_links.setdefault(q, set())
+extended = longest_route_network(present, {q: sorted(v) for q, v in pnet_gene_links.items()}, 'longest route, P-NET pathways')
+
 with open(OUT, 'w') as f:
-    json.dump({'names': names, 'ids': ids, 'edges': edges,
+    json.dump({'names': names, 'ids': ids, 'edges': edges, 'longest': longest, 'extended': extended,
                'added': {'nodes': added_nodes, 'edges': added_edges},
                'original': {'sizes': [len(genes)] + [len(x['upper']) for x in original],
                             'edges': [len(x['edges']) for x in original]},
