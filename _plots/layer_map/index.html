@@ -1,0 +1,662 @@
+<title>P-NET Layer Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a lab-notebook column (summary figure, then counts table) followed by a full-width explorer: canvas of the real masks beside a node inspector. */
+:root {
+  --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3;
+  --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 36px; }
+h1, h2 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: .005em; }
+h1 { font-size: 2.1rem; line-height: 1.15; }
+h2 { font-size: 1.35rem; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font-family: var(--f-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 10px; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mono, td.n, th.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.lede { color: var(--muted); }
+.lede strong { color: var(--ink); font-weight: 600; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+figcaption { color: var(--muted); font-size: .9rem; max-width: 80ch; }
+.scroll { overflow-x: auto; }
+svg.arch { width: 100%; min-width: 760px; height: auto; color: var(--ink); display: block; }
+svg.arch text { font-family: var(--f-mono); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .88rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; font-size: .78rem; color: var(--muted); letter-spacing: .02em; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+tfoot td { font-weight: 600; border-bottom: none; }
+.note { font-size: .88rem; color: var(--muted); }
+
+/* explorer */
+.explorer { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .explorer { grid-template-columns: minmax(0, 1fr); } }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.search { position: relative; flex: 1 1 240px; min-width: 0; }
+.search input { width: 100%; box-sizing: border-box; font: inherit; font-size: .92rem; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.results { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-height: 320px; overflow: auto; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.results button, .list button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: .86rem; padding: 6px 10px; cursor: pointer; align-items: baseline; }
+.results button:hover, .results button:focus-visible, .list button:hover, .list button:focus-visible { background: var(--band); outline: none; }
+.chip { font-family: var(--f-mono); font-size: .7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; flex: none; }
+.btn { font: inherit; font-size: .85rem; padding: 6px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.canvas-box { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; touch-action: none; }
+canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .8rem; padding: 4px 8px; border-radius: 4px; max-width: 320px; z-index: 4; }
+.status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: .9rem; padding: 24px; text-align: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.inspector { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: 720px; overflow: auto; }
+.inspector h3 { margin: 0; font-family: var(--f-display); font-size: 1.1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.inspector a { color: var(--accent); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: .84rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.list h4 { margin: 8px 0 4px; font-size: .76rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.list button { padding: 4px 6px; }
+.settings { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin: 0; padding: 10px 14px 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; min-width: 0; }
+.settings legend { font-size: .76rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; padding: 0 4px; }
+.settings label { display: inline-flex; align-items: center; gap: 7px; font-size: .86rem; cursor: pointer; min-width: 0; flex-wrap: wrap; }
+.settings input[type="checkbox"], .settings input[type="range"] { accent-color: var(--accent); }
+.settings input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings .count { font-family: var(--f-mono); font-size: .74rem; color: var(--muted); }
+.settings .slider input { width: 140px; }
+.settings .slider input:disabled + output { opacity: .5; }
+.settings output { font-family: var(--f-mono); font-size: .78rem; color: var(--muted); min-width: 8ch; }
+.settings .help { flex-basis: 100%; font-size: .8rem; color: var(--muted); margin: 0; max-width: none; }
+.sq { width: 9px; height: 9px; border: 1.5px solid; display: inline-block; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .74rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; }
+.t-trivial { color: var(--trivial); } .t-repeat { color: var(--repeat); } .t-dead { color: var(--dead); }
+.flag { font-size: .82rem; color: var(--dead); border-left: 3px solid var(--dead); padding-left: 8px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">P-NET · prostate cancer · 5 hidden Reactome layers</div>
+    <h1>P-NET Layer Map</h1>
+    <p class="lede">The trained model has <strong>27,687 inputs</strong> (9,229 genes × mutation, deletion, amplification) feeding a gene layer and five pathway layers.
+      Of the dense connections between them, <strong>18,712 survive the Reactome mask</strong>. With biases and the six side heads, that comes to <strong>71,009 trainable parameters</strong>.
+      All counts and edges below come from the repository's model code run against its data bundle. They match the parameter counts in the saved model summary exactly.</p>
+  </header>
+
+  <section>
+    <h2>Layer by layer</h2>
+    <figure>
+      <div class="scroll">
+      <svg class="arch" viewBox="0 0 1120 400" role="img" aria-label="P-NET architecture: 27,687 inputs feed 9,229 gene nodes three at a time, then pathway layers of 1,387, 1,066, 447, 147 and 26 nodes joined by 15,651, 1,396, 1,070, 447 and 148 masked edges. Each layer also feeds its own one-unit output head, and the six heads are averaged into the prediction.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+        </defs>
+        <g id="arch-bands"></g>
+        <g id="arch-cols"></g>
+        <g id="arch-heads"></g>
+      </svg>
+      </div>
+      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. Every hidden layer also has its own side head, Dense(1) plus sigmoid, trained with loss weights 2, 7, 20, 54, 148 and 400. The reported prediction is the mean of the six heads. The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>), but nothing connects it to the model's outputs, so it is not part of the network.</figcaption>
+    </figure>
+
+    <div class="scroll">
+    <table>
+      <thead><tr>
+        <th>Layer</th><th>Nodes represent</th><th class="n">Nodes</th><th class="n">Masked weights</th><th class="n">Biases</th><th class="n">Layer params</th><th class="n">Dense equivalent</th><th class="n">Kept</th><th class="n">Side head params</th>
+      </tr></thead>
+      <tbody>
+        <tr><td class="mono">inputs</td><td>gene × {mutation, deletion, amplification}</td><td class="n">27,687</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+        <tr><td class="mono">h0</td><td>genes (Diagonal: exactly 3 inputs each)</td><td class="n">9,229</td><td class="n">27,687</td><td class="n">9,229</td><td class="n">36,916</td><td class="n">255,523,323</td><td class="n">0.011%</td><td class="n">9,230</td></tr>
+        <tr><td class="mono">h1</td><td>Reactome pathways, level 5 (most specific)</td><td class="n">1,387</td><td class="n">15,651</td><td class="n">1,387</td><td class="n">17,038</td><td class="n">12,800,623</td><td class="n">0.122%</td><td class="n">1,388</td></tr>
+        <tr><td class="mono">h2</td><td>Reactome pathways, level 4</td><td class="n">1,066</td><td class="n">1,396</td><td class="n">1,066</td><td class="n">2,462</td><td class="n">1,478,542</td><td class="n">0.094%</td><td class="n">1,067</td></tr>
+        <tr><td class="mono">h3</td><td>Reactome pathways, level 3</td><td class="n">447</td><td class="n">1,070</td><td class="n">447</td><td class="n">1,517</td><td class="n">476,502</td><td class="n">0.225%</td><td class="n">448</td></tr>
+        <tr><td class="mono">h4</td><td>Reactome pathways, level 2</td><td class="n">147</td><td class="n">447</td><td class="n">147</td><td class="n">594</td><td class="n">65,709</td><td class="n">0.680%</td><td class="n">148</td></tr>
+        <tr><td class="mono">h5</td><td>Reactome top-level pathways</td><td class="n">26</td><td class="n">148</td><td class="n">26</td><td class="n">174</td><td class="n">3,822</td><td class="n">3.872%</td><td class="n">27</td></tr>
+      </tbody>
+      <tfoot><tr><td>Total</td><td></td><td class="n">12,302 hidden</td><td class="n">46,399</td><td class="n">12,302</td><td class="n">58,701</td><td class="n">270,348,521</td><td class="n">0.017%</td><td class="n">12,308</td></tr></tfoot>
+    </table>
+    </div>
+    <p class="note">Model total: 58,701 + 12,308 = <span class="mono">71,009</span> parameters. Activations are tanh, with dropout 0.5 after h0 and 0.1 after h1–h4. Genes with no Reactome annotation get no extra "unknown" node (<span class="mono">add_unk_genes = False</span>). Reactome nodes that sit fewer than five levels deep are padded with copies of themselves so every branch reaches h1. That is why one pathway name can appear in several layers.</p>
+    <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias.</p>
+  </section>
+
+  <section>
+    <h2>Every node and edge</h2>
+    <p class="lede">Each column is one layer. Genes are evenly spaced and grouped under their pathways. Each pathway sits at the average height of its children, so edges stay short. The amber block at the bottom of h0 is the genes with no pathway. Hover for a node's full Reactome name. Click a node to trace its ancestors and descendants. Scroll or use the buttons to zoom, and drag to pan; names appear once nodes are far enough apart.</p>
+    <div class="toolbar">
+      <div class="search">
+        <input id="q" type="search" placeholder="Find a gene or pathway (e.g. AR, TP53, DNA Repair)" autocomplete="off" aria-label="Find a gene or pathway">
+        <div class="results" id="results" hidden></div>
+      </div>
+      <button class="btn" id="zin" type="button">Zoom in</button>
+      <button class="btn" id="zout" type="button">Zoom out</button>
+      <button class="btn" id="zsel" type="button">Fit selection</button>
+      <button class="btn" id="zall" type="button">Show all</button>
+    </div>
+    <fieldset class="settings">
+      <legend>View settings</legend>
+      <label><input type="checkbox" id="s-equal"> Space nodes equally</label>
+      <label><input type="checkbox" id="s-dead"> Hide nodes with no inputs or no outputs <span class="count" id="c-dead"></span></label>
+      <label><input type="checkbox" id="s-trivial"> Hide trivial nodes <span class="count" id="c-trivial"></span></label>
+      <label><input type="checkbox" id="s-repeats" checked> Mark repeated nodes and link their instances <span class="count" id="c-rep"></span></label>
+      <label class="slider" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="0.5"> <output id="o-arc" for="s-arc">0.50 × chord</output></label>
+      <p class="help">A trivial node is an h1–h4 node with exactly one input and one output. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one. Each pair of instances gets an arc. With equal spacing, every layer uses the same spacing and the layers' centroids line up. Nodes with no inputs or no outputs are left out of the centroid.</p>
+    </fieldset>
+    <div class="explorer">
+      <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+        <div class="canvas-box" id="box">
+          <canvas id="cv" aria-label="Interactive map of all P-NET nodes and masked edges"></canvas>
+          <div class="tip" id="tip" hidden></div>
+          <div class="status" id="status">Loading 12,302 nodes and 18,712 edges…</div>
+        </div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--muted)"></i>node</span>
+          <span><i class="sw" style="background:var(--accent)"></i>selected node, its ancestors and descendants</span>
+          <span><i class="sw" style="background:var(--dead)"></i>no input edges or no output edges</span>
+          <span><i class="sw" style="background:var(--trivial)"></i>trivial node and its edges</span>
+          <span><i class="sq" style="color:var(--repeat)"></i>repeated node, with arcs between instances</span>
+        </div>
+      </div>
+      <aside class="inspector" id="insp" aria-live="polite"></aside>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+// ---------- static architecture figure ----------
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const cols = [
+  { name: 'inputs', sub: 'gene × 3 data types', n: 27687, params: null },
+  { name: 'h0', sub: 'genes', n: 9229, params: 36916 },
+  { name: 'h1', sub: 'pathways · level 5', n: 1387, params: 17038 },
+  { name: 'h2', sub: 'pathways · level 4', n: 1066, params: 2462 },
+  { name: 'h3', sub: 'pathways · level 3', n: 447, params: 1517 },
+  { name: 'h4', sub: 'pathways · level 2', n: 147, params: 594 },
+  { name: 'h5', sub: 'top-level pathways', n: 26, params: 174 },
+];
+const links = [['27,687 edges', '3 per gene'], ['15,651 edges', '0.12% dense'], ['1,396 edges', '0.09% dense'], ['1,070 edges', '0.22% dense'], ['447 edges', '0.68% dense'], ['148 edges', '3.9% dense']];
+const heads = [['o1', '9,230', 2], ['o2', '1,388', 7], ['o3', '1,067', 20], ['o4', '448', 54], ['o5', '148', 148], ['o6', '27', 400]];
+const fmt = n => n.toLocaleString('en-US');
+const cx = i => 70 + i * 150, CY = 150, BW = 36, hgt = n => 26 * Math.log10(n);
+const gB = document.getElementById('arch-bands'), gC = document.getElementById('arch-cols'), gH = document.getElementById('arch-heads');
+cols.forEach((c, i) => {
+  const h = hgt(c.n);
+  if (i < cols.length - 1) {
+    const h2 = hgt(cols[i + 1].n), x1 = cx(i) + BW / 2, x2 = cx(i + 1) - BW / 2;
+    gB.appendChild(el('polygon', { points: `${x1},${CY - h / 2} ${x2},${CY - h2 / 2} ${x2},${CY + h2 / 2} ${x1},${CY + h / 2}`, fill: 'var(--band)' }));
+    const mx = (x1 + x2) / 2;
+    gB.appendChild(el('text', { x: mx, y: CY - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, links[i][0]));
+    gB.appendChild(el('text', { x: mx, y: CY + 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, links[i][1]));
+  }
+  gC.appendChild(el('text', { x: cx(i), y: 52, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)', 'font-weight': 500 }, c.name));
+  gC.appendChild(el('text', { x: cx(i), y: 70, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.sub));
+  gC.appendChild(el('rect', { x: cx(i) - BW / 2, y: CY - h / 2, width: BW, height: h, rx: 3, fill: i === 0 ? 'var(--muted)' : 'var(--accent)' }));
+  gC.appendChild(el('text', { x: cx(i), y: 228, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n)));
+  gC.appendChild(el('text', { x: cx(i), y: 244, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.params ? fmt(c.params) + ' params' : 'nodes'));
+  if (i > 0) {
+    const hd = heads[i - 1];
+    gH.appendChild(el('line', { x1: cx(i), y1: 252, x2: cx(i), y2: 268, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
+    gH.appendChild(el('circle', { cx: cx(i), cy: 284, r: 14, fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.2 }));
+    gH.appendChild(el('text', { x: cx(i), y: 288, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)' }, hd[0]));
+    gH.appendChild(el('text', { x: cx(i) + 20, y: 282, 'font-size': 10, fill: 'var(--muted)' }, hd[1] + ' p'));
+    gH.appendChild(el('text', { x: cx(i) + 20, y: 295, 'font-size': 10, fill: 'var(--muted)' }, 'loss w ' + hd[2]));
+    gH.appendChild(el('line', { x1: cx(i), y1: 298, x2: cx(i), y2: 350, stroke: 'currentColor', 'stroke-width': 1.2 }));
+  }
+});
+gH.appendChild(el('line', { x1: cx(1), y1: 350, x2: 1004, y2: 350, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
+gH.appendChild(el('rect', { x: 1006, y: 328, width: 106, height: 44, rx: 5, fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
+gH.appendChild(el('text', { x: 1059, y: 346, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'prediction'));
+gH.appendChild(el('text', { x: 1059, y: 362, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'mean(o1…o6)'));
+gH.appendChild(el('text', { x: cx(1), y: 342, 'font-size': 10, fill: 'var(--muted)' }, 'each head: Dense(1) + sigmoid'));
+
+// ---------- explorer ----------
+const LAYERS = ['h0', 'h1', 'h2', 'h3', 'h4', 'h5'];
+const LDESC = ['gene', 'pathway · level 5', 'pathway · level 4', 'pathway · level 3', 'pathway · level 2', 'top-level pathway'];
+const cv = document.getElementById('cv'), box = document.getElementById('box'), tip = document.getElementById('tip');
+const statusEl = document.getElementById('status'), insp = document.getElementById('insp');
+const ctx = cv.getContext('2d');
+let G = null, D = null, view = { k: 1, c: 0.5 }, sel = null, hover = null, colors = {};
+const TOP = 44, BOT = 12;
+const S = { equal: false, hideDead: false, hideTrivial: false, repeats: true, arcF: 0.5 };
+
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ['ink', 'muted', 'accent', 'dead', 'edge', 'panel', 'line', 'trivial', 'repeat']) colors[k] = s.getPropertyValue('--' + k).trim();
+}
+
+fetch('pnet_graph.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(init)
+  .catch(e => { statusEl.textContent = 'The node data (pnet_graph.json) did not load: ' + e.message + '. Reload the page to try again.'; });
+
+function init(d) {
+  const L = d.names.length;
+  const up = [], down = [];
+  for (let l = 0; l < L; l++) { up.push(d.names[l].map(() => [])); down.push(d.names[l].map(() => [])); }
+  d.edges.forEach((E, l) => { for (let j = 0; j < E.length; j += 2) { up[l][E[j]].push(E[j + 1]); down[l + 1][E[j + 1]].push(E[j]); } });
+  // gene order: walk down from the top-level pathways so genes are grouped under their pathways
+  const rank = [], order = [];
+  for (let l = L - 1; l >= 0; l--) {
+    const n = d.names[l].length, idx = [...Array(n).keys()];
+    const key = idx.map(i => l === L - 1 ? 0 : (up[l][i].length ? Math.min(...up[l][i].map(p => rank[l + 1][p])) : Infinity));
+    idx.sort((a, b) => (key[a] === key[b] ? 0 : key[a] < key[b] ? -1 : 1) || d.names[l][a].localeCompare(d.names[l][b]));
+    order[l] = idx; rank[l] = new Int32Array(n); idx.forEach((i, r) => rank[l][i] = r);
+  }
+  // dead: no input edges or no output edges (h0 always has its 3 inputs; h5 always feeds its head)
+  const dead = d.names.map((nm, l) => nm.map((_, i) => (l < L - 1 && up[l][i].length === 0) || (l > 0 && down[l][i].length === 0)));
+  // trivial: not in the first or last layer, exactly one input and one output
+  const trivial = d.names.map((nm, l) => nm.map((_, i) => l > 0 && l < L - 1 && up[l][i].length === 1 && down[l][i].length === 1));
+  // repeated: the same Reactome pathway in more than one layer
+  const byId = new Map();
+  for (let l = 1; l < L; l++) d.ids[l].forEach((id, i) => { if (!byId.has(id)) byId.set(id, []); byId.get(id).push([l, i]); });
+  const groups = [...byId.values()].filter(g => g.length > 1);
+  const rep = d.names.map(n => new Array(n.length).fill(null));
+  groups.forEach(g => g.forEach(([l, i]) => rep[l][i] = g));
+  G = { L, names: d.names, ids: d.ids, edges: d.edges, up, down, rank, order, dead, trivial, groups, rep };
+  statusEl.hidden = true;
+  const sum = a => a.reduce((s, row) => s + row.filter(Boolean).length, 0);
+  document.getElementById('c-dead').textContent = fmt(sum(dead)) + ' nodes';
+  document.getElementById('c-trivial').textContent = fmt(sum(trivial)) + ' nodes';
+  const inst = groups.reduce((s, g) => s + g.length, 0), pairs = groups.reduce((s, g) => s + g.length * (g.length - 1) / 2, 0);
+  document.getElementById('c-rep').textContent = `${fmt(groups.length)} pathways, ${fmt(inst)} instances, ${fmt(inst - groups.length)} repeats, ${fmt(pairs)} arcs`;
+  readColors(); computeTrace(); rebuild(); resize();
+  const ar = d.names[0].indexOf('AR');
+  select(0, ar >= 0 ? ar : 0, false);
+}
+
+// ---------- display graph and layout for the current settings ----------
+function rebuild() {
+  const L = G.L;
+  const vis = G.names.map((n, l) => Uint8Array.from(n, (_, i) => ((S.hideDead && G.dead[l][i]) || (S.hideTrivial && G.trivial[l][i])) ? 0 : 1));
+  // edges as [fromLayer, from, toLayer, to, kind]; kind 1 = touches a trivial node, or replaces a chain of them
+  const e = [];
+  G.edges.forEach((E, l) => {
+    for (let j = 0; j < E.length; j += 2) {
+      const a = E[j], b = E[j + 1];
+      if (!vis[l][a]) continue;
+      if (vis[l + 1][b]) e.push(l, a, l + 1, b, (G.trivial[l][a] || G.trivial[l + 1][b]) ? 1 : 0);
+      else if (S.hideTrivial && G.trivial[l + 1][b]) {
+        let m = l + 1, t = b;
+        while (m < L - 1 && G.trivial[m][t]) { t = G.up[m][t][0]; m++; }
+        if (vis[m][t]) e.push(l, a, m, t, 1);
+      }
+    }
+  });
+  const edges = Int32Array.from(e);
+  const ch = G.names.map(n => n.map(() => [])), pa = G.names.map(n => n.map(() => []));
+  for (let k = 0; k < edges.length; k += 5) { ch[edges[k + 2]][edges[k + 3]].push(edges[k], edges[k + 1]); pa[edges[k]][edges[k + 1]].push(edges[k + 2], edges[k + 3]); }
+
+  // default layout: visible genes evenly spaced; each pathway at the mean height of its children,
+  // or of its parents when it has no children
+  const y = G.names.map(n => new Float64Array(n.length).fill(NaN));
+  const genes = G.order[0].filter(i => vis[0][i]);
+  genes.forEach((i, k) => y[0][i] = (k + 0.5) / genes.length);
+  for (let l = 1; l < L; l++) for (let i = 0; i < y[l].length; i++) {
+    if (!vis[l][i]) continue;
+    const c = ch[l][i];
+    if (c.length) { let s = 0; for (let m = 0; m < c.length; m += 2) s += y[c[m]][c[m + 1]]; y[l][i] = s / (c.length / 2); }
+  }
+  for (let l = L - 1; l >= 1; l--) for (let i = 0; i < y[l].length; i++) {
+    if (!vis[l][i] || !Number.isNaN(y[l][i])) continue;
+    const p = pa[l][i]; let s = 0, n = 0;
+    for (let m = 0; m < p.length; m += 2) { const v = y[p[m]][p[m + 1]]; if (!Number.isNaN(v)) { s += v; n++; } }
+    y[l][i] = n ? s / n : 0.5;
+  }
+  const byY = l => [...Array(y[l].length).keys()].filter(i => vis[l][i]).sort((a, b) => (y[l][a] - y[l][b]) || (a - b));
+
+  if (S.equal) {
+    // one spacing for every layer (the largest layer fills the height); centroids aligned,
+    // with the centroid ignoring nodes that have no inputs or no outputs
+    const lists = G.names.map((_, l) => byY(l));
+    const maxN = Math.max(1, ...lists.map(x => x.length)), s = 1 / maxN;
+    const centroidRank = l => { let t = 0, n = 0; lists[l].forEach((i, r) => { if (!G.dead[l][i]) { t += r; n++; } }); return n ? t / n : (lists[l].length - 1) / 2; };
+    const big = lists.findIndex(x => x.length === maxN);
+    const C = s / 2 + centroidRank(big) * s;
+    lists.forEach((idx, l) => { const c = centroidRank(l); idx.forEach((i, r) => y[l][i] = C + (r - c) * s); });
+  }
+  const sorted = G.names.map((_, l) => { const idx = byY(l); return { idx, ys: Float64Array.from(idx, i => y[l][i]) }; });
+  const baseCount = new Array(L).fill(0);
+  for (let k = 0; k < edges.length; k += 5) if (!edges[k + 4]) baseCount[edges[k]]++;
+  D = { vis, edges, y, sorted, baseCount };
+}
+
+// geometry
+let W = 0, H = 0, colX = [], gap = 0;
+function resize() {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const right = Math.min(170, W * 0.22);
+  gap = (W - 24 - right) / 5;
+  colX = LAYERS.map((_, l) => 18 + l * gap);
+  draw();
+}
+const PH = () => H - TOP - BOT;
+const yn = (l, i) => D.y[l][i];
+function lowerBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; }
+const sy = v => TOP + PH() / 2 + (v - view.c) * view.k * PH();
+const inv = y => (y - TOP - PH() / 2) / (view.k * PH()) + view.c;
+
+// selection trace (on the full graph)
+let isA = null, isD = null;
+function computeTrace() {
+  isA = G.names.map(n => new Uint8Array(n.length)); isD = G.names.map(n => new Uint8Array(n.length));
+  if (!sel) return;
+  let fr = [sel.i];
+  for (let l = sel.l; l < G.L - 1; l++) { const nx = new Set(); fr.forEach(i => G.up[l][i].forEach(p => { if (!isA[l + 1][p]) { isA[l + 1][p] = 1; nx.add(p); } })); fr = [...nx]; }
+  fr = [sel.i];
+  for (let l = sel.l; l > 0; l--) { const nx = new Set(); fr.forEach(i => G.down[l][i].forEach(c => { if (!isD[l - 1][c]) { isD[l - 1][c] = 1; nx.add(c); } })); fr = [...nx]; }
+}
+const isSel = (l, i) => sel && sel.l === l && sel.i === i;
+const inTrace = (l, i) => isSel(l, i) || isA[l][i] || isD[l][i];
+
+const labelCache = new Map();
+function fit(text, maxW) {
+  const key = text + '|' + Math.round(maxW);
+  if (labelCache.has(key)) return labelCache.get(key);
+  let t = text;
+  if (ctx.measureText(t).width > maxW) {
+    let lo = 0, hi = t.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(t.slice(0, m) + '…').width <= maxW) lo = m; else hi = m - 1; }
+    t = lo > 0 ? t.slice(0, lo) + '…' : '';
+  }
+  if (labelCache.size > 20000) labelCache.clear();
+  labelCache.set(key, t); return t;
+}
+
+// circular arc between two screen points; its center sits f × chord from the chord's midpoint
+function arcBetween(x1, y1, x2, y2, f) {
+  const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy);
+  if (d < 0.5) return false;
+  let nx = -dy / d, ny = dx / d;
+  if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; } // center below the chord, so arcs bow upward
+  const cx = (x1 + x2) / 2 + nx * f * d, cy = (y1 + y2) / 2 + ny * f * d;
+  const r = Math.hypot(d / 2, f * d);
+  if (cy + r < TOP - 4 || cy - r > H) return false;
+  const a1 = Math.atan2(y1 - cy, x1 - cx), a2 = Math.atan2(y2 - cy, x2 - cx);
+  let delta = a2 - a1;
+  while (delta > Math.PI) delta -= 2 * Math.PI;
+  while (delta <= -Math.PI) delta += 2 * Math.PI;
+  ctx.moveTo(x1, y1);
+  ctx.arc(cx, cy, r, a1, a2, delta < 0);
+  return true;
+}
+
+function draw() {
+  if (!G || !D || !W) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = colors.panel; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+  LAYERS.forEach((nm, l) => {
+    ctx.font = '500 12px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillStyle = colors.ink; ctx.fillText(nm, colX[l] - 4, 18);
+    ctx.fillStyle = colors.muted; ctx.font = '11px "IBM Plex Mono", ui-monospace, monospace';
+    const shown = D.sorted[l].idx.length, total = G.names[l].length;
+    ctx.fillText((shown < total ? fmt(shown) + ' of ' : '') + fmt(total) + (l === 0 ? ' genes' : ''), colX[l] - 4, 33);
+  });
+  ctx.save(); ctx.beginPath(); ctx.rect(0, TOP - 4, W, H - TOP + 4); ctx.clip();
+  const ytop = TOP - 4, ybot = H, E = D.edges;
+  const ex0 = l => colX[l] + 2, ex1 = l => colX[l] - 2;
+  const off = (y0, y1) => (y0 < ytop && y1 < ytop) || (y0 > ybot && y1 > ybot);
+  // ordinary edges, one translucent pass per source layer
+  ctx.strokeStyle = colors.edge; ctx.lineWidth = 0.6;
+  for (let l = 0; l < G.L - 1; l++) {
+    if (!D.baseCount[l]) continue;
+    ctx.globalAlpha = Math.max(0.035, Math.min(0.45, 220 / D.baseCount[l] * Math.sqrt(view.k)));
+    ctx.beginPath();
+    for (let k = 0; k < E.length; k += 5) {
+      if (E[k] !== l || E[k + 4]) continue;
+      const y0 = sy(yn(l, E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
+      if (off(y0, y1)) continue;
+      ctx.moveTo(ex0(l), y0); ctx.lineTo(ex1(E[k + 2]), y1);
+    }
+    ctx.stroke();
+  }
+  // edges into and out of trivial nodes (or replacing a hidden chain of them)
+  ctx.strokeStyle = colors.trivial; ctx.lineWidth = 0.9; ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  for (let k = 0; k < E.length; k += 5) {
+    if (!E[k + 4]) continue;
+    const y0 = sy(yn(E[k], E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
+    if (off(y0, y1)) continue;
+    ctx.moveTo(ex0(E[k]), y0); ctx.lineTo(ex1(E[k + 2]), y1);
+  }
+  ctx.stroke();
+  // arcs between every pair of visible instances of a repeated node
+  if (S.repeats) {
+    ctx.strokeStyle = colors.repeat; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (const g of G.groups) {
+      const v = g.filter(([l, i]) => D.vis[l][i]);
+      for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) {
+        const [l1, i1] = v[p], [l2, i2] = v[q];
+        arcBetween(colX[l1], sy(yn(l1, i1)), colX[l2], sy(yn(l2, i2)), S.arcF);
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // the selected node's ancestors and descendants
+  if (sel) {
+    ctx.strokeStyle = colors.accent; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    for (let k = 0; k < E.length; k += 5) {
+      const l0 = E[k], a = E[k + 1], l1 = E[k + 2], b = E[k + 3];
+      const onUp = (isSel(l0, a) || isA[l0][a]) && isA[l1][b];
+      const onDown = isD[l0][a] && (isSel(l1, b) || isD[l1][b]);
+      if (onUp || onDown) { ctx.moveTo(ex0(l0), sy(yn(l0, a))); ctx.lineTo(ex1(l1), sy(yn(l1, b))); }
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // nodes
+  ctx.textBaseline = 'middle';
+  for (let l = 0; l < G.L; l++) {
+    const { idx, ys } = D.sorted[l];
+    const a0 = Math.max(0, lowerBound(ys, inv(ytop)) - 1), a1 = Math.min(idx.length, lowerBound(ys, inv(ybot)) + 1);
+    const visible = a1 - a0;
+    const r = Math.max(0.9, Math.min(3.5, PH() / Math.max(1, visible) * 0.38));
+    const x = colX[l], maxW = (l < G.L - 1 ? gap : W - x) - 14;
+    const showAll = visible * 12 <= PH();
+    for (let a = a0; a < a1; a++) {
+      const i = idx[a], y = sy(ys[a]), tr = inTrace(l, i);
+      ctx.fillStyle = tr ? colors.accent : G.trivial[l][i] ? colors.trivial : G.dead[l][i] ? colors.dead : colors.muted;
+      const rr = tr || G.trivial[l][i] ? Math.max(r, 1.6) : r;
+      ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      if (S.repeats && G.rep[l][i] && !isSel(l, i)) { ctx.strokeStyle = colors.repeat; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10); }
+      if (isSel(l, i)) { ctx.strokeStyle = colors.accent; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10); }
+    }
+    if (maxW <= 20) continue;
+    const taken = [];
+    const free = y => { for (const t of taken) if (Math.abs(t - y) < 12) return false; return true; };
+    const put = (i, y, strong) => {
+      ctx.fillStyle = strong ? colors.ink : colors.muted;
+      ctx.font = (isSel(l, i) ? '600 ' : '') + '11px "IBM Plex Sans", system-ui, sans-serif';
+      ctx.fillText(fit(G.names[l][i], maxW), x + 7, y); taken.push(y);
+    };
+    for (let a = a0; a < a1; a++) {
+      const i = idx[a], y = sy(ys[a]);
+      if ((isSel(l, i) || (hover && hover.l === l && hover.i === i)) && free(y)) put(i, y, true);
+    }
+    if (sel) for (let a = a0; a < a1; a++) { const i = idx[a], y = sy(ys[a]); if (inTrace(l, i) && free(y)) put(i, y, true); }
+    if (showAll || l > 0) for (let a = a0; a < a1; a++) { const i = idx[a], y = sy(ys[a]); if (!inTrace(l, i) && (showAll || !sel) && free(y)) put(i, y, false); }
+  }
+  ctx.restore();
+}
+
+// hit testing against visible nodes
+function hit(px, py) {
+  if (!G || !D || py < TOP - 4) return null;
+  let l = -1;
+  for (let k = G.L - 1; k >= 0; k--) if (px >= colX[k] - 8) { l = k; break; }
+  if (l < 0) return null;
+  if (px > colX[l] + (l < G.L - 1 ? gap - 10 : W - colX[l])) return null;
+  const { idx, ys } = D.sorted[l], k = lowerBound(ys, inv(py));
+  let best = -1, bd = Infinity;
+  for (const a of [k - 1, k]) if (a >= 0 && a < ys.length) { const dd = Math.abs(sy(ys[a]) - py); if (dd < bd) { bd = dd; best = a; } }
+  if (best < 0 || bd > 8) return null;
+  return { l, i: idx[best] };
+}
+
+// interaction
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, c: view.c, moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  if (drag) {
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 3 || Math.abs(e.clientX - drag.x) > 3) drag.moved = true;
+    if (drag.moved) { view.c = clampC(drag.c - dy / (view.k * PH())); tip.hidden = true; draw(); return; }
+  }
+  const h = hit(px, py);
+  if ((h && (!hover || h.l !== hover.l || h.i !== hover.i)) || (!h && hover)) { hover = h; draw(); }
+  if (h) {
+    tip.hidden = false;
+    const tags = [LAYERS[h.l]];
+    if (h.l > 0) tags.push(G.ids[h.l][h.i]);
+    if (G.trivial[h.l][h.i]) tags.push('trivial');
+    if (G.rep[h.l][h.i]) tags.push(G.rep[h.l][h.i].length + ' instances');
+    tip.textContent = G.names[h.l][h.i] + '  ·  ' + tags.join(' · ');
+    const tx = Math.min(px + 14, W - tip.offsetWidth - 6), ty = py + 16 + tip.offsetHeight > H ? py - tip.offsetHeight - 8 : py + 16;
+    tip.style.left = Math.max(6, tx) + 'px'; tip.style.top = ty + 'px';
+  } else tip.hidden = true;
+});
+cv.addEventListener('pointerup', e => {
+  const r = cv.getBoundingClientRect();
+  if (drag && !drag.moved) { const h = hit(e.clientX - r.left, e.clientY - r.top); if (h) select(h.l, h.i, false); }
+  drag = null;
+});
+cv.addEventListener('pointerleave', () => { tip.hidden = true; if (hover) { hover = null; draw(); } });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  zoomAt(e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
+}, { passive: false });
+function clampC(c) { const half = 0.5 / view.k; return Math.min(1 - half + 0.02, Math.max(half - 0.02, c)); }
+function zoomAt(py, f) {
+  const before = inv(py);
+  view.k = Math.min(600, Math.max(1, view.k * f));
+  view.c = clampC(view.c + before - inv(py));
+  if (view.k === 1) view.c = 0.5;
+  draw();
+}
+document.getElementById('zin').onclick = () => zoomAt(TOP + PH() / 2, 2);
+document.getElementById('zout').onclick = () => zoomAt(TOP + PH() / 2, 0.5);
+document.getElementById('zall').onclick = () => { view = { k: 1, c: 0.5 }; draw(); };
+document.getElementById('zsel').onclick = () => fitSelection();
+function fitSelection() {
+  if (!sel) return;
+  let lo = Infinity, hi = -Infinity;
+  const take = (l, i) => { if (!D.vis[l][i]) return; const v = yn(l, i); lo = Math.min(lo, v); hi = Math.max(hi, v); };
+  for (let l = 0; l <= sel.l; l++) G.names[l].forEach((_, i) => { if (inTrace(l, i)) take(l, i); });
+  if (sel.l < G.L - 1) G.up[sel.l][sel.i].forEach(p => take(sel.l + 1, p));
+  if (!Number.isFinite(lo)) return;
+  const span = Math.max(hi - lo, 40 / Math.max(...D.sorted.map(s => s.idx.length)));
+  view.k = Math.min(600, Math.max(1, 0.85 / span));
+  view.c = clampC((lo + hi) / 2);
+  draw();
+}
+
+function select(l, i, zoom) {
+  sel = { l, i }; computeTrace(); renderInspector();
+  if (zoom) fitSelection(); else draw();
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderInspector() {
+  const { l, i } = sel, name = G.names[l][i];
+  const parents = l < G.L - 1 ? G.up[l][i] : [], children = l > 0 ? G.down[l][i] : [];
+  let nGenes = 0; isD[0].forEach(v => nGenes += v);
+  let nTop = 0; isA[G.L - 1].forEach(v => nTop += v);
+  const id = l > 0 ? G.ids[l][i] : null, grp = G.rep[l][i];
+  let html = `<div class="eyebrow">${LAYERS[l]} · ${LDESC[l]}</div><h3>${esc(name)}</h3>`;
+  const tags = [];
+  if (G.trivial[l][i]) tags.push('<span class="tag t-trivial">trivial node</span>');
+  if (grp) tags.push(`<span class="tag t-repeat">repeated node · ${grp.length - 1} repeat${grp.length > 2 ? 's' : ''}</span>`);
+  if (G.dead[l][i]) tags.push('<span class="tag t-dead">no inputs or no outputs</span>');
+  if (tags.length) html += `<div class="tags">${tags.join('')}</div>`;
+  if (!D.vis[l][i]) html += '<p class="note">Hidden by the current view settings.</p>';
+  html += '<dl class="kv">';
+  if (id) html += `<dt>Reactome ID</dt><dd><a href="https://reactome.org/content/detail/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a></dd>`;
+  html += `<dt>Incoming weights</dt><dd>${l === 0 ? '3 (mutation, deletion, amplification)' : children.length}</dd>`;
+  html += `<dt>Bias</dt><dd>1</dd>`;
+  html += `<dt>Outgoing edges</dt><dd>${parents.length} to ${l < G.L - 1 ? LAYERS[l + 1] : '-'} + 1 to head o${l + 1}</dd>`;
+  if (l > 0) html += `<dt>Genes below</dt><dd>${fmt(nGenes)}</dd>`;
+  if (l < G.L - 1) html += `<dt>Top-level pathways above</dt><dd>${nTop}</dd>`;
+  html += '</dl>';
+  if (l < G.L - 1 && parents.length === 0) html += `<div class="flag">No edge into ${LAYERS[l + 1]}. This node reaches the prediction only through head o${l + 1}.</div>`;
+  if (l > 0 && children.length === 0) html += `<div class="flag">No input edges from ${LAYERS[l - 1]}. Its output is constant (tanh of its bias).</div>`;
+  const btn = (ll, j) => `<button type="button" data-l="${ll}" data-i="${j}"><span class="chip">${LAYERS[ll]}</span><span>${esc(G.names[ll][j])}</span></button>`;
+  const list = (title, ll, arr) => {
+    if (!arr.length) return '';
+    const sorted = [...arr].sort((a, b) => G.names[ll][a].localeCompare(G.names[ll][b]));
+    return `<div class="list"><h4>${title} (${fmt(arr.length)})</h4>` + sorted.slice(0, 300).map(j => btn(ll, j)).join('') + (sorted.length > 300 ? `<p class="note">+${fmt(sorted.length - 300)} more</p>` : '') + '</div>';
+  };
+  if (grp) html += `<div class="list"><h4>Instances (${grp.length})</h4>` + grp.map(([ll, j]) => btn(ll, j)).join('') + '</div>';
+  if (l === 0) html += `<div class="list"><h4>Inputs (3)</h4><p class="note mono" style="padding:4px 6px">${esc(name)}_mut_important<br>${esc(name)}_cnv_del<br>${esc(name)}_cnv_amp</p></div>`;
+  html += list('Parents in ' + (LAYERS[l + 1] || ''), l + 1, parents);
+  html += list('Children in ' + (LAYERS[l - 1] || ''), l - 1, children);
+  insp.innerHTML = html;
+}
+insp.addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) select(+b.dataset.l, +b.dataset.i, true); });
+
+// view settings
+const sEqual = document.getElementById('s-equal'), sDead = document.getElementById('s-dead'), sTriv = document.getElementById('s-trivial');
+const sRep = document.getElementById('s-repeats'), sArc = document.getElementById('s-arc'), oArc = document.getElementById('o-arc');
+function readSettings() {
+  S.equal = sEqual.checked; S.hideDead = sDead.checked; S.hideTrivial = sTriv.checked;
+  S.repeats = sRep.checked; S.arcF = +sArc.value;
+  sArc.disabled = !S.repeats;
+  oArc.textContent = S.arcF.toFixed(2) + ' × chord';
+}
+readSettings();
+[sEqual, sDead, sTriv].forEach(c => c.addEventListener('change', () => { readSettings(); if (G) { rebuild(); if (sel) renderInspector(); draw(); } }));
+sRep.addEventListener('change', () => { readSettings(); draw(); });
+sArc.addEventListener('input', () => { readSettings(); draw(); });
+
+// search
+const q = document.getElementById('q'), results = document.getElementById('results');
+let hits = [];
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase();
+  if (!G || s.length < 1) { results.hidden = true; return; }
+  const out = [];
+  for (let l = 0; l < G.L; l++) G.names[l].forEach((nm, i) => {
+    const a = nm.toLowerCase(), id = l > 0 ? G.ids[l][i].toLowerCase() : '';
+    let score = -1;
+    if (a === s || id === s) score = 0; else if (a.startsWith(s)) score = 1; else if (a.includes(s) || (id && id.includes(s))) score = 2;
+    if (score >= 0) out.push([score, nm.length, l, i]);
+  });
+  out.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  hits = out.slice(0, 40);
+  results.innerHTML = hits.length ? hits.map(([, , l, i]) => `<button type="button" data-l="${l}" data-i="${i}"><span class="chip">${LAYERS[l]}</span><span>${esc(G.names[l][i])}</span></button>`).join('')
+    : '<p class="note" style="padding:8px 10px;margin:0">No gene or pathway matches that text.</p>';
+  results.hidden = false;
+});
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && hits.length) { select(hits[0][2], hits[0][3], true); results.hidden = true; } if (e.key === 'Escape') results.hidden = true; });
+results.addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { select(+b.dataset.l, +b.dataset.i, true); results.hidden = true; } });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) results.hidden = true; });
+
+// theme + resize
+new ResizeObserver(() => resize()).observe(box);
+const retheme = () => { readColors(); draw(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (document.fonts) document.fonts.ready.then(() => { labelCache.clear(); draw(); });
+})();
+</script>
