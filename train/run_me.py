@@ -3,7 +3,9 @@ from os.path import join, dirname, realpath
 current_dir = dirname(realpath(__file__))
 sys.path.insert(0, dirname(current_dir))
 import os
+import argparse
 import imp
+import inspect
 import logging
 import random
 import timeit
@@ -18,6 +20,31 @@ from pipeline.crossvalidation_pipeline import CrossvalidationPipeline
 from pipeline.LeaveOneOut_pipeline import LeaveOneOutPipeline
 
 os.environ['KMP_DUPLICATE_LIB_OK'] = 'True'
+
+parser = argparse.ArgumentParser(description='Train and evaluate the experiments listed in params_file_list.')
+parser.add_argument('--fix-terminal-pathways', action='store_true',
+                    help='build P-NET with the fix in data/pathways/reactome.py: a Reactome pathway whose only '
+                         'children are at the same level or above becomes a leaf (it gets genes) instead of '
+                         'vanishing from the network or becoming a node with no inputs. Results are written to '
+                         'log folders with the suffix _fix_terminal_pathways.')
+args = parser.parse_args()
+FIX_SUFFIX = '_fix_terminal_pathways'
+
+
+def enable_fix_terminal_pathways(models):
+    # turn the fix on for every model whose build function supports it (P-NET builders);
+    # it is stored in the model's parameters, so saved models rebuild with the same structure
+    if isinstance(models, dict):
+        models = [models]
+    n = 0
+    for m in models:
+        p = m.get('params') if isinstance(m, dict) else None
+        build_fn = p.get('build_fn') if isinstance(p, dict) else None
+        if build_fn is not None and 'fix_terminal_pathways' in inspect.getargspec(build_fn).args:
+            p['model_params']['fix_terminal_pathways'] = True
+            n += 1
+    return n
+
 
 random_seed = 234
 random.seed(random_seed)
@@ -93,13 +120,19 @@ params_file_list.append('./pnet/onsplit_average_reg_10_tanh_large_testing')
 
 for params_file in params_file_list:
     log_dir = join(PROSTATE_LOG_PATH, params_file)
-    log_dir = log_dir
+    if args.fix_terminal_pathways:
+        log_dir = log_dir + FIX_SUFFIX
     set_logging(log_dir)
     params_file = join(POSTATE_PARAMS_PATH, params_file)
     logging.info('random seed %d' % random_seed)
     params_file_full = params_file + '.py'
     print params_file_full
     params = imp.load_source(params_file, params_file_full)
+    if args.fix_terminal_pathways:
+        n_fixed = enable_fix_terminal_pathways(params.models)
+        logging.info('fix_terminal_pathways enabled for %d model(s)' % n_fixed)
+        if n_fixed == 0:
+            logging.warning('--fix-terminal-pathways has no effect on %s: none of its models are P-NET' % params_file)
 
     DebugFolder(log_dir)
     if params.pipeline['type'] == 'one_split':

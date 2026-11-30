@@ -24,9 +24,25 @@ def add_edges(G, node, n_levels):
     return G
 
 
-def complete_network(G, n_leveles=4):
+def get_terminal_pathways(sub_graph):
+    # Pathways that become leaves (they get genes, and are padded with copies down to the
+    # deepest level): those with no child exactly one level below them. Reactome can list a
+    # child at the same level as its parent or above it, when a shorter route through another
+    # parent reaches it; such links never give a pathway a child in the next layer.
+    depth = dict(nx.single_source_shortest_path_length(sub_graph, 'root'))
+    return [n for n in sub_graph.nodes() if n != 'root' and
+            not any(depth[s] == depth[n] + 1 for s in sub_graph.successors(n))]
+
+
+def complete_network(G, n_leveles=4, fix_terminal_pathways=False):
     sub_graph = nx.ego_graph(G, 'root', radius=n_leveles)
-    terminal_nodes = [n for n, d in sub_graph.out_degree() if d == 0]
+    if fix_terminal_pathways:
+        terminal_nodes = get_terminal_pathways(sub_graph)
+    else:
+        # original behavior: a pathway with any child inside the sub-graph is not a leaf, even if
+        # that child is at the same level or above. Such a pathway never gets genes: at the deepest
+        # level it disappears from the network, above it it becomes a node with no inputs.
+        terminal_nodes = [n for n, d in sub_graph.out_degree() if d == 0]
     distances = [len(nx.shortest_path(G, source='root', target=node)) for node in terminal_nodes]
     for node in terminal_nodes:
         distance = len(nx.shortest_path(sub_graph, source='root', target=node))
@@ -130,8 +146,8 @@ class ReactomeNetwork():
 
         return G
 
-    def get_completed_network(self, n_levels):
-        G = complete_network(self.netx, n_leveles=n_levels)
+    def get_completed_network(self, n_levels, fix_terminal_pathways=False):
+        G = complete_network(self.netx, n_leveles=n_levels, fix_terminal_pathways=fix_terminal_pathways)
         return G
 
     def get_completed_tree(self, n_levels):
@@ -139,17 +155,24 @@ class ReactomeNetwork():
         G = complete_network(G, n_leveles=n_levels)
         return G
 
-    def get_layers(self, n_levels, direction='root_to_leaf'):
+    def get_layers(self, n_levels, direction='root_to_leaf', fix_terminal_pathways=False):
         if direction == 'root_to_leaf':
-            net = self.get_completed_network(n_levels)
+            depth = n_levels
+            net = self.get_completed_network(n_levels, fix_terminal_pathways)
             layers = get_layers_from_net(net, n_levels)
         else:
-            net = self.get_completed_network(5)
+            depth = 5
+            net = self.get_completed_network(5, fix_terminal_pathways)
             layers = get_layers_from_net(net, 5)
             layers = layers[5 - n_levels:5]
 
         # get the last layer (genes level)
-        terminal_nodes = [n for n, d in net.out_degree() if d == 0]  # set of terminal pathways
+        if fix_terminal_pathways:
+            # every pathway (or padding copy) at the deepest level gets genes, including ones
+            # that also list a "child" at the same level or above
+            terminal_nodes = get_nodes_at_level(net, depth)
+        else:
+            terminal_nodes = [n for n, d in net.out_degree() if d == 0]  # set of terminal pathways
         # we need to find genes belonging to these pathways
         genes_df = self.reactome.pathway_genes
 

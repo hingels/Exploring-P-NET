@@ -108,7 +108,8 @@ def build_pnet(optimizer, w_reg, add_unk_genes=True, sparse=True, dropout=0.5, u
 def build_pnet2(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True, sparse=True, loss_weights=1.0, dropout=0.5,
                 use_bias=False, activation='tanh', loss='binary_crossentropy', data_params=None, n_hidden_layers=1,
                 direction='root_to_leaf', batch_normal=False, kernel_initializer='glorot_uniform', shuffle_genes=False,
-                attention=False, dropout_testing=False, non_neg=False, repeated_outcomes=True, sparse_first_layer=True):
+                attention=False, dropout_testing=False, non_neg=False, repeated_outcomes=True, sparse_first_layer=True,
+                fix_terminal_pathways=False):
     print data_params
     print 'n_hidden_layers', n_hidden_layers
     data = Data(**data_params)
@@ -154,8 +155,8 @@ def build_pnet2(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True, sparse=Tru
                                                      shuffle_genes=shuffle_genes,
                                                      attention=attention,
                                                      dropout_testing=dropout_testing,
-                                                     non_neg=non_neg
-
+                                                     non_neg=non_neg,
+                                                     fix_terminal_pathways=fix_terminal_pathways
                                                      )
 
     feature_names = feature_n
@@ -228,7 +229,7 @@ def build_pnet2_account_for(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True
                             direction='root_to_leaf', batch_normal=False, kernel_initializer='glorot_uniform',
                             shuffle_genes=False,
                             attention=False, dropout_testing=False, non_neg=False, repeated_outcomes=True,
-                            sparse_first_layer=True):
+                            sparse_first_layer=True, fix_terminal_pathways=False):
     print data_params
 
     data = Data(**data_params)
@@ -288,8 +289,8 @@ def build_pnet2_account_for(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True
                                                      shuffle_genes=shuffle_genes,
                                                      attention=attention,
                                                      dropout_testing=dropout_testing,
-                                                     non_neg=non_neg
-
+                                                     non_neg=non_neg,
+                                                     fix_terminal_pathways=fix_terminal_pathways
                                                      )
 
     feature_names = feature_n

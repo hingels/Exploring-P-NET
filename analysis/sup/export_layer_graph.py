@@ -1,4 +1,4 @@
-"""Export P-NET's exact layer connectivity, with Reactome names, as JSON.
+"""Export P-NET's layer connectivity, with Reactome names, as JSON for the layer map (_plots/layer_map).
 
 Python 3 re-implementation of the original (Python 2) layer construction:
 data_reader.combine (gene set), reactome.ReactomeNetwork.get_layers and
@@ -7,25 +7,34 @@ train/params/P1000/pnet/onsplit_average_reg_10_tanh_large_testing.py
 (mut_important + cnv_del + cnv_amp, union, coding genes only, 5 hidden layers,
 add_unk_genes=False). Only the data files' header rows are read.
 
-The result reproduces the trained model: layer sizes 9229, 1387, 1066, 447, 147, 26
-and 15651, 1396, 1070, 447, 148 masked edges (the parameter counts in the saved
-model summary, minus biases).
+The exported network is the patched one, i.e. what P-NET builds with
+`train/run_me.py --fix-terminal-pathways` (fix_terminal_pathways=True; see
+complete_network in data/pathways/reactome.py). The network the paper's model was trained
+with is built too, only to mark what the patch adds: nodes and edges that are not in it are
+listed under "added". Built without the patch, this code reproduces the trained model
+exactly: layer sizes 9229, 1387, 1066, 447, 147, 26 and 15651, 1396, 1070, 447, 148 masked
+edges (the parameter counts in the saved model summary, minus biases).
 
 Usage: python3 analysis/sup/export_layer_graph.py [DATABASE_DIR] [OUTPUT_JSON]
   DATABASE_DIR defaults to <repo>/_database (the extracted data bundle from the README)
   OUTPUT_JSON  defaults to pnet_graph.json in the current directory
 
 Output: {"names": [[...] per layer h0..h5], "ids": [[] for h0, Reactome IDs for h1..h5],
-         "edges": [[lower_idx, upper_idx, ...] flattened, one list per pair of adjacent layers]}
+         "edges": [[lower_idx, upper_idx, ...] flattened, one list per pair of adjacent layers],
+         "added": {"nodes": [[node_idx, ...] per layer], "edges": [[lower_idx, upper_idx, ...] per pair]},
+         "original": {"sizes": [...], "edges": [...]}}
 """
-import json, re, sys
+import argparse, json, re
 from os.path import abspath, dirname, join
 import networkx as nx
 import pandas as pd
 
 REPO = dirname(dirname(dirname(abspath(__file__))))
-DB = sys.argv[1] if len(sys.argv) > 1 else join(REPO, '_database')
-OUT = sys.argv[2] if len(sys.argv) > 2 else 'pnet_graph.json'
+ap = argparse.ArgumentParser(description='Export P-NET layer connectivity (patched network) with Reactome names as JSON.')
+ap.add_argument('database_dir', nargs='?', default=join(REPO, '_database'))
+ap.add_argument('output_json', nargs='?', default='pnet_graph.json')
+args = ap.parse_args()
+DB, OUT = args.database_dir, args.output_json
 R = join(DB, 'pathways', 'Reactome')
 N_LEVELS = 5
 
@@ -41,9 +50,9 @@ genes = sorted(cols)  # columns.levels[0] is sorted
 print('genes', len(genes), 'inputs', 3 * len(genes))
 
 # ---------- Reactome (same pandas defaults as the original: first line read as header)
-names = pd.read_csv(join(R, 'ReactomePathways.txt'), sep='\t')
-names.columns = ['reactome_id', 'pathway_name', 'species']
-id2name = dict(zip(names.reactome_id, names.pathway_name))
+names_df = pd.read_csv(join(R, 'ReactomePathways.txt'), sep='\t')
+names_df.columns = ['reactome_id', 'pathway_name', 'species']
+id2name = dict(zip(names_df.reactome_id, names_df.pathway_name))
 hier = pd.read_csv(join(R, 'ReactomePathwaysRelation.txt'), sep='\t')
 hier.columns = ['child', 'parent']
 rows = []
@@ -68,14 +77,6 @@ def add_edges(G, node, n):
         src = tgt
 
 
-sub = nx.ego_graph(net, 'root', radius=N_LEVELS).copy()
-terms = [n for n, d in sub.out_degree() if d == 0]
-for node in terms:
-    dist = len(nx.shortest_path(sub, source='root', target=node))
-    if dist <= N_LEVELS:
-        add_edges(sub, node, N_LEVELS - dist + 1)
-
-
 def nodes_at(netw, d):
     s = set(nx.ego_graph(netw, 'root', radius=d))
     if d >= 1:
@@ -83,47 +84,60 @@ def nodes_at(netw, d):
     return list(s)
 
 
-layers = []
-for i in range(N_LEVELS):
-    dct = {}
-    for n in nodes_at(sub, i):
-        dct[re.sub('_copy.*', '', n)] = [re.sub('_copy.*', '', x) for x in sub.successors(n)]
-    layers.append(dct)
-terms = [n for n, d in sub.out_degree() if d == 0]
-gl = {}
-for p in terms:
-    pn = re.sub('_copy.*', '', p)
-    gl[pn] = pg[pg['group'] == pn]['gene'].unique()
-layers.append(gl)
+def build(fix):
+    """Masks between consecutive layers (genes first), as P-NET builds them with fix_terminal_pathways=fix."""
+    sub = nx.ego_graph(net, 'root', radius=N_LEVELS).copy()
+    if fix:
+        # a pathway is a leaf when no child sits exactly one level below it
+        depth = nx.single_source_shortest_path_length(sub, 'root')
+        leaves = [n for n in sub if n != 'root' and not any(depth[v] == depth[n] + 1 for v in sub.successors(n))]
+    else:
+        leaves = [n for n, d in sub.out_degree() if d == 0]
+    for node in leaves:
+        dist = len(nx.shortest_path(sub, source='root', target=node))
+        if dist <= N_LEVELS:
+            add_edges(sub, node, N_LEVELS - dist + 1)
+    layers = []
+    for i in range(N_LEVELS):
+        dct = {}
+        for n in nodes_at(sub, i):
+            dct[re.sub('_copy.*', '', n)] = [re.sub('_copy.*', '', x) for x in sub.successors(n)]
+        layers.append(dct)
+    # gene layer: every pathway at the deepest level with the fix, only those with no children without it
+    terms = nodes_at(sub, N_LEVELS) if fix else [n for n, d in sub.out_degree() if d == 0]
+    layers.append({re.sub('_copy.*', '', p): pg[pg['group'] == re.sub('_copy.*', '', p)]['gene'].unique() for p in terms})
+    # get_layer_maps (add_unk_genes=False): rows = lower layer, cols = upper layer
+    index, masks = list(genes), []
+    for layer in layers[::-1]:
+        pathways = sorted(layer.keys())  # sorted: set/dict order varies between runs
+        idx = set(index)
+        edges = [(c, p) for p in pathways for c in sorted(set(layer[p])) if c in idx]
+        masks.append({'lower': index, 'upper': pathways, 'edges': edges})
+        index = pathways
+    return masks[:-1]  # the last map (26 -> root) is not a layer in the model
 
-# ---------- get_layer_maps (add_unk_genes=False): rows = lower layer, cols = upper layer
-index = list(genes)
-masks = []
-for layer in layers[::-1]:
-    pathways = sorted(layer.keys())  # sorted: set/dict order varies between runs
-    edges = []
-    idx = set(index)
-    for p in pathways:
-        children = layer[p]
-        for c in sorted(set(children)):
-            if c in idx:
-                edges.append((c, p))
-    masks.append({'lower': index, 'upper': pathways, 'edges': edges})
-    index = pathways
 
-sizes = [len(genes)] + [len(m['upper']) for m in masks]
-print('layer sizes', sizes)
-print('edges per map', [len(m['edges']) for m in masks])
+original, patched = build(False), build(True)
+for label, m in (('original (trained model)', original), ('patched (exported)', patched)):
+    print(label, '| layer sizes', [len(genes)] + [len(x['upper']) for x in m], '| edges', [len(x['edges']) for x in m])
 
-# ---------- export (the last map, 26 -> root, is not a layer in the model)
-used = masks[:-1]
-names = [list(genes)] + [[id2name.get(p, p) for p in m['upper']] for m in used]
-ids = [[]] + [list(m['upper']) for m in used]
-edges = []
-for m in used:
+names = [list(genes)] + [[id2name.get(p, p) for p in m['upper']] for m in patched]
+ids = [[]] + [list(m['upper']) for m in patched]
+edges, added_edges = [], []
+added_nodes = [[]] + [[i for i, p in enumerate(m['upper']) if p not in set(o['upper'])] for m, o in zip(patched, original)]
+for m, o in zip(patched, original):
     lo = {n: i for i, n in enumerate(m['lower'])}
     up = {n: i for i, n in enumerate(m['upper'])}
     edges.append([v for a, b in m['edges'] for v in (lo[a], up[b])])
+    old = set(o['edges'])
+    added_edges.append([v for a, b in m['edges'] if (a, b) not in old for v in (lo[a], up[b])])
+for m, o in zip(patched, original):
+    assert set(o['edges']) <= set(m['edges']), 'the patch removed an edge'
+print('added nodes per layer', [len(x) for x in added_nodes], '| added edges per map', [len(x) // 2 for x in added_edges])
 with open(OUT, 'w') as f:
-    json.dump({'names': names, 'ids': ids, 'edges': edges}, f, separators=(',', ':'))
+    json.dump({'names': names, 'ids': ids, 'edges': edges,
+               'added': {'nodes': added_nodes, 'edges': added_edges},
+               'original': {'sizes': [len(genes)] + [len(x['upper']) for x in original],
+                            'edges': [len(x['edges']) for x in original]}},
+              f, separators=(',', ':'))
 print('wrote', OUT)

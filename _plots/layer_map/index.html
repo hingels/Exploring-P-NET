@@ -5,17 +5,17 @@
 /* Layout: a lab-notebook column (summary figure, then counts table) followed by a full-width explorer: canvas of the real masks beside a node inspector. */
 :root {
   --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3;
-  --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754;
+  --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754; --multi: #C02A68; --dropped: #6B7500; --added: #D23F14;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
-  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; color-scheme: dark } }
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
-  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; color-scheme: dark }
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; color-scheme: dark }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px;
@@ -85,7 +85,14 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .sq { width: 9px; height: 9px; border: 1.5px solid; display: inline-block; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { font-size: .74rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; }
-.t-trivial { color: var(--trivial); } .t-repeat { color: var(--repeat); } .t-dead { color: var(--dead); }
+.t-trivial, .c-trivial { color: var(--trivial); } .t-repeat, .c-repeat { color: var(--repeat); } .t-dead, .c-dead { color: var(--dead); } .t-multi, .c-multi { color: var(--multi); } .c-dropped { color: var(--dropped); } .t-added, .c-added { color: var(--added); }
+.dash { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
+.dia { width: 7px; height: 7px; border: 1.5px solid; transform: rotate(45deg); display: inline-block; margin: 0 2px; }
+.drow { display: flex; gap: 8px; align-items: baseline; font-size: .86rem; padding: 4px 6px; }
+.why { color: var(--muted); }
+.settings label[class*="c-"] .count { color: inherit; opacity: .8; }
+.settings select { font: inherit; font-size: .84rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
 .flag { font-size: .82rem; color: var(--dead); border-left: 3px solid var(--dead); padding-left: 8px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
@@ -133,12 +140,13 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
     </table>
     </div>
     <p class="note">Model total: 58,701 + 12,308 = <span class="mono">71,009</span> parameters. Activations are tanh, with dropout 0.5 after h0 and 0.1 after h1–h4. Genes with no Reactome annotation get no extra "unknown" node (<span class="mono">add_unk_genes = False</span>). Reactome nodes that sit fewer than five levels deep are padded with copies of themselves so every branch reaches h1. That is why one pathway name can appear in several layers.</p>
-    <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias.</p>
+    <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias. With the construction bug below fixed, 4,440 genes lack an edge into h1 and every h2 node has an input.</p>
+    <p class="note">The pathway layers keep 1,917 of the 2,245 human pathway-to-pathway relations in the Reactome release the model was built from (June–September 2018). 300 are lost because a pathway sits deeper than five levels, 17 because the child is at the same level as its parent or above it, and 11 because of a bug in the construction code. That bug also removes 10 pathways entirely and causes the 4 h2 nodes with no input. The bug can be fixed with <span class="mono">train/run_me.py --fix-terminal-pathways</span>. The fixed network keeps 1,928 relations and is the one shown in the map below.</p>
   </section>
 
   <section>
     <h2>Every node and edge</h2>
-    <p class="lede">Each column is one layer. Genes are evenly spaced and grouped under their pathways. Each pathway sits at the average height of its children, so edges stay short. The amber block at the bottom of h0 is the genes with no pathway. Hover for a node's full Reactome name. Click a node to trace its ancestors and descendants. Scroll or use the buttons to zoom, and drag to pan; names appear once nodes are far enough apart.</p>
+    <p class="lede">This map shows the network with the construction bug fixed, which is what <span class="mono">train/run_me.py --fix-terminal-pathways</span> builds. It has 11 more h1 nodes and 501 more edges than the trained model described above, highlighted in red-orange. Each column is one layer, with genes grouped under their pathways; the amber block at the bottom of h0 is the genes with no pathway. Hover for a node's full Reactome name. Click a node to trace its ancestors and descendants, and click the background to clear the selection. Scroll or use the buttons to zoom, hold Shift while scrolling to zoom horizontally, and drag to pan. Names appear once nodes are far enough apart.</p>
     <div class="toolbar">
       <div class="search">
         <input id="q" type="search" placeholder="Find a gene or pathway (e.g. AR, TP53, DNA Repair)" autocomplete="off" aria-label="Find a gene or pathway">
@@ -151,12 +159,21 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
     </div>
     <fieldset class="settings">
       <legend>View settings</legend>
-      <label><input type="checkbox" id="s-equal"> Space nodes equally</label>
-      <label><input type="checkbox" id="s-dead"> Hide nodes with no inputs or no outputs <span class="count" id="c-dead"></span></label>
-      <label><input type="checkbox" id="s-trivial"> Hide trivial nodes <span class="count" id="c-trivial"></span></label>
-      <label><input type="checkbox" id="s-repeats" checked> Mark repeated nodes and link their instances <span class="count" id="c-rep"></span></label>
-      <label class="slider" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="0.5"> <output id="o-arc" for="s-arc">0.50 × chord</output></label>
-      <p class="help">A trivial node is an h1–h4 node with exactly one input and one output. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one. Each pair of instances gets an arc. With equal spacing, every layer uses the same spacing and the layers' centroids line up. Nodes with no inputs or no outputs are left out of the centroid.</p>
+      <label for="s-spacing">Spacing <select id="s-spacing">
+        <option value="none">Not equally spaced</option>
+        <option value="layer" selected>Equally spaced per layer</option>
+        <option value="global">Equally spaced throughout the plot</option>
+      </select></label>
+      <label class="slider" for="s-lw">Line width <input type="range" id="s-lw" min="0" max="1" step="0.05" value="1"> <output id="o-lw" for="s-lw">1.00 ×</output></label>
+      <label><input type="checkbox" id="s-fade" checked> Fade edges in layers with many edges</label>
+      <label class="c-dead"><input type="checkbox" id="s-dead"> Hide nodes with no inputs or no outputs <span class="count" id="c-dead"></span></label>
+      <label class="c-trivial"><input type="checkbox" id="s-trivial"> Hide trivial nodes <span class="count" id="c-trivial"></span></label>
+      <label class="c-repeat"><input type="checkbox" id="s-repeats" checked> Mark repeated nodes and link their instances <span class="count" id="c-rep"></span></label>
+      <label class="slider c-repeat" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="0.5"> <output id="o-arc" for="s-arc">0.50 × chord</output></label>
+      <label class="c-multi"><input type="checkbox" id="s-multi"> Mark nodes with more than one parent <span class="count" id="c-multi"></span></label>
+      <label class="c-added"><input type="checkbox" id="s-added" checked> Highlight what the bug fix adds <span class="count" id="c-added"></span></label>
+      <label class="c-dropped"><input type="checkbox" id="s-dropped"> Show Reactome relations the network drops <span class="count" id="c-dropped"></span></label>
+      <p class="help">Equally spaced per layer spreads each layer evenly over the full height. Equally spaced throughout the plot gives every layer the same spacing and lines up the layers' centroids, leaving nodes with no inputs or no outputs out of the centroid. Not equally spaced places each pathway at the average height of its children. A trivial node is an h1–h4 node with exactly one input and one output. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one, and each pair of instances gets an arc. The bug-fix highlight marks the nodes and edges that the trained model lacks. Fading makes each layer's edges more transparent the more edges it has, so the 15,651 gene-to-pathway edges don't turn into a solid block. Dropped Reactome relations come from the human hierarchy the network was built from: a dashed curve where both pathways are in the network, and a diamond on a pathway whose relation leads to a pathway the network leaves out because it sits deeper than level 5. Select a marked pathway to list them.</p>
     </fieldset>
     <div class="explorer">
       <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
@@ -167,10 +184,14 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
         </div>
         <div class="legend">
           <span><i class="sw" style="background:var(--muted)"></i>node</span>
-          <span><i class="sw" style="background:var(--accent)"></i>selected node, its ancestors and descendants</span>
-          <span><i class="sw" style="background:var(--dead)"></i>no input edges or no output edges</span>
-          <span><i class="sw" style="background:var(--trivial)"></i>trivial node and its edges</span>
-          <span><i class="sq" style="color:var(--repeat)"></i>repeated node, with arcs between instances</span>
+          <span id="lg-trace"><i class="sw" style="background:var(--accent)"></i><span class="lg-text">selected node, its ancestors and descendants</span></span>
+          <span id="lg-dead"><i class="sw" style="background:var(--dead)"></i><span class="lg-text">no input edges or no output edges</span></span>
+          <span id="lg-trivial"><i class="sw" style="background:var(--trivial)"></i><span class="lg-text">trivial node and its edges</span></span>
+          <span id="lg-repeat"><i class="sq" style="color:var(--repeat)"></i><span class="lg-text">repeated node, with arcs between instances</span></span>
+          <span id="lg-multi" hidden><i class="sq" style="color:var(--multi)"></i><span class="lg-text">node with more than one parent</span></span>
+          <span id="lg-added"><i class="sw" style="background:var(--added)"></i><span class="lg-text">node or edge added by the bug fix</span></span>
+          <span id="lg-dropped" hidden><i class="dash" style="color:var(--dropped)"></i><span class="lg-text">Reactome relation the network drops</span></span>
+          <span id="lg-dropped-node" hidden><i class="dia" style="color:var(--dropped)"></i><span class="lg-text">pathway with a dropped relation to a pathway not in the network</span></span>
         </div>
       </div>
       <aside class="inspector" id="insp" aria-live="polite"></aside>
@@ -233,19 +254,42 @@ const LDESC = ['gene', 'pathway · level 5', 'pathway · level 4', 'pathway · l
 const cv = document.getElementById('cv'), box = document.getElementById('box'), tip = document.getElementById('tip');
 const statusEl = document.getElementById('status'), insp = document.getElementById('insp');
 const ctx = cv.getContext('2d');
-let G = null, D = null, view = { k: 1, c: 0.5 }, sel = null, hover = null, colors = {};
-const TOP = 44, BOT = 12;
-const S = { equal: false, hideDead: false, hideTrivial: false, repeats: true, arcF: 0.5 };
+let G = null, D = null, sel = null, hover = null, colors = {};
+// vertical view: zoom k and center c over the zoomed-out range base.lo..base.hi; horizontal view: zoom and center over column positions 0..1
+let view = { k: 1, c: 0.5 }, base = { lo: 0, hi: 1 }, vx = { k: 1, c: 0.5 };
+const TOP = 44, BOT = 12, PAD = 8, MAXK = 800, MAXKX = 20;
+const S = { spacing: 'layer', hideDead: false, hideTrivial: false, repeats: true, arcF: 0.5, lw: 1, fade: true, multi: false, dropped: false, added: true };
 
 function readColors() {
   const s = getComputedStyle(document.documentElement);
-  for (const k of ['ink', 'muted', 'accent', 'dead', 'edge', 'panel', 'line', 'trivial', 'repeat']) colors[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'muted', 'accent', 'dead', 'edge', 'panel', 'line', 'trivial', 'repeat', 'multi', 'dropped', 'added']) colors[k] = s.getPropertyValue('--' + k).trim();
 }
 
-fetch('pnet_graph.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(init)
+const getJSON = f => fetch(f).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+Promise.all([getJSON('pnet_graph.json'), getJSON('reactome_dropped.json').catch(() => null)]).then(([g, dr]) => init(g, dr))
   .catch(e => { statusEl.textContent = 'The node data (pnet_graph.json) did not load: ' + e.message + '. Reload the page to try again.'; });
 
-function init(d) {
+// Reactome relations the network drops: draw the ones with both pathways present, and attach the
+// rest to whichever pathway is present (its top instance, the one that is not a padding copy)
+function buildDropped(dr) {
+  const out = { ok: !!dr, total: 0, lines: [], byNode: new Map(), outside: 0, names: {}, relations: 0 };
+  if (!dr) return out;
+  const top = new Map();
+  for (let l = 1; l < G.L; l++) G.ids[l].forEach((id, i) => { const t = top.get(id); if (!t || t[0] < l) top.set(id, [l, i]); });
+  const add = (n, rec) => { const k = n[0] * 100000 + n[1]; if (!out.byNode.has(k)) out.byNode.set(k, []); out.byNode.get(k).push(rec); };
+  for (const r of dr.dropped) {
+    out.total++;
+    const P = top.get(r.parent), C = top.get(r.child);
+    if (P && C) out.lines.push([P[0], P[1], C[0], C[1]]);
+    if (P) add(P, { role: 'child', id: r.child, reason: r.reason, node: C || null });
+    if (C) add(C, { role: 'parent', id: r.parent, reason: r.reason, node: P || null });
+    if (!P && !C) out.outside++;
+  }
+  out.names = dr.names; out.relations = dr.relations;
+  return out;
+}
+
+function init(d, dr) {
   const L = d.names.length;
   const up = [], down = [];
   for (let l = 0; l < L; l++) { up.push(d.names[l].map(() => [])); down.push(d.names[l].map(() => [])); }
@@ -262,17 +306,30 @@ function init(d) {
   const dead = d.names.map((nm, l) => nm.map((_, i) => (l < L - 1 && up[l][i].length === 0) || (l > 0 && down[l][i].length === 0)));
   // trivial: not in the first or last layer, exactly one input and one output
   const trivial = d.names.map((nm, l) => nm.map((_, i) => l > 0 && l < L - 1 && up[l][i].length === 1 && down[l][i].length === 1));
+  // more than one parent in the next layer
+  const multi = d.names.map((nm, l) => nm.map((_, i) => l < L - 1 && up[l][i].length > 1));
   // repeated: the same Reactome pathway in more than one layer
   const byId = new Map();
   for (let l = 1; l < L; l++) d.ids[l].forEach((id, i) => { if (!byId.has(id)) byId.set(id, []); byId.get(id).push([l, i]); });
   const groups = [...byId.values()].filter(g => g.length > 1);
   const rep = d.names.map(n => new Array(n.length).fill(null));
   groups.forEach(g => g.forEach(([l, i]) => rep[l][i] = g));
-  G = { L, names: d.names, ids: d.ids, edges: d.edges, up, down, rank, order, dead, trivial, groups, rep };
+  G = { L, names: d.names, ids: d.ids, edges: d.edges, up, down, rank, order, dead, trivial, multi, groups, rep };
+  G.dropped = buildDropped(dr);
+  // what the bug fix adds to the trained model's network
+  const ad = d.added || { nodes: [], edges: [] };
+  G.addedNode = d.names.map((n, l) => { const a = new Uint8Array(n.length); (ad.nodes[l] || []).forEach(i => a[i] = 1); return a; });
+  G.addedEdge = d.edges.map((_, l) => { const s = new Set(), E = ad.edges[l] || []; for (let j = 0; j < E.length; j += 2) s.add(E[j] * 100000 + E[j + 1]); return s; });
+  const nAddN = G.addedNode.reduce((t, a) => t + a.reduce((x, y) => x + y, 0), 0), nAddE = G.addedEdge.reduce((t, s) => t + s.size, 0);
+  document.getElementById('c-added').textContent = `${fmt(nAddN)} nodes, ${fmt(nAddE)} edges`;
   statusEl.hidden = true;
+  const DR = G.dropped;
+  if (DR.ok) document.getElementById('c-dropped').textContent = `${fmt(DR.total)} of ${fmt(DR.relations)} relations: ${DR.lines.length} drawn, ${fmt(DR.byNode.size)} pathways marked, ${fmt(DR.outside)} entirely outside the network`;
+  else { document.getElementById('c-dropped').textContent = 'unavailable: reactome_dropped.json did not load'; document.getElementById('s-dropped').disabled = true; }
   const sum = a => a.reduce((s, row) => s + row.filter(Boolean).length, 0);
   document.getElementById('c-dead').textContent = fmt(sum(dead)) + ' nodes';
   document.getElementById('c-trivial').textContent = fmt(sum(trivial)) + ' nodes';
+  document.getElementById('c-multi').textContent = fmt(sum(multi)) + ' nodes';
   const inst = groups.reduce((s, g) => s + g.length, 0), pairs = groups.reduce((s, g) => s + g.length * (g.length - 1) / 2, 0);
   document.getElementById('c-rep').textContent = `${fmt(groups.length)} pathways, ${fmt(inst)} instances, ${fmt(inst - groups.length)} repeats, ${fmt(pairs)} arcs`;
   readColors(); computeTrace(); rebuild(); resize();
@@ -290,11 +347,12 @@ function rebuild() {
     for (let j = 0; j < E.length; j += 2) {
       const a = E[j], b = E[j + 1];
       if (!vis[l][a]) continue;
-      if (vis[l + 1][b]) e.push(l, a, l + 1, b, (G.trivial[l][a] || G.trivial[l + 1][b]) ? 1 : 0);
+      const add = G.addedEdge[l].has(a * 100000 + b) ? 2 : 0;
+      if (vis[l + 1][b]) e.push(l, a, l + 1, b, ((G.trivial[l][a] || G.trivial[l + 1][b]) ? 1 : 0) | add);
       else if (S.hideTrivial && G.trivial[l + 1][b]) {
-        let m = l + 1, t = b;
-        while (m < L - 1 && G.trivial[m][t]) { t = G.up[m][t][0]; m++; }
-        if (vis[m][t]) e.push(l, a, m, t, 1);
+        let m = l + 1, t = b, k = add;
+        while (m < L - 1 && G.trivial[m][t]) { const nx = G.up[m][t][0]; if (G.addedEdge[m].has(t * 100000 + nx)) k = 2; t = nx; m++; }
+        if (vis[m][t]) e.push(l, a, m, t, 1 | k);
       }
     }
   });
@@ -302,8 +360,8 @@ function rebuild() {
   const ch = G.names.map(n => n.map(() => [])), pa = G.names.map(n => n.map(() => []));
   for (let k = 0; k < edges.length; k += 5) { ch[edges[k + 2]][edges[k + 3]].push(edges[k], edges[k + 1]); pa[edges[k]][edges[k + 1]].push(edges[k + 2], edges[k + 3]); }
 
-  // default layout: visible genes evenly spaced; each pathway at the mean height of its children,
-  // or of its parents when it has no children
+  // unequal layout: visible genes evenly spaced; each pathway at the mean height of its children,
+  // or of its parents when it has no children. The other two layouts keep this vertical order.
   const y = G.names.map(n => new Float64Array(n.length).fill(NaN));
   const genes = G.order[0].filter(i => vis[0][i]);
   genes.forEach((i, k) => y[0][i] = (k + 0.5) / genes.length);
@@ -320,7 +378,10 @@ function rebuild() {
   }
   const byY = l => [...Array(y[l].length).keys()].filter(i => vis[l][i]).sort((a, b) => (y[l][a] - y[l][b]) || (a - b));
 
-  if (S.equal) {
+  if (S.spacing === 'layer') {
+    // each layer spread evenly over the full height
+    G.names.forEach((_, l) => { const idx = byY(l); idx.forEach((i, r) => y[l][i] = (r + 0.5) / idx.length); });
+  } else if (S.spacing === 'global') {
     // one spacing for every layer (the largest layer fills the height); centroids aligned,
     // with the centroid ignoring nodes that have no inputs or no outputs
     const lists = G.names.map((_, l) => byY(l));
@@ -332,28 +393,99 @@ function rebuild() {
   }
   const sorted = G.names.map((_, l) => { const idx = byY(l); return { idx, ys: Float64Array.from(idx, i => y[l][i]) }; });
   const baseCount = new Array(L).fill(0);
-  for (let k = 0; k < edges.length; k += 5) if (!edges[k + 4]) baseCount[edges[k]]++;
+  for (let k = 0; k < edges.length; k += 5) if (!(edges[k + 4] & 1)) baseCount[edges[k]]++;
   D = { vis, edges, y, sorted, baseCount };
 }
 
-// geometry
-let W = 0, H = 0, colX = [], gap = 0;
+// ---------- geometry ----------
+let W = 0, H = 0, colX = [], gap = 0, X0 = 18, XW = 1;
+function layoutX() {
+  colX = LAYERS.map((_, l) => X0 + XW / 2 + (l / 5 - vx.c) * vx.k * XW);
+  gap = XW / 5 * vx.k;
+}
 function resize() {
   const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
   W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const right = Math.min(170, W * 0.22);
-  gap = (W - 24 - right) / 5;
-  colX = LAYERS.map((_, l) => 18 + l * gap);
-  draw();
+  XW = Math.max(1, W - 24 - Math.min(170, W * 0.22));
+  layoutX(); refit();
 }
 const PH = () => H - TOP - BOT;
 const yn = (l, i) => D.y[l][i];
 function lowerBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; }
-const sy = v => TOP + PH() / 2 + (v - view.c) * view.k * PH();
-const inv = y => (y - TOP - PH() / 2) / (view.k * PH()) + view.c;
+const scale = () => view.k * PH() / (base.hi - base.lo);
+const sy = v => TOP + PH() / 2 + (v - view.c) * scale();
+const inv = y => (y - TOP - PH() / 2) / scale() + view.c;
+const invX = x => (x - X0 - XW / 2) / (vx.k * XW) + vx.c;
+function clampC(c) {
+  if (view.k <= 1) return (base.lo + base.hi) / 2; // fully zoomed out: no panning
+  const half = (base.hi - base.lo) / view.k / 2;
+  return Math.min(base.hi - half, Math.max(base.lo + half, c));
+}
+const clampX = c => Math.min(1 - 0.5 / vx.k, Math.max(0.5 / vx.k, c));
 
-// selection trace (on the full graph)
+// circular arc between two screen points; its center sits f × chord from the chord's midpoint, below the chord
+function arcGeom(x1, y1, x2, y2, f) {
+  const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy);
+  if (d < 0.5) return null;
+  let nx = -dy / d, ny = dx / d;
+  if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+  const cx = (x1 + x2) / 2 + nx * f * d, cy = (y1 + y2) / 2 + ny * f * d;
+  const r = Math.hypot(d / 2, f * d);
+  const a1 = Math.atan2(y1 - cy, x1 - cx), a2 = Math.atan2(y2 - cy, x2 - cx);
+  let delta = a2 - a1;
+  while (delta > Math.PI) delta -= 2 * Math.PI;
+  while (delta <= -Math.PI) delta += 2 * Math.PI;
+  return { cx, cy, r, a1, a2, delta, y1, y2 };
+}
+function arcExtent(g) {
+  let lo = Math.min(g.y1, g.y2), hi = Math.max(g.y1, g.y2);
+  const inSweep = t => { let u = t - g.a1; while (u > Math.PI) u -= 2 * Math.PI; while (u <= -Math.PI) u += 2 * Math.PI; return g.delta >= 0 ? (u >= 0 && u <= g.delta) : (u <= 0 && u >= g.delta); };
+  if (inSweep(-Math.PI / 2)) lo = Math.min(lo, g.cy - g.r);
+  if (inSweep(Math.PI / 2)) hi = Math.max(hi, g.cy + g.r);
+  return [lo, hi];
+}
+function visiblePairs(fn) {
+  for (const g of G.groups) {
+    const v = g.filter(([l, i]) => D.vis[l][i]);
+    for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) fn(v[p], v[q]);
+  }
+}
+
+// zoomed-out vertical range: all visible nodes, plus every arc when arcs are shown.
+// Arcs are circles in screen space, so search for the largest scale at which everything fits.
+function computeBase() {
+  let lo0 = Infinity, hi0 = -Infinity;
+  D.sorted.forEach(s => { if (s.ys.length) { lo0 = Math.min(lo0, s.ys[0]); hi0 = Math.max(hi0, s.ys[s.ys.length - 1]); } });
+  if (!Number.isFinite(lo0)) { lo0 = 0; hi0 = 1; }
+  if (hi0 - lo0 < 1e-6) { lo0 -= 0.5; hi0 += 0.5; }
+  const avail = Math.max(10, PH() - 2 * PAD);
+  const extentAt = B => { // pixel extent relative to lo0 at scale B (px per unit)
+    let a = 0, b = (hi0 - lo0) * B;
+    if (S.repeats) visiblePairs(([l1, i1], [l2, i2]) => {
+      const g = arcGeom(colX[l1], (yn(l1, i1) - lo0) * B, colX[l2], (yn(l2, i2) - lo0) * B, S.arcF);
+      if (g) { const [e0, e1] = arcExtent(g); if (e0 < a) a = e0; if (e1 > b) b = e1; }
+    });
+    return [a, b];
+  };
+  let hiB = avail / (hi0 - lo0), loB = hiB * 0.02, best = loB;
+  let [a, b] = extentAt(hiB);
+  if (b - a <= avail) best = hiB;
+  else {
+    for (let it = 0; it < 32; it++) { const m = (loB + hiB) / 2; [a, b] = extentAt(m); if (b - a <= avail) { best = m; loB = m; } else hiB = m; }
+  }
+  [a, b] = extentAt(best);
+  const spare = Math.max(0, avail - (b - a)) / 2;
+  base = { lo: lo0 + (a - PAD - spare) / best, hi: lo0 + (b + PAD + spare) / best };
+}
+function refit() {
+  if (!D || !W) return;
+  computeBase();
+  if (view.k <= 1) { view.k = 1; view.c = (base.lo + base.hi) / 2; } else view.c = clampC(view.c);
+  draw();
+}
+
+// ---------- selection trace (on the full graph) ----------
 let isA = null, isD = null;
 function computeTrace() {
   isA = G.names.map(n => new Uint8Array(n.length)); isD = G.names.map(n => new Uint8Array(n.length));
@@ -380,24 +512,9 @@ function fit(text, maxW) {
   labelCache.set(key, t); return t;
 }
 
-// circular arc between two screen points; its center sits f × chord from the chord's midpoint
-function arcBetween(x1, y1, x2, y2, f) {
-  const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy);
-  if (d < 0.5) return false;
-  let nx = -dy / d, ny = dx / d;
-  if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; } // center below the chord, so arcs bow upward
-  const cx = (x1 + x2) / 2 + nx * f * d, cy = (y1 + y2) / 2 + ny * f * d;
-  const r = Math.hypot(d / 2, f * d);
-  if (cy + r < TOP - 4 || cy - r > H) return false;
-  const a1 = Math.atan2(y1 - cy, x1 - cx), a2 = Math.atan2(y2 - cy, x2 - cx);
-  let delta = a2 - a1;
-  while (delta > Math.PI) delta -= 2 * Math.PI;
-  while (delta <= -Math.PI) delta += 2 * Math.PI;
-  ctx.moveTo(x1, y1);
-  ctx.arc(cx, cy, r, a1, a2, delta < 0);
-  return true;
-}
-
+// ---------- drawing ----------
+const edgeClass = kind => (S.added && (kind & 2)) ? 2 : (kind & 1) ? 1 : 0; // 0 ordinary, 1 trivial, 2 added by the fix
+function lines(w) { if (S.lw <= 0) return false; ctx.lineWidth = w * S.lw; return true; }
 function draw() {
   if (!G || !D || !W) return;
   ctx.clearRect(0, 0, W, H);
@@ -415,13 +532,13 @@ function draw() {
   const ex0 = l => colX[l] + 2, ex1 = l => colX[l] - 2;
   const off = (y0, y1) => (y0 < ytop && y1 < ytop) || (y0 > ybot && y1 > ybot);
   // ordinary edges, one translucent pass per source layer
-  ctx.strokeStyle = colors.edge; ctx.lineWidth = 0.6;
-  for (let l = 0; l < G.L - 1; l++) {
+  ctx.strokeStyle = colors.edge;
+  if (lines(0.6)) for (let l = 0; l < G.L - 1; l++) {
     if (!D.baseCount[l]) continue;
-    ctx.globalAlpha = Math.max(0.035, Math.min(0.45, 220 / D.baseCount[l] * Math.sqrt(view.k)));
+    ctx.globalAlpha = S.fade ? Math.max(0.035, Math.min(0.45, 220 / D.baseCount[l] * Math.sqrt(view.k))) : 0.25;
     ctx.beginPath();
     for (let k = 0; k < E.length; k += 5) {
-      if (E[k] !== l || E[k + 4]) continue;
+      if (E[k] !== l || edgeClass(E[k + 4]) !== 0) continue;
       const y0 = sy(yn(l, E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
       if (off(y0, y1)) continue;
       ctx.moveTo(ex0(l), y0); ctx.lineTo(ex1(E[k + 2]), y1);
@@ -429,32 +546,57 @@ function draw() {
     ctx.stroke();
   }
   // edges into and out of trivial nodes (or replacing a hidden chain of them)
-  ctx.strokeStyle = colors.trivial; ctx.lineWidth = 0.9; ctx.globalAlpha = 0.6;
-  ctx.beginPath();
-  for (let k = 0; k < E.length; k += 5) {
-    if (!E[k + 4]) continue;
-    const y0 = sy(yn(E[k], E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
-    if (off(y0, y1)) continue;
-    ctx.moveTo(ex0(E[k]), y0); ctx.lineTo(ex1(E[k + 2]), y1);
-  }
-  ctx.stroke();
-  // arcs between every pair of visible instances of a repeated node
-  if (S.repeats) {
-    ctx.strokeStyle = colors.repeat; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = colors.trivial; ctx.globalAlpha = 0.6;
+  if (lines(0.9)) {
     ctx.beginPath();
-    for (const g of G.groups) {
-      const v = g.filter(([l, i]) => D.vis[l][i]);
-      for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) {
-        const [l1, i1] = v[p], [l2, i2] = v[q];
-        arcBetween(colX[l1], sy(yn(l1, i1)), colX[l2], sy(yn(l2, i2)), S.arcF);
-      }
+    for (let k = 0; k < E.length; k += 5) {
+      if (edgeClass(E[k + 4]) !== 1) continue;
+      const y0 = sy(yn(E[k], E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
+      if (off(y0, y1)) continue;
+      ctx.moveTo(ex0(E[k]), y0); ctx.lineTo(ex1(E[k + 2]), y1);
     }
     ctx.stroke();
   }
+  // nodes and edges the bug fix adds
+  ctx.strokeStyle = colors.added; ctx.globalAlpha = 0.75;
+  if (S.added && lines(1)) {
+    ctx.beginPath();
+    for (let k = 0; k < E.length; k += 5) {
+      if (edgeClass(E[k + 4]) !== 2) continue;
+      const y0 = sy(yn(E[k], E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
+      if (off(y0, y1)) continue;
+      ctx.moveTo(ex0(E[k]), y0); ctx.lineTo(ex1(E[k + 2]), y1);
+    }
+    ctx.stroke();
+  }
+  // arcs between every pair of visible instances of a repeated node
+  if (S.repeats && lines(1)) {
+    ctx.strokeStyle = colors.repeat; ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    visiblePairs(([l1, i1], [l2, i2]) => {
+      const x1 = colX[l1], y1 = sy(yn(l1, i1)), x2 = colX[l2], y2 = sy(yn(l2, i2));
+      const g = arcGeom(x1, y1, x2, y2, S.arcF);
+      if (!g || g.cy + g.r < ytop || g.cy - g.r > ybot) return;
+      ctx.moveTo(x1, y1); ctx.arc(g.cx, g.cy, g.r, g.a1, g.a2, g.delta < 0);
+    });
+    ctx.stroke();
+  }
   ctx.globalAlpha = 1;
+  // Reactome relations the network drops, where both pathways are in the network (dashed, bowing right)
+  if (S.dropped && G.dropped.lines.length && lines(1.2)) {
+    ctx.strokeStyle = colors.dropped; ctx.globalAlpha = 0.9; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (const [l1, i1, l2, i2] of G.dropped.lines) {
+      if (!D.vis[l1][i1] || !D.vis[l2][i2]) continue;
+      const x1 = colX[l1], y1 = sy(yn(l1, i1)), x2 = colX[l2], y2 = sy(yn(l2, i2));
+      const bow = 28 + Math.abs(x2 - x1) * 0.15;
+      ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 + bow, (y1 + y2) / 2, x2, y2);
+    }
+    ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
   // the selected node's ancestors and descendants
-  if (sel) {
-    ctx.strokeStyle = colors.accent; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85;
+  if (sel && lines(1.2)) {
+    ctx.strokeStyle = colors.accent; ctx.globalAlpha = 0.85;
     ctx.beginPath();
     for (let k = 0; k < E.length; k += 5) {
       const l0 = E[k], a = E[k + 1], l1 = E[k + 2], b = E[k + 3];
@@ -464,8 +606,9 @@ function draw() {
     }
     ctx.stroke(); ctx.globalAlpha = 1;
   }
-  // nodes
+  // nodes and markers (markers keep a fixed stroke so they stay visible at any line width)
   ctx.textBaseline = 'middle';
+  const marker = (x, y, s, c) => { ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.strokeRect(x - s / 2, y - s / 2, s, s); };
   for (let l = 0; l < G.L; l++) {
     const { idx, ys } = D.sorted[l];
     const a0 = Math.max(0, lowerBound(ys, inv(ytop)) - 1), a1 = Math.min(idx.length, lowerBound(ys, inv(ybot)) + 1);
@@ -475,11 +618,18 @@ function draw() {
     const showAll = visible * 12 <= PH();
     for (let a = a0; a < a1; a++) {
       const i = idx[a], y = sy(ys[a]), tr = inTrace(l, i);
-      ctx.fillStyle = tr ? colors.accent : G.trivial[l][i] ? colors.trivial : G.dead[l][i] ? colors.dead : colors.muted;
-      const rr = tr || G.trivial[l][i] ? Math.max(r, 1.6) : r;
+      const isAdded = S.added && G.addedNode[l][i];
+      ctx.fillStyle = tr ? colors.accent : isAdded ? colors.added : G.trivial[l][i] ? colors.trivial : G.dead[l][i] ? colors.dead : colors.muted;
+      const rr = tr || isAdded || G.trivial[l][i] ? Math.max(r, 1.6) : r;
       ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
-      if (S.repeats && G.rep[l][i] && !isSel(l, i)) { ctx.strokeStyle = colors.repeat; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10); }
-      if (isSel(l, i)) { ctx.strokeStyle = colors.accent; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5, y - 5, 10, 10); }
+      const inner = isSel(l, i) || (S.repeats && G.rep[l][i]);
+      if (S.multi && G.multi[l][i]) marker(x, y, inner ? 15 : 10, colors.multi);
+      if (isSel(l, i)) marker(x, y, 10, colors.accent);
+      else if (S.repeats && G.rep[l][i]) marker(x, y, 10, colors.repeat);
+      if (S.dropped && G.dropped.byNode.has(l * 100000 + i)) {
+        ctx.strokeStyle = colors.dropped; ctx.lineWidth = 1.5; ctx.beginPath();
+        ctx.moveTo(x, y - 7); ctx.lineTo(x + 7, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 7, y); ctx.closePath(); ctx.stroke();
+      }
     }
     if (maxW <= 20) continue;
     const taken = [];
@@ -487,7 +637,7 @@ function draw() {
     const put = (i, y, strong) => {
       ctx.fillStyle = strong ? colors.ink : colors.muted;
       ctx.font = (isSel(l, i) ? '600 ' : '') + '11px "IBM Plex Sans", system-ui, sans-serif';
-      ctx.fillText(fit(G.names[l][i], maxW), x + 7, y); taken.push(y);
+      ctx.fillText(fit(G.names[l][i], maxW), x + 8, y); taken.push(y);
     };
     for (let a = a0; a < a1; a++) {
       const i = idx[a], y = sy(ys[a]);
@@ -499,7 +649,7 @@ function draw() {
   ctx.restore();
 }
 
-// hit testing against visible nodes
+// ---------- hit testing against visible nodes ----------
 function hit(px, py) {
   if (!G || !D || py < TOP - 4) return null;
   let l = -1;
@@ -513,15 +663,20 @@ function hit(px, py) {
   return { l, i: idx[best] };
 }
 
-// interaction
+// ---------- interaction ----------
 let drag = null;
-cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, c: view.c, moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, c: view.c, cx: vx.c, moved: false }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
   if (drag) {
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dy) > 3 || Math.abs(e.clientX - drag.x) > 3) drag.moved = true;
-    if (drag.moved) { view.c = clampC(drag.c - dy / (view.k * PH())); tip.hidden = true; draw(); return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 3 || Math.abs(dx) > 3) drag.moved = true;
+    if (drag.moved) {
+      view.c = clampC(drag.c - dy / scale());
+      const cx = clampX(drag.cx - dx / (vx.k * XW));
+      if (cx !== vx.c) { vx.c = cx; layoutX(); }
+      tip.hidden = true; draw(); return;
+    }
   }
   const h = hit(px, py);
   if ((h && (!hover || h.l !== hover.l || h.i !== hover.i)) || (!h && hover)) { hover = h; draw(); }
@@ -529,8 +684,12 @@ cv.addEventListener('pointermove', e => {
     tip.hidden = false;
     const tags = [LAYERS[h.l]];
     if (h.l > 0) tags.push(G.ids[h.l][h.i]);
+    if (G.addedNode[h.l][h.i]) tags.push('added by the bug fix');
     if (G.trivial[h.l][h.i]) tags.push('trivial');
     if (G.rep[h.l][h.i]) tags.push(G.rep[h.l][h.i].length + ' instances');
+    if (G.multi[h.l][h.i]) tags.push(G.up[h.l][h.i].length + ' parents');
+    const drs = G.dropped.byNode.get(h.l * 100000 + h.i);
+    if (S.dropped && drs) tags.push(drs.length + ' dropped Reactome relation' + (drs.length > 1 ? 's' : ''));
     tip.textContent = G.names[h.l][h.i] + '  ·  ' + tags.join(' · ');
     const tx = Math.min(px + 14, W - tip.offsetWidth - 6), ty = py + 16 + tip.offsetHeight > H ? py - tip.offsetHeight - 8 : py + 16;
     tip.style.left = Math.max(6, tx) + 'px'; tip.style.top = ty + 'px';
@@ -538,27 +697,38 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect();
-  if (drag && !drag.moved) { const h = hit(e.clientX - r.left, e.clientY - r.top); if (h) select(h.l, h.i, false); }
+  if (drag && !drag.moved) {
+    const h = hit(e.clientX - r.left, e.clientY - r.top);
+    if (h) select(h.l, h.i, false); else if (sel) deselect();
+  }
   drag = null;
 });
 cv.addEventListener('pointerleave', () => { tip.hidden = true; if (hover) { hover = null; draw(); } });
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   const r = cv.getBoundingClientRect();
-  zoomAt(e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
+  if (e.shiftKey) {
+    const delta = e.deltaY || e.deltaX; // many systems turn Shift + wheel into horizontal scrolling
+    zoomX(e.clientX - r.left, Math.exp(-delta * 0.0015));
+  } else zoomAt(e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
 }, { passive: false });
-function clampC(c) { const half = 0.5 / view.k; return Math.min(1 - half + 0.02, Math.max(half - 0.02, c)); }
 function zoomAt(py, f) {
   const before = inv(py);
-  view.k = Math.min(600, Math.max(1, view.k * f));
-  view.c = clampC(view.c + before - inv(py));
-  if (view.k === 1) view.c = 0.5;
+  view.k = Math.min(MAXK, Math.max(1, view.k * f));
+  view.c = view.k === 1 ? (base.lo + base.hi) / 2 : clampC(view.c + before - inv(py));
   draw();
+}
+function zoomX(px, f) {
+  const before = invX(px);
+  vx.k = Math.min(MAXKX, Math.max(1, vx.k * f));
+  vx.c = vx.k === 1 ? 0.5 : clampX(vx.c + before - invX(px));
+  layoutX(); refit();
 }
 document.getElementById('zin').onclick = () => zoomAt(TOP + PH() / 2, 2);
 document.getElementById('zout').onclick = () => zoomAt(TOP + PH() / 2, 0.5);
-document.getElementById('zall').onclick = () => { view = { k: 1, c: 0.5 }; draw(); };
-document.getElementById('zsel').onclick = () => fitSelection();
+document.getElementById('zall').onclick = () => { view.k = 1; vx = { k: 1, c: 0.5 }; layoutX(); refit(); };
+const zsel = document.getElementById('zsel');
+zsel.onclick = () => fitSelection();
 function fitSelection() {
   if (!sel) return;
   let lo = Infinity, hi = -Infinity;
@@ -566,19 +736,28 @@ function fitSelection() {
   for (let l = 0; l <= sel.l; l++) G.names[l].forEach((_, i) => { if (inTrace(l, i)) take(l, i); });
   if (sel.l < G.L - 1) G.up[sel.l][sel.i].forEach(p => take(sel.l + 1, p));
   if (!Number.isFinite(lo)) return;
-  const span = Math.max(hi - lo, 40 / Math.max(...D.sorted.map(s => s.idx.length)));
-  view.k = Math.min(600, Math.max(1, 0.85 / span));
-  view.c = clampC((lo + hi) / 2);
+  const unit = Math.min(...D.sorted.filter(s => s.ys.length > 1).map(s => (s.ys[s.ys.length - 1] - s.ys[0]) / (s.ys.length - 1)));
+  const span = Math.max(hi - lo, 40 * (Number.isFinite(unit) ? unit : 0.001));
+  view.k = Math.min(MAXK, Math.max(1, 0.85 * (base.hi - base.lo) / span));
+  view.c = view.k === 1 ? (base.lo + base.hi) / 2 : clampC((lo + hi) / 2);
   draw();
 }
 
 function select(l, i, zoom) {
-  sel = { l, i }; computeTrace(); renderInspector();
+  sel = { l, i }; computeTrace(); renderInspector(); updateLegend();
   if (zoom) fitSelection(); else draw();
+}
+function deselect() {
+  sel = null; computeTrace(); renderInspector(); updateLegend(); draw();
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderInspector() {
+  zsel.disabled = !sel;
+  if (!sel) {
+    insp.innerHTML = '<div class="eyebrow">No node selected</div><p class="note">Click a node in the map, or search above, to see its Reactome name, inputs, parents and children.</p>';
+    return;
+  }
   const { l, i } = sel, name = G.names[l][i];
   const parents = l < G.L - 1 ? G.up[l][i] : [], children = l > 0 ? G.down[l][i] : [];
   let nGenes = 0; isD[0].forEach(v => nGenes += v);
@@ -586,8 +765,10 @@ function renderInspector() {
   const id = l > 0 ? G.ids[l][i] : null, grp = G.rep[l][i];
   let html = `<div class="eyebrow">${LAYERS[l]} · ${LDESC[l]}</div><h3>${esc(name)}</h3>`;
   const tags = [];
+  if (G.addedNode[l][i]) tags.push('<span class="tag t-added">added by the bug fix</span>');
   if (G.trivial[l][i]) tags.push('<span class="tag t-trivial">trivial node</span>');
   if (grp) tags.push(`<span class="tag t-repeat">repeated node · ${grp.length - 1} repeat${grp.length > 2 ? 's' : ''}</span>`);
+  if (G.multi[l][i]) tags.push(`<span class="tag t-multi">${parents.length} parents</span>`);
   if (G.dead[l][i]) tags.push('<span class="tag t-dead">no inputs or no outputs</span>');
   if (tags.length) html += `<div class="tags">${tags.join('')}</div>`;
   if (!D.vis[l][i]) html += '<p class="note">Hidden by the current view settings.</p>';
@@ -607,6 +788,14 @@ function renderInspector() {
     const sorted = [...arr].sort((a, b) => G.names[ll][a].localeCompare(G.names[ll][b]));
     return `<div class="list"><h4>${title} (${fmt(arr.length)})</h4>` + sorted.slice(0, 300).map(j => btn(ll, j)).join('') + (sorted.length > 300 ? `<p class="note">+${fmt(sorted.length - 300)} more</p>` : '') + '</div>';
   };
+  const drs = G.dropped.byNode.get(l * 100000 + i);
+  if (drs && S.dropped) {
+    const why = { deeper_than_limit: 'deeper than level 5', not_one_level_down: 'not one level down', vanished: 'pathway missing from the network' };
+    html += `<div class="list"><h4 class="c-dropped">Reactome relations the network drops (${drs.length})</h4>` + drs.map(r => {
+      const lab = `<span class="chip">${r.role}</span><span>${esc(G.dropped.names[r.id] || r.id)} <span class="why">· ${why[r.reason]}</span></span>`;
+      return r.node ? `<button type="button" data-l="${r.node[0]}" data-i="${r.node[1]}">${lab}</button>` : `<div class="drow">${lab}</div>`;
+    }).join('') + '</div>';
+  }
   if (grp) html += `<div class="list"><h4>Instances (${grp.length})</h4>` + grp.map(([ll, j]) => btn(ll, j)).join('') + '</div>';
   if (l === 0) html += `<div class="list"><h4>Inputs (3)</h4><p class="note mono" style="padding:4px 6px">${esc(name)}_mut_important<br>${esc(name)}_cnv_del<br>${esc(name)}_cnv_amp</p></div>`;
   html += list('Parents in ' + (LAYERS[l + 1] || ''), l + 1, parents);
@@ -615,22 +804,44 @@ function renderInspector() {
 }
 insp.addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) select(+b.dataset.l, +b.dataset.i, true); });
 
-// view settings
-const sEqual = document.getElementById('s-equal'), sDead = document.getElementById('s-dead'), sTriv = document.getElementById('s-trivial');
-const sRep = document.getElementById('s-repeats'), sArc = document.getElementById('s-arc'), oArc = document.getElementById('o-arc');
+// ---------- legend: an entry shows only while its mark is drawn somewhere ----------
+function updateLegend() {
+  const set = (id, show, text) => { const el = document.getElementById(id); el.hidden = !show; if (text) el.querySelector('.lg-text').textContent = text; };
+  const anyLines = S.lw > 0;
+  set('lg-trace', !!sel);
+  set('lg-dead', !S.hideDead);
+  set('lg-trivial', !S.hideTrivial || anyLines, S.hideTrivial ? 'edge replacing a chain of trivial nodes' : anyLines ? 'trivial node and its edges' : 'trivial node');
+  set('lg-repeat', S.repeats, anyLines ? 'repeated node, with arcs between instances' : 'repeated node');
+  set('lg-multi', S.multi);
+  set('lg-dropped', S.dropped && anyLines && !!G && G.dropped.lines.length > 0);
+  set('lg-dropped-node', S.dropped);
+  set('lg-added', S.added, anyLines ? 'node or edge added by the bug fix' : 'node added by the bug fix');
+}
+
+// ---------- view settings ----------
+const $ = id => document.getElementById(id);
+const sSpacing = $('s-spacing'), sDead = $('s-dead'), sTriv = $('s-trivial'), sRep = $('s-repeats'), sArc = $('s-arc'), oArc = $('o-arc');
+const sLw = $('s-lw'), oLw = $('o-lw'), sFade = $('s-fade'), sMulti = $('s-multi'), sDropped = $('s-dropped'), sAdded = $('s-added');
 function readSettings() {
-  S.equal = sEqual.checked; S.hideDead = sDead.checked; S.hideTrivial = sTriv.checked;
-  S.repeats = sRep.checked; S.arcF = +sArc.value;
+  S.spacing = sSpacing.value; S.hideDead = sDead.checked; S.hideTrivial = sTriv.checked;
+  S.repeats = sRep.checked; S.arcF = +sArc.value; S.lw = +sLw.value; S.fade = sFade.checked; S.multi = sMulti.checked; S.dropped = sDropped.checked; S.added = sAdded.checked;
   sArc.disabled = !S.repeats;
   oArc.textContent = S.arcF.toFixed(2) + ' × chord';
+  oLw.textContent = S.lw.toFixed(2) + ' ×';
+  updateLegend();
 }
 readSettings();
-[sEqual, sDead, sTriv].forEach(c => c.addEventListener('change', () => { readSettings(); if (G) { rebuild(); if (sel) renderInspector(); draw(); } }));
-sRep.addEventListener('change', () => { readSettings(); draw(); });
-sArc.addEventListener('input', () => { readSettings(); draw(); });
+const relayout = () => { readSettings(); if (G) { rebuild(); if (sel) renderInspector(); refit(); } };
+[sSpacing, sDead, sTriv].forEach(c => c.addEventListener('change', relayout));
+[sRep].forEach(c => c.addEventListener('change', () => { readSettings(); refit(); }));
+sArc.addEventListener('input', () => { readSettings(); refit(); });
+[sLw].forEach(c => c.addEventListener('input', () => { readSettings(); draw(); }));
+[sFade, sMulti].forEach(c => c.addEventListener('change', () => { readSettings(); draw(); }));
+sAdded.addEventListener('change', () => { readSettings(); if (G) rebuild(); draw(); });
+sDropped.addEventListener('change', () => { readSettings(); if (sel) renderInspector(); draw(); });
 
-// search
-const q = document.getElementById('q'), results = document.getElementById('results');
+// ---------- search ----------
+const q = $('q'), results = $('results');
 let hits = [];
 q.addEventListener('input', () => {
   const s = q.value.trim().toLowerCase();
@@ -652,7 +863,7 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter' && hits.length) { sel
 results.addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { select(+b.dataset.l, +b.dataset.i, true); results.hidden = true; } });
 document.addEventListener('click', e => { if (!e.target.closest('.search')) results.hidden = true; });
 
-// theme + resize
+// ---------- theme + resize ----------
 new ResizeObserver(() => resize()).observe(box);
 const retheme = () => { readColors(); draw(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);

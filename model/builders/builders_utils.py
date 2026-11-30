@@ -36,8 +36,9 @@ def get_map_from_layer(layer_dict):
     return df.T
 
 
-def get_layer_maps(genes, n_levels, direction, add_unk_genes):
-    reactome_layers = ReactomeNetwork().get_layers(n_levels, direction)
+def get_layer_maps(genes, n_levels, direction, add_unk_genes, fix_terminal_pathways=False):
+    # fix_terminal_pathways: see ReactomeNetwork.get_layers / complete_network in data/pathways/reactome.py
+    reactome_layers = ReactomeNetwork().get_layers(n_levels, direction, fix_terminal_pathways=fix_terminal_pathways)
     filtering_index = genes
     maps = []
     for i, layer in enumerate(reactome_layers[::-1]):
@@ -86,7 +87,8 @@ def shuffle_genes_map(mapp):
 
 def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, activation_decision, w_reg,
              w_reg_outcomes, dropout, sparse, add_unk_genes, batch_normal, kernel_initializer, use_bias=False,
-             shuffle_genes=False, attention=False, dropout_testing=False, non_neg=False, sparse_first_layer=True):
+             shuffle_genes=False, attention=False, dropout_testing=False, non_neg=False, sparse_first_layer=True,
+             fix_terminal_pathways=False):
     feature_names = {}
     n_features = len(features)
     n_genes = len(genes)
@@ -176,7 +178,7 @@ def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, ac
     decision_outcomes.append(decision_outcome)
 
     if n_hidden_layers > 0:
-        maps = get_layer_maps(genes, n_hidden_layers, direction, add_unk_genes)
+        maps = get_layer_maps(genes, n_hidden_layers, direction, add_unk_genes, fix_terminal_pathways)
         layer_inds = range(1, len(maps))
         # if adaptive_reg:
         #     w_regs = [float(w_reg)/float(i) for i in layer_inds]
