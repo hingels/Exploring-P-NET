@@ -134,10 +134,56 @@ for m, o in zip(patched, original):
 for m, o in zip(patched, original):
     assert set(o['edges']) <= set(m['edges']), 'the patch removed an edge'
 print('added nodes per layer', [len(x) for x in added_nodes], '| added edges per map', [len(x) // 2 for x in added_edges])
+
+# ---------- re-layered network: one node per gene and per pathway (padding copies merged), with
+# every Reactome relation between pathways in the network as an edge, including the ones the masks
+# drop. Columns are topological generations of the child -> parent graph, so every parent lies to
+# the right of all its children. A virtual source above every pathway keeps genes alone in column 0.
+def merged(masks):
+    """(child, parent) pairs with padding copies merged; a copy's link to its original disappears."""
+    return {(a, b) for m in masks for a, b in m['edges'] if a != b}
+
+
+present = {p for m in patched for p in m['upper']}
+present_orig = {p for m in original for p in m['upper']}
+top = {}  # pathway id -> (layer, index) of its highest instance in the exported network
+for l, m in enumerate(patched, start=1):
+    for i, p in enumerate(m['upper']):
+        top[p] = (l, i)
+kept, kept_orig = merged(patched), merged(original)
+# the relation file's columns are named child, parent above (as in P-NET), but hold parent, child
+reactome = set(zip(human['child'], human['parent']))
+assert {(c, p) for c, p in kept if p in present and c in present} <= {(c, p) for p, c in reactome}
+extra = {(c, p) for p, c in reactome if p in present and c in present} - kept  # relations the masks drop
+dg = nx.DiGraph()
+dg.add_nodes_from(genes)
+dg.add_nodes_from(present)
+dg.add_edges_from(kept | extra)
+assert nx.is_directed_acyclic_graph(dg)
+SOURCE = '__virtual_source__'
+dg.add_edges_from((SOURCE, p) for p in present)
+gens = [sorted(n for n in g if n != SOURCE) for g in nx.topological_generations(dg)]
+gens = [g for g in gens if g]
+gene_idx = {g: i for i, g in enumerate(genes)}
+ref = lambda n: (0, gene_idx[n]) if n in gene_idx else top[n]
+pos = {n: (k, j) for k, g in enumerate(gens) for j, n in enumerate(g)}
+assert all(pos[c][0] < pos[p][0] for c, p in kept | extra)
+regen_edges = []
+for c, p in sorted(kept | extra):
+    flags = (4 if (c, p) in extra else 0) | (2 if (c, p) in kept and (c, p) not in kept_orig else 0)
+    regen_edges += [pos[c][0], pos[c][1], pos[p][0], pos[p][1], flags]
+regen = {'nodes': [[v for n in g for v in ref(n)] for g in gens],
+         'edges': regen_edges,
+         'added_nodes': [[j for j, n in enumerate(g) if n in present and n not in present_orig] for g in gens]}
+spans = [pos[p][0] - pos[c][0] for c, p in kept | extra]
+print('re-layered: generation sizes', [len(g) for g in gens], '| edges', len(kept | extra),
+      '(%d relations the masks drop)' % len(extra), '| longest edge spans', max(spans), 'columns')
+
 with open(OUT, 'w') as f:
     json.dump({'names': names, 'ids': ids, 'edges': edges,
                'added': {'nodes': added_nodes, 'edges': added_edges},
                'original': {'sizes': [len(genes)] + [len(x['upper']) for x in original],
-                            'edges': [len(x['edges']) for x in original]}},
+                            'edges': [len(x['edges']) for x in original]},
+               'regen': regen},
               f, separators=(',', ':'))
 print('wrote', OUT)
