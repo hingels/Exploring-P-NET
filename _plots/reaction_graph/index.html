@@ -59,6 +59,8 @@ header { display: flex; flex-direction: column; gap: 10px; }
 .settings .help-box summary { cursor: pointer; width: max-content; max-width: 100%; }
 .settings .help-box summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings .help-box p { margin-top: 6px; max-width: none; }
+.settings .physics { border-top: 1px solid var(--line); padding-top: 8px; }
+.settings .phys-title { font-size: .76rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
 .c-order { color: var(--order); } .c-mol { color: var(--mol); }
 
 .explorer { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
@@ -124,8 +126,18 @@ header { display: flex; flex-direction: column; gap: 10px; }
     <label class="slider" for="s-uses">Skip entities used by more than <input type="range" id="s-uses" min="1" max="100" step="1" value="20"> <output id="o-uses" for="s-uses">20 reactions</output></label>
     <label><input type="checkbox" id="s-iso" checked> Hide reactions with no links <span class="count" id="c-iso"></span></label>
     <label class="slider" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="1"> <output id="o-arc" for="s-arc">1.00 × chord</output></label>
+    <div class="row physics">
+      <span class="phys-title">Layout</span>
+      <label class="slider" for="p-len">Link length <input type="range" id="p-len" min="5" max="150" step="1" value="30"> <output id="p-len-o" for="p-len">30</output></label>
+      <label class="slider" for="p-str">Link strength <input type="range" id="p-str" min="0.05" max="2" step="0.05" value="1"> <output id="p-str-o" for="p-str">1.00</output></label>
+      <label class="slider" for="p-rep">Repulsion <input type="range" id="p-rep" min="2" max="200" step="1" value="30"> <output id="p-rep-o" for="p-rep">30</output></label>
+      <label class="slider" for="p-fric">Friction <input type="range" id="p-fric" min="0.05" max="0.9" step="0.05" value="0.4"> <output id="p-fric-o" for="p-fric">0.40</output></label>
+      <label class="slider" for="p-grav">Pull to center <input type="range" id="p-grav" min="0" max="0.2" step="0.005" value="0.02"> <output id="p-grav-o" for="p-grav">0.020</output></label>
+      <button class="btn" id="b-restart" type="button">Restart layout</button>
+      <output class="count" id="o-layout"></output>
+    </div>
     <details class="help-box"><summary>About these settings</summary>
-      <p>Reaction order is Reactome's "preceding event": an arrow from the earlier reaction to the later one. A shared-entity arrow runs from reaction A to reaction B when a physical entity that A outputs is an input or catalyst of B. Entities are compartment-specific, as in Reactome, so "ATP [cytosol]" and "ATP [mitochondrial matrix]" are different entities. Very common entities would join most reactions to each other (ATP [cytosol] alone is an input of 1,134 reactions), so an entity only links reactions while it is used by at most the chosen number of reactions, as an input or catalyst and as an output; a link stays while at least one of its shared entities passes. With every entity allowed there would be about 183,000 shared-entity links; this page keeps the 37,004 that pass at 100. A reaction belongs to a top-level pathway when any pathway that directly contains it lies under that top-level pathway; 486 reactions lie under more than one and take the color of the first in the legend's order. Choosing a neighborhood view keeps the selected reaction and the reactions within that many links of it, in either direction. The layout is a live force simulation: links pull, all reactions push apart. It starts from positions computed in advance and keeps running until it settles; drag a reaction to move it, drag the background to pan, and scroll to zoom. The arc center offset sets how far each arc's circle center sits from the middle of the straight line between its ends, as a multiple of that line's length; 0 draws straight lines.</p>
+      <p>Reaction order is Reactome's "preceding event": an arrow from the earlier reaction to the later one. A shared-entity arrow runs from reaction A to reaction B when a physical entity that A outputs is an input or catalyst of B. Entities are compartment-specific, as in Reactome, so "ATP [cytosol]" and "ATP [mitochondrial matrix]" are different entities. Very common entities would join most reactions to each other (ATP [cytosol] alone is an input of 1,134 reactions), so an entity only links reactions while it is used by at most the chosen number of reactions, as an input or catalyst and as an output; a link stays while at least one of its shared entities passes. With every entity allowed there would be about 183,000 shared-entity links; this page keeps the 37,004 that pass at 100. A reaction belongs to a top-level pathway when any pathway that directly contains it lies under that top-level pathway; 486 reactions lie under more than one and take the color of the first in the legend's order. Choosing a neighborhood view keeps the selected reaction and the reactions within that many links of it, in either direction. The layout is a force simulation that runs beside the drawing, so panning and zooming stay smooth while it works: links pull toward their link length, every reaction pushes every other away (repulsion), friction takes away part of each reaction's speed on every step, and a weak pull toward the center keeps separate clusters from drifting off. The forces scale with a temperature that falls from 1 to 0 over a few hundred steps, so the layout comes to rest; changing a physics setting or filter warms it up again, and Restart layout starts it from full temperature. A link's strength is divided by the smaller link count of its two reactions, so reactions with many links are not pulled around by each one. The page opens with positions settled in advance for the default settings. Drag a reaction to move it, drag the background to pan, and scroll to zoom. The arc center offset sets how far each arc's circle center sits from the middle of the straight line between its ends, as a multiple of that line's length; 0 draws straight lines.</p>
     </details>
   </fieldset>
 
@@ -158,6 +170,8 @@ let colorTop = null;            // top-level pathway index -> palette slot (0-7)
 let cur = null;                 // current view: { nodes: Int32Array, links: [{a,b,bits,m}], out, inn, graph, layout, graphics, renderer, program }
 let sel = null, hover = null, paused = false, follow = false;  // follow: keep the selection centered while the layout moves
 const pos = new Map();          // last known layout position of every reaction ever shown
+let workerURL = null;           // force_layout.js as a blob URL; the physics runs in a Web Worker
+const PHYS = { linkDistance: 30, linkStrength: 1, repulsion: 30, friction: 0.4, gravity: 0.02 };
 let C = {};
 
 function readColors() {
@@ -271,8 +285,11 @@ function arcLinkProgram() {
 }
 
 // ---------- data ----------
-fetch('reaction_graph.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(init)
-  .catch(e => { statusEl.textContent = 'The reaction data (reaction_graph.json) did not load: ' + e.message + '. Reload the page to try again.'; });
+const getOK = (url, as) => fetch(url).then(r => { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r[as](); });
+Promise.all([getOK('reaction_graph.json', 'json'), getOK('force_layout.js', 'text')]).then(([d, src]) => {
+  workerURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  init(d);
+}).catch(e => { statusEl.textContent = 'The page data did not load (' + e.message + '). Reload the page to try again.'; });
 
 function webglOK() {
   const c = document.createElement('canvas');
@@ -336,6 +353,7 @@ function compute() {
 function teardown() {
   if (!cur) return;
   cur.graph.forEachNode(n => { const p = cur.layout.getNodePosition(n.id); pos.set(n.id, { x: p.x, y: p.y }); });
+  if (cur.raf) cancelAnimationFrame(cur.raf);
   const canvas = vivaEl.querySelector('canvas');
   try { cur.renderer.dispose(); } catch (e) { /* already disposed */ }
   if (canvas) { const gl = canvas.getContext('experimental-webgl') || canvas.getContext('webgl'); const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
@@ -349,9 +367,9 @@ function build() {
   const graph = Viva.Graph.graph();
   for (const i of v.nodes) graph.addNode(i, i);
   for (const e of v.links) graph.addLink(e.a, e.b, e);
-  const big = v.nodes.length > 3000;
-  const layout = Viva.Graph.Layout.forceDirected(graph, { springLength: 30, springCoeff: 0.0008, dragCoeff: 0.02, gravity: -1.2, theta: big ? 1.0 : 0.8 });
-  for (const i of v.nodes) { const p = pos.get(i); if (p) layout.setNodePosition(i, p.x, p.y); }
+  const first = !cur && !built;
+  built = true;
+  const layout = workerLayout(graph, v.nodes, v.links, first ? 0.03 : S.focus > 0 ? 0.6 : 0.3);
   const panel = hexToRgb(C.panel);
   const graphics = Viva.Graph.View.webglGraphics({ clearColor: true, clearColorValue: { r: panel[0] / 255, g: panel[1] / 255, b: panel[2] / 255, a: 1 } });
   const program = arcLinkProgram();
@@ -361,21 +379,76 @@ function build() {
   const renderer = Viva.Graph.View.renderer(graph, { graphics, layout, container: vivaEl, renderLinks: true });
   // labels and the selection ring are drawn on a 2D canvas over the WebGL one after every frame
   const end = graphics.endRender;
-  graphics.endRender = function () {
-    end.call(graphics);
-    if (follow && sel !== null && graph.getNode(sel)) {
-      const p = layout.getNodePosition(sel), q = graphics.transformGraphToClientCoordinates({ x: p.x, y: p.y }), { w, h } = viewSize();
-      graphics.translateRel(w / 2 - q.x, h / 2 - q.y);  // takes effect on the next frame
-    }
-    drawOverlay();
+  graphics.endRender = function () { end.call(graphics); drawOverlay(); };
+  cur = { ...v, graph, layout, graphics, renderer, program, raf: 0 };
+  // redraw when the worker sends new positions, at most once per animation frame
+  layout.onUpdate = () => {
+    if (cur && cur.layout === layout && !cur.raf) cur.raf = requestAnimationFrame(() => { cur.raf = 0; renderer.rerender(); updateLayoutState(); });
   };
-  cur = { ...v, graph, layout, graphics, renderer, program };
   if (sel !== null && !graph.getNode(sel)) sel = null;
   statusEl.hidden = true;
   renderer.on('scale', () => { resize(); renderer.rerender(); });
   renderer.run();
-  if (paused) renderer.pause();
-  recolor(); fit(); updateStats(); updateLegend();
+  // wrapped only now: VivaGraph replaces beginRender while run() initializes the WebGL canvas
+  const begin = graphics.beginRender;
+  graphics.beginRender = function () {
+    if (follow && sel !== null && graph.getNode(sel)) {  // keep the selection centered while the layout moves it
+      const p = layout.getNodePosition(sel), q = graphics.transformGraphToClientCoordinates({ x: p.x, y: p.y }), { w, h } = viewSize();
+      if (Math.abs(w / 2 - q.x) + Math.abs(h / 2 - q.y) > 0.5) graphics.translateRel(w / 2 - q.x, h / 2 - q.y);
+    }
+    begin.call(graphics);
+  };
+  if (paused) layout.send({ type: 'pause' });
+  recolor(); fit(); updateStats(); updateLegend(); updateLayoutState();
+}
+let built = false;
+
+// A layout for VivaGraph's renderer whose physics runs in a Web Worker (force_layout.js). The renderer asks it for
+// positions every frame; step() reports "stable" so the renderer's own loop stops, and the page redraws whenever the
+// worker posts positions instead. Dragging pins a node in the worker while the pointer moves it.
+function workerLayout(graph, nodes, links, startAlpha) {
+  const n = nodes.length, idx = new Map(nodes.map((i, k) => [i, k]));
+  const P = nodes.map((i, k) => { const p = pos.get(i); return p ? { x: p.x, y: p.y } : { x: 10 * Math.sqrt(k + 0.5) * Math.cos(k * 2.4), y: 10 * Math.sqrt(k + 0.5) * Math.sin(k * 2.4) }; });
+  const linkPos = new Map();
+  graph.forEachLink(l => linkPos.set(l.id, { from: P[idx.get(l.fromId)], to: P[idx.get(l.toId)] }));
+  const pairs = new Int32Array(links.length * 2);
+  links.forEach((e, k) => { pairs[2 * k] = idx.get(e.a); pairs[2 * k + 1] = idx.get(e.b); });
+  const xy = new Float32Array(2 * n); P.forEach((p, k) => { xy[2 * k] = p.x; xy[2 * k + 1] = p.y; });
+  const pinned = new Set(), worker = new Worker(workerURL);
+  const api = {
+    onUpdate: null, alpha: startAlpha, running: true,
+    getNodePosition: id => P[idx.get(id)],
+    getLinkPosition: id => linkPos.get(id),
+    getGraphRect() {
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const p of P) { if (p.x < x1) x1 = p.x; if (p.x > x2) x2 = p.x; if (p.y < y1) y1 = p.y; if (p.y > y2) y2 = p.y; }
+      return n ? { x1, y1, x2, y2 } : { x1: 0, y1: 0, x2: 0, y2: 0 };
+    },
+    step: () => true,
+    pinNode(node, on) {
+      const k = idx.get(node.id);
+      if (on) { pinned.add(k); worker.postMessage({ type: 'fix', i: k, x: P[k].x, y: P[k].y }); }
+      else { pinned.delete(k); worker.postMessage({ type: 'unfix', i: k }); }
+    },
+    isNodePinned: node => pinned.has(idx.get(node.id)),
+    setNodePosition(id, x, y) { const k = idx.get(id); P[k].x = x; P[k].y = y; if (pinned.has(k)) worker.postMessage({ type: 'fix', i: k, x, y }); },
+    send: msg => worker.postMessage(msg),
+    dispose: () => worker.terminate(),
+  };
+  worker.onmessage = e => {
+    const a = e.data.xy;
+    for (let k = 0; k < n; k++) if (!pinned.has(k)) { P[k].x = a[2 * k]; P[k].y = a[2 * k + 1]; }
+    api.alpha = e.data.alpha; api.running = e.data.running;
+    if (api.onUpdate) api.onUpdate();
+  };
+  worker.onerror = e => { $('stats').textContent = 'The layout stopped: ' + (e.message || 'worker error'); };
+  worker.postMessage({ type: 'init', n, links: pairs, xy, params: PHYS, alpha: startAlpha }, [pairs.buffer, xy.buffer]);
+  return api;
+}
+function updateLayoutState() {
+  if (!cur) return;
+  const L = cur.layout;
+  $('o-layout').textContent = paused ? 'paused' : L.running ? 'moving · temperature ' + L.alpha.toFixed(2) : 'settled';
 }
 
 // ---------- colors: palette by top-level pathway; with a selection, everything else fades ----------
@@ -596,9 +669,18 @@ $('s-uses').addEventListener('input', () => { $('o-uses').textContent = $('s-use
 $('s-arc').addEventListener('input', () => { readSettings(); if (cur) { cur.program.setArc(S.arc); cur.renderer.rerender(); } });
 $('b-fit').addEventListener('click', fit);
 $('b-sel').addEventListener('click', () => { if (sel !== null) focusOn(sel); });
+$('b-restart').addEventListener('click', () => { if (cur) { if (paused) $('b-pause').click(); cur.layout.send({ type: 'reheat', alpha: 1 }); } });
+for (const [id, key, digits] of [['p-len', 'linkDistance', 0], ['p-str', 'linkStrength', 2], ['p-rep', 'repulsion', 0], ['p-fric', 'friction', 2], ['p-grav', 'gravity', 3]]) {
+  const el = $(id), out = $(id + '-o');
+  el.addEventListener('input', () => {
+    PHYS[key] = +el.value; out.textContent = (+el.value).toFixed(digits);
+    if (cur) { if (paused) $('b-pause').click(); cur.layout.send({ type: 'params', params: { [key]: PHYS[key] } }); }
+  });
+}
 $('b-pause').addEventListener('click', () => {
   paused = !paused; $('b-pause').textContent = paused ? 'Resume layout' : 'Pause layout';
-  if (cur) paused ? cur.renderer.pause() : cur.renderer.resume();
+  if (cur) cur.layout.send({ type: paused ? 'pause' : 'resume' });
+  updateLayoutState();
 });
 
 // ---------- search ----------

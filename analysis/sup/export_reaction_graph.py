@@ -15,9 +15,8 @@ Usage: python3 analysis/sup/export_reaction_graph.py REACTIONS_JSON_GZ [OUTPUT_J
   REACTIONS_JSON_GZ  written by analysis/sup/reactome_reactions.py (with entity lists)
   OUTPUT_JSON        defaults to reaction_graph.json in the current directory
 
-Starting positions ("xy") come from networkx's spring layout of all links (directions ignored), scaled so a
-typical link is about SPRING_LENGTH long, which is the page's force-layout spring length. The page's layout
-starts from them and keeps running, so it opens close to a settled state instead of from random positions.
+Starting positions ("xy") are added afterwards by settle_reaction_layout.js, which runs the page's own physics:
+  node analysis/sup/settle_reaction_layout.js _plots/reaction_graph/reaction_graph.json
 
 Output: {"names", "ids", "tops" (top-level pathway indices per reaction), "pathways" (direct pathway indices per
          reaction), "topNames", "pathwayNames", "order": [a, b, ...], "mol": {"a", "b", "uses", "off", "ents"},
@@ -25,11 +24,8 @@ Output: {"names", "ids", "tops" (top-level pathway indices per reaction), "pathw
 """
 import gzip, json, sys
 from collections import defaultdict
-import networkx as nx
-import numpy as np
 
 MAX_USES = 100
-SPRING_LENGTH = 30
 src = sys.argv[1]
 out_path = sys.argv[2] if len(sys.argv) > 2 else 'reaction_graph.json'
 d = json.load(gzip.open(src, 'rt'))
@@ -91,16 +87,6 @@ for (a, b), s in sorted(links.items()):
     mol['ents'] += [ent_idx[e] for e in es]
     mol['off'].append(len(mol['ents']))
 
-# starting positions
-ug = nx.Graph()
-ug.add_nodes_from(range(len(R)))
-ug.add_edges_from(zip(order[0::2], order[1::2]))
-ug.add_edges_from(zip(mol['a'], mol['b']))
-pos = nx.spring_layout(ug, seed=1, iterations=60)
-xy = np.array([pos[i] for i in range(len(R))])
-lengths = [np.linalg.norm(xy[a] - xy[b]) for a, b in ug.edges()]
-xy *= SPRING_LENGTH * 3 / max(np.median(lengths), 1e-9)
-
 data = {
     'names': [r['name'] for r in R], 'ids': [r['id'] for r in R],
     'tops': [sorted({top_idx[t] for p in r['pathways'] for t in tops_of(p)}) for r in R],
@@ -109,7 +95,6 @@ data = {
     'order': order, 'mol': mol,
     'entities': {'names': [E[e]['name'] for e in ents], 'uses': [uses[e] for e in ents]},
     'maxUses': MAX_USES,
-    'xy': [round(float(v), 1) for p in xy for v in p],
 }
 with open(out_path, 'w') as f:
     json.dump(data, f, separators=(',', ':'))
