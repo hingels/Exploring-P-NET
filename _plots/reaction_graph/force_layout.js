@@ -18,7 +18,8 @@ const DEFAULTS = {
   repulsion: 30,      // many-body strength (all nodes push each other apart)
   friction: 0.4,      // share of velocity lost per tick
   gravity: 0.02,      // pull toward the center, keeps separate clusters from drifting away
-  theta: 0.9,         // Barnes-Hut accuracy: larger is faster and coarser
+  theta: 1.1,         // Barnes-Hut accuracy: larger is faster and coarser
+  repelEvery: 2,      // recompute repulsion every this many ticks; it changes slowly, and it is most of a tick's cost
   alphaMin: 0.002,    // the layout stops once alpha falls below this
   alphaDecay: 0.0228, // about 300 ticks from alpha 1 to alphaMin
 };
@@ -95,7 +96,8 @@ function createLayout(n, links, xy, params) {
       q = c; depth++;
     }
   }
-  let stack = new Int32Array(1024);
+  let stack = new Int32Array(1024), tickNo = 0;
+  const rax = new Float64Array(n), ray = new Float64Array(n);  // repulsion per unit of alpha, reused between recomputations
   function repel(strength) {
     const th2 = P.theta * P.theta;
     for (let i = 0; i < n; i++) {
@@ -127,7 +129,7 @@ function createLayout(n, links, xy, params) {
         if (sp + 4 > stack.length) { const s2 = new Int32Array(stack.length * 2); s2.set(stack); stack = s2; }
         for (let k = 0; k < 4; k++) { const c = kids[4 * q + k]; if (c >= 0) stack[sp++] = c; }
       }
-      vx[i] += ax; vy[i] += ay;
+      rax[i] = ax; ray[i] = ay;
     }
   }
 
@@ -145,8 +147,8 @@ function createLayout(n, links, xy, params) {
       vx[s] += dx * (1 - b); vy[s] += dy * (1 - b);
     }
     // many-body repulsion (forceManyBody) and the pull toward the center (forceX / forceY)
-    build();
-    repel(-P.repulsion * alpha);
+    if (tickNo++ % P.repelEvery === 0) { build(); repel(-P.repulsion); }
+    for (let i = 0; i < n; i++) { vx[i] += rax[i] * alpha; vy[i] += ray[i] * alpha; }
     const g = P.gravity * alpha;
     for (let i = 0; i < n; i++) { vx[i] -= x[i] * g; vy[i] -= y[i] * g; }
     const keep = 1 - P.friction;
@@ -163,7 +165,7 @@ function createLayout(n, links, xy, params) {
     reheat(a) { alpha = Math.max(alpha, a); },
     setAlpha(a) { alpha = a; },
     setTarget(a) { alphaTarget = a; },
-    setParams(p) { Object.assign(P, p); linkParams(); },
+    setParams(p) { Object.assign(P, p); linkParams(); tickNo = 0; },
     fix(i, px, py) { fixed[i] = 1; fx[i] = px; fy[i] = py; },
     unfix(i) { fixed[i] = 0; },
     positions(out) { out = out || new Float32Array(2 * n); for (let i = 0; i < n; i++) { out[2 * i] = x[i]; out[2 * i + 1] = y[i]; } return out; },
@@ -178,7 +180,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
   let L = null, paused = false, timer = 0, lastPost = 0, dirty = false;
   const post = force => {
     const now = Date.now();
-    if (!force && now - lastPost < 16) { dirty = true; return; }
+    if (!force && now - lastPost < 4) { dirty = true; return; }
     lastPost = now; dirty = false;
     const xy = L.positions();
     self.postMessage({ xy, alpha: L.alpha, running: L.running() && !paused }, [xy.buffer]);

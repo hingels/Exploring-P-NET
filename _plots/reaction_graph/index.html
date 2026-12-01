@@ -382,9 +382,7 @@ function build() {
   graphics.endRender = function () { end.call(graphics); drawOverlay(); };
   cur = { ...v, graph, layout, graphics, renderer, program, raf: 0 };
   // redraw when the worker sends new positions, at most once per animation frame
-  layout.onUpdate = () => {
-    if (cur && cur.layout === layout && !cur.raf) cur.raf = requestAnimationFrame(() => { cur.raf = 0; renderer.rerender(); updateLayoutState(); });
-  };
+  layout.onUpdate = () => { if (cur && cur.layout === layout) { renderer.rerender(); updateLayoutState(); } };
   if (sel !== null && !graph.getNode(sel)) sel = null;
   statusEl.hidden = true;
   renderer.on('scale', () => { resize(); renderer.rerender(); });
@@ -433,13 +431,27 @@ function workerLayout(graph, nodes, links, startAlpha) {
     isNodePinned: node => pinned.has(idx.get(node.id)),
     setNodePosition(id, x, y) { const k = idx.get(id); P[k].x = x; P[k].y = y; if (pinned.has(k)) worker.postMessage({ type: 'fix', i: k, x, y }); },
     send: msg => worker.postMessage(msg),
-    dispose: () => worker.terminate(),
+    dispose: () => { worker.terminate(); if (raf) cancelAnimationFrame(raf); },
+  };
+  // Physics updates arrive at their own pace (often 40-100 a second), which against a 60 Hz display shows as judder.
+  // So each frame blends every reaction from where it was drawn toward the newest physics positions, over one
+  // measured update interval: motion stays continuous at any physics rate, one update behind.
+  let from = new Float32Array(2 * n), to = null, tTo = 0, gap = 20, raf = 0;
+  const frame = () => {
+    raf = 0;
+    if (!to) return;
+    const f = Math.min(1, (performance.now() - tTo) / gap);
+    for (let k = 0; k < n; k++) if (!pinned.has(k)) { P[k].x = from[2 * k] + (to[2 * k] - from[2 * k]) * f; P[k].y = from[2 * k + 1] + (to[2 * k + 1] - from[2 * k + 1]) * f; }
+    if (api.onUpdate) api.onUpdate();
+    if (f < 1) raf = requestAnimationFrame(frame);
   };
   worker.onmessage = e => {
-    const a = e.data.xy;
-    for (let k = 0; k < n; k++) if (!pinned.has(k)) { P[k].x = a[2 * k]; P[k].y = a[2 * k + 1]; }
+    const now = performance.now();
+    if (tTo) gap = Math.min(100, Math.max(8, 0.8 * gap + 0.2 * (now - tTo)));
+    for (let k = 0; k < n; k++) { from[2 * k] = P[k].x; from[2 * k + 1] = P[k].y; }  // start from what is on screen now
+    to = e.data.xy; tTo = now;
     api.alpha = e.data.alpha; api.running = e.data.running;
-    if (api.onUpdate) api.onUpdate();
+    if (!raf) raf = requestAnimationFrame(frame);
   };
   worker.onerror = e => { $('stats').textContent = 'The layout stopped: ' + (e.message || 'worker error'); };
   worker.postMessage({ type: 'init', n, links: pairs, xy, params: PHYS, alpha: startAlpha }, [pairs.buffer, xy.buffer]);
