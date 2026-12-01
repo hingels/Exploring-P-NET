@@ -163,13 +163,25 @@ if out_json:
     for p in paths:
         for r in p_rxn[p]:
             rx_parents[r].append(sid[p])
+    # physical entities as Reactome lists them on the reaction (compartment-specific: "ATP [cytosol]" and
+    # "ATP [mitochondrial matrix]" are different entities), not broken down into genes
+    ent_id = lambda pe: sid.get(pe) or 'db:' + pe
+    used = set()
+
+    def ents(pes):
+        out = sorted({ent_id(pe) for pe in pes if pe})
+        used.update(pe for pe in pes if pe)
+        return out
     data = {
         'reactions': [{'id': sid[r], 'name': disp[r], 'class': cls[r], 'pathways': sorted(rx_parents[r]),
                        'input': sorted(roles[r][0]), 'output': sorted(roles[r][1]),
                        'catalyst': sorted(roles[r][2]), 'regulator': sorted(roles[r][3]),
+                       'input_entities': ents(inputs.get(r, [])), 'output_entities': ents(outputs.get(r, [])),
+                       'catalyst_entities': ents(cat_pe.get(x, '') for x in cat_of.get(r, [])),
                        'preceding': sorted(sid[x] for x in preceding.get(r, []) if x in rset)} for r in rxns],
         'pathways': {sid[p]: {'name': disp[p], 'sub': sorted(sid[c] for c in p_sub[p]),
                               'reactions': sorted(sid[r] for r in p_rxn[p])} for p in paths},
+        'entities': {ent_id(pe): {'name': disp.get(pe, ''), 'class': cls.get(pe, '')} for pe in sorted(used)},
         'report': report,
     }
     json.dump(data, gzip.open(out_json, 'wt'))

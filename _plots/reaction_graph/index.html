@@ -1,0 +1,631 @@
+<meta charset="utf-8">
+<title>Reactome Reaction Graph</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: same lab-notebook system as the P-NET layer map — short header, settings, then a force-directed WebGL graph beside a reaction inspector. */
+:root {
+  --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3; --band: #E1ECF3;
+  --accent: #0A6A94; --order: #4B44C4; --mol: #0B8A7A; --both: #17202C; --other: #9AA4B2;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241; --band: #18293A;
+  --accent: #56B7E3; --order: #A29CFF; --mol: #3FD1BC; --both: #E2E8EF; --other: #6B7686;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241; --band: #18293A;
+  --accent: #56B7E3; --order: #A29CFF; --mol: #3FD1BC; --both: #E2E8EF; --other: #6B7686;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; color-scheme: dark }
+
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: 2.1rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 72ch; }
+header { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-family: var(--f-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); }
+.lede strong { color: var(--ink); font-weight: 600; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.note { font-size: .86rem; color: var(--muted); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.search { position: relative; flex: 1 1 260px; min-width: 0; }
+.search input { width: 100%; box-sizing: border-box; font: inherit; font-size: .92rem; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.results { position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-height: 320px; overflow: auto; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.results button, .list button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: .86rem; padding: 5px 8px; cursor: pointer; align-items: baseline; }
+.results button:hover, .results button:focus-visible, .list button:hover, .list button:focus-visible { background: var(--band); outline: none; }
+.btn { font: inherit; font-size: .85rem; padding: 6px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+.settings { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin: 0; padding: 10px 14px 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; min-width: 0; }
+.settings legend { font-size: .76rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; padding: 0 4px; }
+.settings label { display: inline-flex; align-items: center; gap: 7px; font-size: .86rem; cursor: pointer; min-width: 0; flex-wrap: wrap; }
+.settings input[type="checkbox"], .settings input[type="range"] { accent-color: var(--accent); }
+.settings input:focus-visible, .settings select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings select { font: inherit; font-size: .84rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); max-width: 100%; }
+.settings .slider input { width: 140px; }
+.settings output, .settings .count { font-family: var(--f-mono); font-size: .76rem; color: var(--muted); }
+.settings .row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.settings .help-box { flex-basis: 100%; font-size: .82rem; color: var(--muted); }
+.settings .help-box summary { cursor: pointer; width: max-content; max-width: 100%; }
+.settings .help-box summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings .help-box p { margin-top: 6px; max-width: none; }
+.c-order { color: var(--order); } .c-mol { color: var(--mol); }
+
+.explorer { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .explorer { grid-template-columns: minmax(0, 1fr); } }
+.graph-box { position: relative; height: 680px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; touch-action: none; }
+.graph-box .viva { position: absolute; inset: 0; }
+.graph-box .viva canvas { display: block; }
+.graph-box canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .8rem; padding: 4px 8px; border-radius: 4px; max-width: 340px; z-index: 4; }
+.status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: .9rem; padding: 24px; text-align: center; background: var(--panel); z-index: 3; }
+.stats { position: absolute; left: 10px; top: 8px; font-family: var(--f-mono); font-size: .74rem; color: var(--muted); pointer-events: none; z-index: 2; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.ln { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+
+.inspector { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: 760px; overflow: auto; }
+.inspector h3 { margin: 0; font-family: var(--f-display); font-size: 1.1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.inspector a { color: var(--accent); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: .84rem; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.list h4 { margin: 8px 0 4px; font-size: .76rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.chip { font-family: var(--f-mono); font-size: .68rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; flex: none; }
+.why { color: var(--muted); }
+.flag { font-size: .84rem; color: var(--muted); border-left: 3px solid var(--line); padding-left: 8px; }
+.pw { font-size: .84rem; display: flex; flex-direction: column; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Reactome release 65 · human · the release P-NET was built from</div>
+    <h1>Reactome Reaction Graph</h1>
+    <p class="lede">Each dot is one of Reactome's <strong>11,653 human reactions</strong>, colored by its top-level pathway. An arrow runs from one reaction to another when Reactome says the second <strong>follows</strong> the first (reaction order), or when something the first <strong>produces</strong> is an input or catalyst of the second (shared entity). Links are circular arcs that bend the same way, so a pair of reactions that feed each other gets two separate arcs. The graph is not acyclic: reaction order alone has 72 cycles, and shared entities add many more.</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <input id="q" type="search" placeholder="Find a reaction by name or ID (e.g. glycogen, R-HSA-453337)" autocomplete="off" aria-label="Find a reaction">
+      <div class="results" id="results" hidden></div>
+    </div>
+    <button class="btn" id="b-pause" type="button">Pause layout</button>
+    <button class="btn" id="b-fit" type="button">Fit view</button>
+    <button class="btn" id="b-sel" type="button" disabled>Center selection</button>
+  </div>
+
+  <fieldset class="settings">
+    <legend>View settings</legend>
+    <div class="row">
+      <label for="s-scope">Reactions <select id="s-scope"></select></label>
+      <label for="s-focus">Show <select id="s-focus">
+        <option value="0" selected>every reaction in scope</option>
+        <option value="1">the selected reaction and its direct neighbors</option>
+        <option value="2">the selected reaction and neighbors up to 2 links away</option>
+        <option value="3">the selected reaction and neighbors up to 3 links away</option>
+      </select></label>
+    </div>
+    <label class="c-order"><input type="checkbox" id="s-order" checked> Reaction order <span class="count" id="c-order"></span></label>
+    <label class="c-mol"><input type="checkbox" id="s-mol" checked> Shared entities <span class="count" id="c-mol"></span></label>
+    <label class="slider" for="s-uses">Skip entities used by more than <input type="range" id="s-uses" min="1" max="100" step="1" value="20"> <output id="o-uses" for="s-uses">20 reactions</output></label>
+    <label><input type="checkbox" id="s-iso" checked> Hide reactions with no links <span class="count" id="c-iso"></span></label>
+    <label class="slider" for="s-arc">Arc center offset <input type="range" id="s-arc" min="0" max="2" step="0.05" value="1"> <output id="o-arc" for="s-arc">1.00 × chord</output></label>
+    <details class="help-box"><summary>About these settings</summary>
+      <p>Reaction order is Reactome's "preceding event": an arrow from the earlier reaction to the later one. A shared-entity arrow runs from reaction A to reaction B when a physical entity that A outputs is an input or catalyst of B. Entities are compartment-specific, as in Reactome, so "ATP [cytosol]" and "ATP [mitochondrial matrix]" are different entities. Very common entities would join most reactions to each other (ATP [cytosol] alone is an input of 1,134 reactions), so an entity only links reactions while it is used by at most the chosen number of reactions, as an input or catalyst and as an output; a link stays while at least one of its shared entities passes. With every entity allowed there would be about 183,000 shared-entity links; this page keeps the 37,004 that pass at 100. A reaction belongs to a top-level pathway when any pathway that directly contains it lies under that top-level pathway; 486 reactions lie under more than one and take the color of the first in the legend's order. Choosing a neighborhood view keeps the selected reaction and the reactions within that many links of it, in either direction. The layout is a live force simulation: links pull, all reactions push apart. It starts from positions computed in advance and keeps running until it settles; drag a reaction to move it, drag the background to pan, and scroll to zoom. The arc center offset sets how far each arc's circle center sits from the middle of the straight line between its ends, as a multiple of that line's length; 0 draws straight lines.</p>
+    </details>
+  </fieldset>
+
+  <div class="explorer">
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div class="graph-box" id="box" role="img" aria-label="Force-directed graph of human Reactome reactions linked by reaction order and shared entities">
+        <div class="viva" id="viva"></div>
+        <canvas class="overlay" id="overlay"></canvas>
+        <div class="stats" id="stats"></div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="status" id="status">Loading 11,653 reactions and 47,447 links…</div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="inspector" id="insp" aria-live="polite"></aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vivagraphjs/0.12.0/vivagraph.min.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const box = $('box'), vivaEl = $('viva'), overlay = $('overlay'), octx = overlay.getContext('2d'), tip = $('tip'), statusEl = $('status'), insp = $('insp');
+const ORDER = 1, MOL = 2;
+const S = { scope: -1, focus: 0, order: true, mol: true, uses: 20, iso: true, arc: 1 };
+let D = null, N = 0;            // data, number of reactions
+let colorTop = null;            // top-level pathway index -> palette slot (0-7) or 8 for other
+let cur = null;                 // current view: { nodes: Int32Array, links: [{a,b,bits,m}], out, inn, graph, layout, graphics, renderer, program }
+let sel = null, hover = null, paused = false, follow = false;  // follow: keep the selection centered while the layout moves
+const pos = new Map();          // last known layout position of every reaction ever shown
+let C = {};
+
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ['panel', 'ink', 'muted', 'accent', 'order', 'mol', 'both', 'other', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8']) C[k] = s.getPropertyValue('--' + k).trim();
+}
+const hexToRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const v = parseInt(h, 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+const glColor = (hex, a) => { const [r, g, b] = hexToRgb(hex); return ((r << 24) | (g << 16) | (b << 8) | Math.round(a * 255)) >>> 0; };
+
+// ---------- WebGL link program: every link is a circular arc with an arrowhead at its midpoint ----------
+// Each link uploads only its two end points and a color (instanced drawing); the vertex shader turns a fixed
+// list of parameters into the arc's segments and the arrowhead's two wings, so the cost per frame does not
+// grow with the number of segments per arc.
+function arcLinkProgram() {
+  const SEG = 18, VERTS = SEG * 2 + 4, FLOATS = 5;
+  let gl, ext, prog, vbuf, ibuf, loc = {}, count = 0, width = 1, height = 1, transform = null, f = S.arc;
+  let storage = new ArrayBuffer(1024 * FLOATS * 4), P = new Float32Array(storage), K = new Uint32Array(storage);
+  const VS = `
+    precision highp float;
+    attribute vec3 a_param;  // t along the arc, 1 for an arrowhead wing tip, wing side
+    attribute vec4 a_ends;   // from.xy, to.xy in graph coordinates
+    attribute vec4 a_color;
+    uniform vec2 u_screen;   // half the canvas size in pixels
+    uniform mat4 u_transform;
+    uniform float u_f;       // circle center offset, as a multiple of the chord
+    uniform float u_arrow;   // arrowhead length in pixels
+    varying vec4 color;
+    vec2 px(vec2 g) { return (u_transform * vec4(g / u_screen, 0.0, 1.0)).xy * u_screen; }
+    void main() {
+      vec2 a = a_ends.xy, b = a_ends.zw, d = b - a;
+      float L = length(d), t = a_param.x;
+      vec2 p = mix(a, b, t), tg = L > 0.0 ? d / L : vec2(1.0, 0.0);
+      if (u_f > 0.001 && L > 0.0) {
+        vec2 n = vec2(-d.y, d.x) / L;
+        vec2 c = (a + b) * 0.5 + n * (u_f * L);
+        float r = length(a - c);
+        float a1 = atan(a.y - c.y, a.x - c.x), a2 = atan(b.y - c.y, b.x - c.x);
+        float del = a2 - a1;
+        if (del > 3.14159265) del -= 6.2831853;
+        if (del < -3.14159265) del += 6.2831853;
+        float ang = a1 + del * t;
+        p = c + r * vec2(cos(ang), sin(ang));
+        tg = sign(del) * vec2(-sin(ang), cos(ang));
+      }
+      vec2 q = px(p);
+      if (a_param.y > 0.5) {
+        float chord = length(px(b) - px(a));
+        float len = chord > 5.0 * u_arrow ? u_arrow : 0.0;  // no arrowhead on arcs too short to show one
+        vec2 nt = vec2(-tg.y, tg.x);
+        q += -tg * len + nt * (0.55 * len * a_param.z);
+      }
+      gl_Position = vec4(q / u_screen, 0.0, 1.0);
+      color = a_color.abgr;
+    }`;
+  const FS = `precision mediump float; varying vec4 color; void main() { gl_FragColor = color; }`;
+  const ensure = () => {
+    if ((count + 1) * FLOATS * 4 <= storage.byteLength) return;
+    const s2 = new ArrayBuffer(storage.byteLength * 2);
+    new Uint32Array(s2).set(K); storage = s2; P = new Float32Array(s2); K = new Uint32Array(s2);
+  };
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  return {
+    load(glContext) {
+      gl = glContext;
+      // keep the canvas opaque: blending translucent marks must not lower the canvas's own alpha,
+      // or the page behind it shows through and every color looks washed out
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      ext = gl.getExtension('ANGLE_instanced_arrays');
+      if (!ext) throw new Error('This browser lacks WebGL instanced drawing (ANGLE_instanced_arrays).');
+      prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+      gl.bindAttribLocation(prog, 0, 'a_param'); gl.bindAttribLocation(prog, 1, 'a_ends'); gl.bindAttribLocation(prog, 2, 'a_color');
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      for (const u of ['u_screen', 'u_transform', 'u_f', 'u_arrow']) loc[u] = gl.getUniformLocation(prog, u);
+      const v = [];
+      for (let k = 0; k < SEG; k++) v.push(k / SEG, 0, 0, (k + 1) / SEG, 0, 0);
+      v.push(0.5, 0, 0, 0.5, 1, 1, 0.5, 0, 0, 0.5, 1, -1);
+      vbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+      ibuf = gl.createBuffer();
+    },
+    position(ui, from, to) { const o = ui.id * FLOATS; P[o] = from.x; P[o + 1] = from.y; P[o + 2] = to.x; P[o + 3] = to.y; K[o + 4] = ui.color; },
+    createLink() { ensure(); count++; },
+    removeLink(ui) {
+      if (count > 0) count--;
+      if (ui.id < count && count > 0) K.copyWithin(ui.id * FLOATS, count * FLOATS, count * FLOATS + FLOATS);
+    },
+    updateTransform(t) { transform = t; },
+    updateSize(w, h) { width = w; height = h; },
+    render() {
+      if (!count || !transform) return;
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(loc.u_transform, false, transform);
+      gl.uniform2f(loc.u_screen, width, height);
+      gl.uniform1f(loc.u_f, f);
+      gl.uniform1f(loc.u_arrow, 7);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbuf);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); ext.vertexAttribDivisorANGLE(0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(storage, 0, count * FLOATS * 4), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, FLOATS * 4, 0); ext.vertexAttribDivisorANGLE(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, FLOATS * 4, 16); ext.vertexAttribDivisorANGLE(2, 1);
+      ext.drawArraysInstancedANGLE(gl.LINES, 0, VERTS, count);
+      // leave attribute state as Viva's node program expects it: no divisors, only arrays 0 and 1 enabled
+      ext.vertexAttribDivisorANGLE(1, 0); ext.vertexAttribDivisorANGLE(2, 0); gl.disableVertexAttribArray(2);
+    },
+    bringToFront() {},
+    getFrontLinkId() { return count - 1; },
+    setArc(v) { f = v; },
+  };
+}
+
+// ---------- data ----------
+fetch('reaction_graph.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(init)
+  .catch(e => { statusEl.textContent = 'The reaction data (reaction_graph.json) did not load: ' + e.message + '. Reload the page to try again.'; });
+
+function webglOK() {
+  const c = document.createElement('canvas');
+  const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+  return !!(gl && gl.getExtension('ANGLE_instanced_arrays'));
+}
+
+function init(d) {
+  D = d; N = d.names.length;
+  if (typeof Viva === 'undefined') { statusEl.textContent = 'The graph library (VivaGraphJS) did not load. Reload the page to try again.'; return; }
+  if (!webglOK()) { statusEl.textContent = 'This browser cannot draw the graph: it needs WebGL with instanced drawing.'; return; }
+  // top-level pathways: the eight with the most reactions get the eight palette slots, in that order; the rest share "other"
+  const count = new Array(d.topNames.length).fill(0);
+  d.tops.forEach(ts => ts.forEach(t => count[t]++));
+  const byCount = count.map((c, t) => t).sort((a, b) => count[b] - count[a] || a - b);
+  colorTop = new Array(d.topNames.length).fill(8);
+  byCount.slice(0, 8).forEach((t, k) => colorTop[t] = k);
+  D.topCount = count; D.byCount = byCount;
+  D.slot = d.tops.map(ts => ts.length ? Math.min(...ts.map(t => colorTop[t])) : 8);
+  for (let i = 0; i < N; i++) pos.set(i, { x: d.xy[2 * i], y: d.xy[2 * i + 1] });
+  const sc = $('s-scope');
+  sc.innerHTML = `<option value="-1">All ${fmt(N)} reactions</option>` + byCount.map(t => `<option value="${t}">${esc(d.topNames[t])} (${fmt(count[t])})</option>`).join('');
+  D.lc = d.names.map((n, i) => [n.toLowerCase(), d.ids[i].toLowerCase()]);
+  readColors(); readSettings(); build(); renderInspector();
+}
+
+// ---------- the view for the current settings ----------
+function compute() {
+  const inScope = i => S.scope < 0 || D.tops[i].includes(S.scope);
+  const merged = new Map();
+  const add = (a, b, bit, m) => {
+    if (a === b || !inScope(a) || !inScope(b)) return;
+    const k = a * N + b; let e = merged.get(k);
+    if (!e) { e = { a, b, bits: 0, m: -1 }; merged.set(k, e); }
+    e.bits |= bit; if (m >= 0) e.m = m;
+  };
+  if (S.order) for (let j = 0; j < D.order.length; j += 2) add(D.order[j], D.order[j + 1], ORDER, -1);
+  if (S.mol) { const M = D.mol; for (let j = 0; j < M.a.length; j++) if (M.uses[j] <= S.uses) add(M.a[j], M.b[j], MOL, j); }
+  let links = [...merged.values()];
+  let keep = null;
+  if (S.focus > 0 && sel !== null && inScope(sel)) {
+    const adj = new Map(); const push = (x, y) => { if (!adj.has(x)) adj.set(x, []); adj.get(x).push(y); };
+    for (const e of links) { push(e.a, e.b); push(e.b, e.a); }
+    keep = new Set([sel]); let frontier = [sel];
+    for (let h = 0; h < S.focus; h++) { const next = []; for (const x of frontier) for (const y of adj.get(x) || []) if (!keep.has(y)) { keep.add(y); next.push(y); } frontier = next; }
+    links = links.filter(e => keep.has(e.a) && keep.has(e.b));
+  }
+  const linked = new Uint8Array(N); for (const e of links) { linked[e.a] = 1; linked[e.b] = 1; }
+  const nodes = [];
+  let isolated = 0;
+  for (let i = 0; i < N; i++) {
+    if (!inScope(i) || (keep && !keep.has(i))) continue;
+    if (!linked[i]) { isolated++; if (S.iso && i !== sel) continue; }
+    nodes.push(i);
+  }
+  const out = new Map(), inn = new Map();
+  for (const e of links) { if (!out.has(e.a)) out.set(e.a, []); out.get(e.a).push(e); if (!inn.has(e.b)) inn.set(e.b, []); inn.get(e.b).push(e); }
+  return { nodes, links, out, inn, isolated, nOrder: links.filter(e => e.bits & ORDER).length, nMol: links.filter(e => e.bits & MOL).length };
+}
+
+function teardown() {
+  if (!cur) return;
+  cur.graph.forEachNode(n => { const p = cur.layout.getNodePosition(n.id); pos.set(n.id, { x: p.x, y: p.y }); });
+  const canvas = vivaEl.querySelector('canvas');
+  try { cur.renderer.dispose(); } catch (e) { /* already disposed */ }
+  if (canvas) { const gl = canvas.getContext('experimental-webgl') || canvas.getContext('webgl'); const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+  vivaEl.innerHTML = '';
+  cur = null;
+}
+
+function build() {
+  teardown();
+  const v = compute();
+  const graph = Viva.Graph.graph();
+  for (const i of v.nodes) graph.addNode(i, i);
+  for (const e of v.links) graph.addLink(e.a, e.b, e);
+  const big = v.nodes.length > 3000;
+  const layout = Viva.Graph.Layout.forceDirected(graph, { springLength: 30, springCoeff: 0.0008, dragCoeff: 0.02, gravity: -1.2, theta: big ? 1.0 : 0.8 });
+  for (const i of v.nodes) { const p = pos.get(i); if (p) layout.setNodePosition(i, p.x, p.y); }
+  const panel = hexToRgb(C.panel);
+  const graphics = Viva.Graph.View.webglGraphics({ clearColor: true, clearColorValue: { r: panel[0] / 255, g: panel[1] / 255, b: panel[2] / 255, a: 1 } });
+  const program = arcLinkProgram();
+  graphics.setLinkProgram(program);
+  graphics.node(() => Viva.Graph.View.webglSquare(7, 0x000000ff));
+  graphics.link(() => Viva.Graph.View.webglLine(0x000000ff));
+  const renderer = Viva.Graph.View.renderer(graph, { graphics, layout, container: vivaEl, renderLinks: true });
+  // labels and the selection ring are drawn on a 2D canvas over the WebGL one after every frame
+  const end = graphics.endRender;
+  graphics.endRender = function () {
+    end.call(graphics);
+    if (follow && sel !== null && graph.getNode(sel)) {
+      const p = layout.getNodePosition(sel), q = graphics.transformGraphToClientCoordinates({ x: p.x, y: p.y }), { w, h } = viewSize();
+      graphics.translateRel(w / 2 - q.x, h / 2 - q.y);  // takes effect on the next frame
+    }
+    drawOverlay();
+  };
+  cur = { ...v, graph, layout, graphics, renderer, program };
+  if (sel !== null && !graph.getNode(sel)) sel = null;
+  statusEl.hidden = true;
+  renderer.on('scale', () => { resize(); renderer.rerender(); });
+  renderer.run();
+  if (paused) renderer.pause();
+  recolor(); fit(); updateStats(); updateLegend();
+}
+
+// ---------- colors: palette by top-level pathway; with a selection, everything else fades ----------
+const SLOTS = () => [C.s1, C.s2, C.s3, C.s4, C.s5, C.s6, C.s7, C.s8, C.other];
+function recolor() {
+  if (!cur) return;
+  const slots = SLOTS(), g = cur.graphics, big = cur.links.length > 8000;
+  const near = new Set();
+  if (sel !== null) { near.add(sel); for (const e of cur.out.get(sel) || []) near.add(e.b); for (const e of cur.inn.get(sel) || []) near.add(e.a); }
+  cur.graph.forEachNode(n => {
+    const ui = g.getNodeUI(n.id); if (!ui) return;
+    const i = n.id, dim = sel !== null && !near.has(i);
+    ui.color = i === sel ? glColor(C.accent, 1) : glColor(slots[D.slot[i]], dim ? 0.22 : 1);
+    ui.px = i === sel ? 12 : near.has(i) && sel !== null ? 9 : 6;
+  });
+  resize();
+  cur.graph.forEachLink(l => {
+    const ui = g.getLinkUI(l.id); if (!ui) return;
+    const e = l.data, hex = e.bits === (ORDER | MOL) ? C.both : e.bits & ORDER ? C.order : C.mol;
+    if (sel === null) ui.color = glColor(hex, big ? 0.32 : 0.55);
+    else if (e.a === sel || e.b === sel) ui.color = glColor(hex, 0.95);
+    else ui.color = glColor(hex, 0.07);
+  });
+  cur.renderer.rerender();
+}
+// VivaGraph sizes nodes in graph units, so they would shrink as the view zooms out; keep them a fixed pixel size
+function resize() {
+  if (!cur) return;
+  const s = scaleNow(), g = cur.graphics;
+  cur.graph.forEachNode(n => { const ui = g.getNodeUI(n.id); if (ui) ui.size = (ui.px || 6) / s; });
+}
+
+// ---------- view helpers ----------
+function viewSize() { return { w: vivaEl.clientWidth, h: vivaEl.clientHeight }; }
+function fit() {
+  if (!cur || !cur.nodes.length) return;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  cur.graph.forEachNode(n => { const p = cur.layout.getNodePosition(n.id); x1 = Math.min(x1, p.x); x2 = Math.max(x2, p.x); y1 = Math.min(y1, p.y); y2 = Math.max(y2, p.y); });
+  const { w, h } = viewSize();
+  const s = Math.min(8, 0.9 * Math.min(w / Math.max(1, x2 - x1), h / Math.max(1, y2 - y1)));
+  const g = cur.graphics;
+  g.resetScale();                       // graph origin at the canvas center, 1 unit = 1 pixel
+  g.scale(s, { x: w / 2, y: h / 2 });
+  g.translateRel(-(x1 + x2) / 2 * s, -(y1 + y2) / 2 * s);
+  cur.renderer.getTransform().scale = s; // the renderer divides node drags by this
+  resize();
+  cur.renderer.rerender();
+}
+// center on a reaction, zooming in (never out) until it and its direct neighbors are spread over the view
+function focusOn(i) {
+  if (!cur || !cur.graph.getNode(i)) return;
+  const pts = [i, ...(cur.out.get(i) || []).map(e => e.b), ...(cur.inn.get(i) || []).map(e => e.a)].map(j => cur.layout.getNodePosition(j));
+  const p0 = pts[0]; let r = 0;
+  for (const p of pts) r = Math.max(r, Math.abs(p.x - p0.x), Math.abs(p.y - p0.y));
+  const { w, h } = viewSize(), s = scaleNow();
+  const want = Math.min(8, 0.3 * Math.min(w, h) / Math.max(r, 15));
+  if (want > s) {
+    const q = cur.graphics.transformGraphToClientCoordinates({ x: p0.x, y: p0.y });
+    cur.renderer.getTransform().scale = cur.graphics.scale(want / s, q);
+    resize();
+  }
+  centerOn(i);
+  follow = true;
+}
+function centerOn(i) {
+  if (!cur || !cur.graph.getNode(i)) return;
+  const p = cur.layout.getNodePosition(i), q = cur.graphics.transformGraphToClientCoordinates({ x: p.x, y: p.y }), { w, h } = viewSize();
+  cur.graphics.translateRel(w / 2 - q.x, h / 2 - q.y);
+  cur.renderer.rerender();
+}
+function scaleNow() { return cur ? cur.renderer.getTransform().scale : 1; }
+
+// ---------- overlay: labels for the selection, its neighbors and the hovered reaction ----------
+function drawOverlay() {
+  const dpr = window.devicePixelRatio || 1, { w, h } = viewSize();
+  if (overlay.width !== Math.round(w * dpr) || overlay.height !== Math.round(h * dpr)) { overlay.width = Math.round(w * dpr); overlay.height = Math.round(h * dpr); }
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, w, h);
+  if (!cur) return;
+  const screen = i => { const p = cur.layout.getNodePosition(i); return cur.graphics.transformGraphToClientCoordinates({ x: p.x, y: p.y }); };
+  const labels = [];
+  if (sel !== null && cur.graph.getNode(sel)) {
+    const q = screen(sel);
+    octx.strokeStyle = C.accent; octx.lineWidth = 2; octx.beginPath(); octx.arc(q.x, q.y, 11, 0, 2 * Math.PI); octx.stroke();
+    labels.push([sel, q, true]);
+    const nb = new Set(); for (const e of cur.out.get(sel) || []) nb.add(e.b); for (const e of cur.inn.get(sel) || []) nb.add(e.a);
+    if (nb.size <= 40) for (const i of nb) labels.push([i, screen(i), false]);
+  }
+  if (hover !== null && hover !== sel && cur.graph.getNode(hover)) labels.push([hover, screen(hover), true]);
+  octx.textBaseline = 'middle';
+  const taken = [];
+  for (const [i, q, strong] of labels) {
+    if (q.x < -50 || q.x > w + 50 || q.y < -10 || q.y > h + 10) continue;
+    if (!strong && taken.some(t => Math.abs(t.y - q.y) < 13 && Math.abs(t.x - q.x) < 160)) continue;
+    let text = D.names[i]; if (text.length > 60) text = text.slice(0, 58) + '…';
+    octx.font = (strong ? '600 ' : '') + '12px "IBM Plex Sans", system-ui, sans-serif';
+    octx.lineWidth = 3; octx.strokeStyle = C.panel; octx.strokeText(text, q.x + 9, q.y);
+    octx.fillStyle = strong ? C.ink : C.muted; octx.fillText(text, q.x + 9, q.y);
+    taken.push(q);
+  }
+}
+
+// ---------- interaction ----------
+function nodeAt(clientX, clientY) {
+  if (!cur) return null;
+  const r = vivaEl.getBoundingClientRect(), s = scaleNow();
+  const n = cur.graphics.getNodeAtClientPos({ x: clientX - r.left, y: clientY - r.top }, (ui, x, y) => {
+    const half = Math.max(ui.size / 2, 6 / s), p = ui.position;
+    return Math.abs(p.x - x) < half && Math.abs(p.y - y) < half;
+  });
+  return n ? n.id : null;
+}
+let down = null, moveQueued = null;
+box.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+box.addEventListener('pointermove', e => { if (down && e.buttons && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) follow = false; });
+box.addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4; down = null;
+  if (moved) return;
+  const i = nodeAt(e.clientX, e.clientY);
+  if (i !== null) select(i, false); else if (sel !== null) select(null, false);
+});
+box.addEventListener('pointermove', e => {
+  if (moveQueued) { moveQueued = e; return; }
+  moveQueued = e;
+  requestAnimationFrame(() => {
+    const ev = moveQueued; moveQueued = null;
+    const i = nodeAt(ev.clientX, ev.clientY), r = box.getBoundingClientRect();
+    if (i !== hover) { hover = i; drawOverlay(); }
+    if (i === null) { tip.hidden = true; return; }
+    tip.hidden = false;
+    const tops = D.tops[i].map(t => D.topNames[t]).join(', ');
+    tip.textContent = D.names[i] + '  ·  ' + D.ids[i] + (tops ? '  ·  ' + tops : '');
+    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    tip.style.left = Math.max(6, Math.min(px + 14, r.width - tip.offsetWidth - 6)) + 'px';
+    tip.style.top = (py + 16 + tip.offsetHeight > r.height ? py - tip.offsetHeight - 8 : py + 16) + 'px';
+  });
+});
+box.addEventListener('pointerleave', () => { tip.hidden = true; if (hover !== null) { hover = null; drawOverlay(); } });
+box.addEventListener('wheel', e => e.preventDefault(), { passive: false }); // the graph zooms; the page does not scroll
+
+function select(i, center) {
+  const prev = sel;
+  sel = i;
+  if (i === null) follow = false;
+  if (i !== null && S.scope >= 0 && !D.tops[i].includes(S.scope)) { S.scope = -1; $('s-scope').value = '-1'; }
+  // a rebuild is needed when the selection decides what is shown (neighborhood view) or is not in the graph yet
+  if (S.focus > 0 && i !== prev) build();
+  else if (i !== null && (!cur || !cur.graph.getNode(i))) build();
+  else recolor();
+  renderInspector();
+  $('b-sel').disabled = sel === null;
+  if (center && sel !== null) focusOn(sel);
+}
+
+function renderInspector() {
+  if (sel === null) {
+    insp.innerHTML = '<div class="eyebrow">No reaction selected</div><p class="note">Click a reaction in the graph, or search above, to see its pathways and the reactions it links to.</p>';
+    return;
+  }
+  const i = sel;
+  let html = `<div class="eyebrow">Reaction</div><h3>${esc(D.names[i])}</h3>`;
+  html += `<dl class="kv"><dt>Reactome ID</dt><dd><a href="https://reactome.org/content/detail/${esc(D.ids[i])}" target="_blank" rel="noopener">${esc(D.ids[i])}</a></dd>`;
+  html += `<dt>Top-level</dt><dd>${D.tops[i].map(t => esc(D.topNames[t])).join(', ') || '-'}</dd></dl>`;
+  html += `<div class="list"><h4>In pathways (${D.pathways[i].length})</h4><div class="pw">${D.pathways[i].map(p => `<span>${esc(D.pathwayNames[p])}</span>`).join('')}</div></div>`;
+  if (!cur || !cur.graph.getNode(i)) { insp.innerHTML = html + '<p class="flag">Not in the graph with the current settings.</p>'; return; }
+  const outs = cur.out.get(i) || [], ins = cur.inn.get(i) || [];
+  if (!outs.length && !ins.length) html += '<p class="flag">No links with the current settings.</p>';
+  const ents = e => {
+    if (e.m < 0) return '';
+    const M = D.mol, list = M.ents.slice(M.off[e.m], M.off[e.m + 1]);
+    const names = list.slice(0, 3).map(k => esc(D.entities.names[k])).join('; ');
+    return ` <span class="why">· via ${names}${list.length > 3 ? ` +${list.length - 3}` : ''}</span>`;
+  };
+  const chips = e => (e.bits & ORDER ? '<span class="chip c-order">order</span>' : '') + (e.bits & MOL ? '<span class="chip c-mol">entity</span>' : '');
+  const list = (title, arr, other) => {
+    if (!arr.length) return '';
+    const sorted = [...arr].sort((x, y) => D.names[other(x)].localeCompare(D.names[other(y)]));
+    return `<div class="list"><h4>${title} (${fmt(arr.length)})</h4>` + sorted.slice(0, 250).map(e => `<button type="button" data-i="${other(e)}">${chips(e)}<span>${esc(D.names[other(e)])}${ents(e)}</span></button>`).join('')
+      + (sorted.length > 250 ? `<p class="note">+${fmt(sorted.length - 250)} more</p>` : '') + '</div>';
+  };
+  html += list('Comes from (arrows in)', ins, e => e.a);
+  html += list('Leads to (arrows out)', outs, e => e.b);
+  insp.innerHTML = html;
+}
+insp.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) select(+b.dataset.i, true); });
+
+function updateStats() {
+  if (!cur) return;
+  $('stats').textContent = `${fmt(cur.nodes.length)} reactions · ${fmt(cur.links.length)} links`;
+  $('c-order').textContent = S.order ? fmt(cur.nOrder) + ' links shown' : '';
+  $('c-mol').textContent = S.mol ? fmt(cur.nMol) + ' links shown' : '';
+  $('c-iso').textContent = fmt(cur.isolated) + ' reactions';
+}
+function updateLegend() {
+  const slots = SLOTS(), shown = new Array(9).fill(0);
+  if (cur) for (const i of cur.nodes) shown[D.slot[i]]++;
+  let html = '';
+  D.byCount.slice(0, 8).forEach((t, k) => { html += `<span><i class="sw" style="background:var(--s${k + 1})"></i>${esc(D.topNames[t])} <span class="mono">${fmt(shown[k])}</span></span>`; });
+  html += `<span><i class="sw" style="background:var(--other)"></i>Other top-level pathways <span class="mono">${fmt(shown[8])}</span></span>`;
+  if (S.order) html += '<span><i class="ln" style="color:var(--order)"></i>reaction order</span>';
+  if (S.mol) html += '<span><i class="ln" style="color:var(--mol)"></i>shared entity</span>';
+  if (S.order && S.mol) html += '<span><i class="ln" style="color:var(--both)"></i>both</span>';
+  html += '<span>arrowheads, mid-arc, point from the earlier or producing reaction</span>';
+  $('legend').innerHTML = html;
+}
+
+// ---------- settings ----------
+function readSettings() {
+  S.scope = +$('s-scope').value; S.focus = +$('s-focus').value; S.order = $('s-order').checked; S.mol = $('s-mol').checked;
+  S.uses = +$('s-uses').value; S.iso = $('s-iso').checked; S.arc = +$('s-arc').value;
+  $('o-uses').textContent = S.uses + (S.uses === 1 ? ' reaction' : ' reactions');
+  $('o-arc').textContent = S.arc.toFixed(2) + ' × chord';
+  $('s-uses').disabled = !S.mol;
+}
+const rebuild = () => { readSettings(); if (D) { build(); renderInspector(); } };
+['s-scope', 's-focus', 's-order', 's-mol', 's-iso', 's-uses'].forEach(id => $(id).addEventListener('change', rebuild));
+$('s-uses').addEventListener('input', () => { $('o-uses').textContent = $('s-uses').value + ' reactions'; });
+$('s-arc').addEventListener('input', () => { readSettings(); if (cur) { cur.program.setArc(S.arc); cur.renderer.rerender(); } });
+$('b-fit').addEventListener('click', fit);
+$('b-sel').addEventListener('click', () => { if (sel !== null) focusOn(sel); });
+$('b-pause').addEventListener('click', () => {
+  paused = !paused; $('b-pause').textContent = paused ? 'Resume layout' : 'Pause layout';
+  if (cur) paused ? cur.renderer.pause() : cur.renderer.resume();
+});
+
+// ---------- search ----------
+const q = $('q'), results = $('results');
+let hits = [];
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase();
+  if (!D || !s) { results.hidden = true; return; }
+  const found = [];
+  for (let i = 0; i < N; i++) {
+    const [a, id] = D.lc[i];
+    const score = (a === s || id === s) ? 0 : a.startsWith(s) ? 1 : (a.includes(s) || id.includes(s)) ? 2 : -1;
+    if (score >= 0) found.push([score, a.length, i]);
+  }
+  found.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  hits = found.slice(0, 40);
+  results.innerHTML = hits.length ? hits.map(([, , i]) => `<button type="button" data-i="${i}"><span>${esc(D.names[i])}</span></button>`).join('')
+    : '<p class="note" style="padding:8px 10px;margin:0">No reaction matches that text.</p>';
+  results.hidden = false;
+});
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && hits.length) { select(hits[0][2], true); results.hidden = true; } if (e.key === 'Escape') results.hidden = true; });
+results.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { select(+b.dataset.i, true); results.hidden = true; } });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) results.hidden = true; });
+
+// ---------- theme ----------
+const retheme = () => { readColors(); if (cur) { build(); } };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>
