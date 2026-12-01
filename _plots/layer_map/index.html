@@ -5,17 +5,17 @@
 /* Layout: a lab-notebook column (summary figure, then counts table) followed by a full-width explorer: canvas of the real masks beside a node inspector. */
 :root {
   --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3;
-  --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754; --multi: #C02A68; --dropped: #6B7500; --added: #D23F14;
+  --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754; --multi: #C02A68; --dropped: #6B7500; --added: #D23F14; --order: #4B44C4;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
-  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; color-scheme: dark } }
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
-  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; color-scheme: dark }
+  --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px;
@@ -90,7 +90,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .sq { width: 9px; height: 9px; border: 1.5px solid; display: inline-block; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { font-size: .74rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; }
-.t-trivial, .c-trivial { color: var(--trivial); } .t-repeat, .c-repeat { color: var(--repeat); } .t-dead, .c-dead { color: var(--dead); } .t-multi, .c-multi { color: var(--multi); } .c-dropped { color: var(--dropped); } .t-added, .c-added { color: var(--added); }
+.t-trivial, .c-trivial { color: var(--trivial); } .t-repeat, .c-repeat { color: var(--repeat); } .t-dead, .c-dead { color: var(--dead); } .t-multi, .c-multi { color: var(--multi); } .c-dropped { color: var(--dropped); } .c-order { color: var(--order); } .t-added, .c-added { color: var(--added); }
 .dash { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
 .dia { width: 7px; height: 7px; border: 1.5px solid; transform: rotate(45deg); display: inline-block; margin: 0 2px; }
 .drow { display: flex; gap: 8px; align-items: baseline; font-size: .86rem; padding: 4px 6px; }
@@ -151,7 +151,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 
   <section>
     <h2>Every node and edge</h2>
-    <p class="lede">This map shows the network with the construction bug fixed, which is what <span class="mono">train/run_me.py --fix-terminal-pathways</span> builds. It has 11 more h1 nodes and 501 more edges than the trained model described above, highlighted in red-orange. The Network setting below switches to three other ways of laying out the same Reactome hierarchy. Each column is one layer, with genes grouped under their pathways; the amber block at the bottom of h0 is the genes with no pathway. Hover for a node's full Reactome name. Click a node to trace its ancestors and descendants, and click the background to clear the selection. Scroll or use the buttons to zoom, hold Shift while scrolling to zoom horizontally, and drag to pan. Names appear once nodes are far enough apart.</p>
+    <p class="lede">This map shows the network with the construction bug fixed, which is what <span class="mono">train/run_me.py --fix-terminal-pathways</span> builds. It has 11 more h1 nodes and 501 more edges than the trained model described above, highlighted in red-orange. The Network setting below switches to three other ways of laying out the same Reactome hierarchy, and to a network with a column of Reactome reactions between the genes and the pathways. Each column is one layer, with genes grouped under their pathways; the amber block at the bottom of h0 is the genes with no pathway. Hover for a node's full Reactome name. Click a node to trace its ancestors and descendants, and click the background to clear the selection. Scroll or use the buttons to zoom, hold Shift while scrolling to zoom horizontally, and drag to pan. Names appear once nodes are far enough apart.</p>
     <div class="toolbar">
       <div class="search">
         <input id="q" type="search" placeholder="Find a gene or pathway (e.g. AR, TP53, DNA Repair)" autocomplete="off" aria-label="Find a gene or pathway">
@@ -169,6 +169,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
         <option value="extended">P-NET's pathways, moved to extra levels where relations require it</option>
         <option value="longest">All pathways, longest route from the top, no level limit</option>
         <option value="regen">Topological generations, one node per pathway</option>
+        <option value="reactions">Genes → Reactome reactions → all pathways, longest route</option>
       </select> <span class="count" id="c-net"></span></label>
       <label for="s-spacing">Spacing <select id="s-spacing">
         <option value="none">Not equally spaced</option>
@@ -185,8 +186,9 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
       <label class="c-multi"><input type="checkbox" id="s-multi"> Mark nodes with more than one parent <span class="count" id="c-multi"></span></label>
       <label class="c-added"><input type="checkbox" id="s-added" checked> Highlight what the bug fix adds <span class="count" id="c-added"></span></label>
       <label class="c-dropped"><input type="checkbox" id="s-dropped" checked> Show relations P-NET's masks drop <span class="count" id="c-dropped"></span></label>
+      <label class="c-order" id="l-order" hidden><input type="checkbox" id="s-order"> Show reaction order (Reactome's preceding events) <span class="count" id="c-order"></span></label>
       <details class="help-box"><summary>About these settings</summary>
-        <p class="help">Equally spaced per layer spreads each layer evenly over the full height. The aligned variant also puts every instance of a repeated node at the same height, set by its highest visible instance, and spreads the other nodes of each layer evenly between those. Equally spaced throughout the plot gives every layer the same spacing and lines up the layers' centroids, leaving nodes with no inputs or no outputs out of the centroid. Not equally spaced places each pathway at the average height of its children. A trivial node is a node outside the first and last columns with exactly one input and one output; an edge is purple when it joins two trivial nodes. Light orange marks every pathway with no path from any gene and every node with no path to the output (the last column, or the top-level pathways in the topological generations). That covers nodes with no inputs or no outputs and everything that only connects to them; these nodes and their edges are hidden together. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one, and each pair of instances gets an arc. The arc center offset sets the shape of both the repeated-node arcs and the dashed dropped-relation arcs. The bug-fix highlight marks the nodes and edges that the trained model lacks. Fading makes each layer's edges more transparent the more edges it has, so the 15,651 gene-to-pathway edges don't turn into a solid block. Dropped Reactome relations come from the human hierarchy P-NET was built from: in P-NET's layers, a dashed arc, with an arrow from parent to child, where both pathways are in the network, and a diamond on a pathway whose relation leads to a pathway the network leaves out because it sits deeper than level 5. Select a marked pathway to list them. Relations between two pathways in the network count as edges everywhere: for trivial nodes, multiple parents, missing inputs or outputs, and the ancestor and descendant trace. P-NET's masks are the 0/1 matrices that decide which weights exist between consecutive layers; a relation they drop has no weight anywhere in the network. The Network setting offers three alternatives to P-NET's layers. The two longest-route choices keep P-NET's construction (padding copies, edges only between neighboring columns) but put each pathway at its longest route from the top instead of its shortest, the smallest change that makes every relation point down. A pathway's copies reach down to one level above its deepest child, and a child connects to the copy just above it. "P-NET's pathways, moved to extra levels" keeps P-NET's 1,939 pathways and its gene connections and adds the 17 relations its masks drop between them; 38 pathways move, and the network needs 7 levels instead of 5. "All pathways" also removes the five-level limit: all 2,222 human pathways in 12 levels, genes attached to leaf pathways as in P-NET, and every Reactome relation as an edge, including the 317 P-NET's masks drop. "Topological generations" builds a different network from the same genes and pathways. It has one node per pathway (padding copies merged) and an edge for every gene membership and every Reactome relation between pathways in the network, including the 17 the masks drop. Each node goes in the first column to the right of all its children (its topological generation), with genes alone in the first column, so every edge runs from a child on the left to a parent on the right, possibly across several columns.</p>
+        <p class="help">Equally spaced per layer spreads each layer evenly over the full height. The aligned variant also puts every instance of a repeated node at the same height, set by its highest visible instance, and spreads the other nodes of each layer evenly between those. Equally spaced throughout the plot gives every layer the same spacing and lines up the layers' centroids, leaving nodes with no inputs or no outputs out of the centroid. Not equally spaced places each pathway at the average height of its children. A trivial node is a node outside the first and last columns with exactly one input and one output; an edge is purple when it joins two trivial nodes. Light orange marks every pathway with no path from any gene and every node with no path to the output (the last column, or the top-level pathways in the topological generations). That covers nodes with no inputs or no outputs and everything that only connects to them; these nodes and their edges are hidden together. Hiding trivial nodes replaces each chain of them, with its incoming and outgoing edge, by one edge. A repeated node is a Reactome pathway with copies in several layers; its repeats are its instances minus one, and each pair of instances gets an arc. The arc center offset sets the shape of both the repeated-node arcs and the dashed dropped-relation arcs. The bug-fix highlight marks the nodes and edges that the trained model lacks. Fading makes each layer's edges more transparent the more edges it has, so the 15,651 gene-to-pathway edges don't turn into a solid block. Dropped Reactome relations come from the human hierarchy P-NET was built from: in P-NET's layers, a dashed arc, with an arrow from parent to child, where both pathways are in the network, and a diamond on a pathway whose relation leads to a pathway the network leaves out because it sits deeper than level 5. Select a marked pathway to list them. Relations between two pathways in the network count as edges everywhere: for trivial nodes, multiple parents, missing inputs or outputs, and the ancestor and descendant trace. P-NET's masks are the 0/1 matrices that decide which weights exist between consecutive layers; a relation they drop has no weight anywhere in the network. The Network setting offers three alternatives to P-NET's layers. The two longest-route choices keep P-NET's construction (padding copies, edges only between neighboring columns) but put each pathway at its longest route from the top instead of its shortest, the smallest change that makes every relation point down. A pathway's copies reach down to one level above its deepest child, and a child connects to the copy just above it. "P-NET's pathways, moved to extra levels" keeps P-NET's 1,939 pathways and its gene connections and adds the 17 relations its masks drop between them; 38 pathways move, and the network needs 7 levels instead of 5. "All pathways" also removes the five-level limit: all 2,222 human pathways in 12 levels, genes attached to leaf pathways as in P-NET, and every Reactome relation as an edge, including the 317 P-NET's masks drop. "Topological generations" builds a different network from the same genes and pathways. It has one node per pathway (padding copies merged) and an edge for every gene membership and every Reactome relation between pathways in the network, including the 17 the masks drop. Each node goes in the first column to the right of all its children (its topological generation), with genes alone in the first column, so every edge runs from a child on the left to a parent on the right, possibly across several columns. "Genes → Reactome reactions → all pathways" adds the 11,653 human reactions of the same Reactome release (65) as a column between the genes and the pathways, otherwise built like "All pathways". A gene connects to every reaction it takes part in as an input, output or catalyst (complexes and sets broken down to their genes; regulators and polymer units left out, which reproduces P-NET's gene sets exactly), and a reaction connects to every pathway that directly contains it, through a padding copy when that pathway sits higher up. Reactions with no P-NET gene have no inputs. Reaction order (Reactome's preceding events) is not an edge: it is drawn as optional arcs between reactions, with an arrow toward the later reaction, and is left out of the trace and of every node class.</p>
       </details>
     </fieldset>
     <div class="explorer">
@@ -205,6 +207,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
           <span id="lg-multi" hidden><i class="sq" style="color:var(--multi)"></i><span class="lg-text">node with more than one parent</span></span>
           <span id="lg-added"><i class="sw" style="background:var(--added)"></i><span class="lg-text">node or edge added by the bug fix</span></span>
           <span id="lg-dropped" hidden><i class="dash" style="color:var(--dropped)"></i><span class="lg-text">Reactome relation the network drops (arrow points from parent to child)</span></span>
+          <span id="lg-order" hidden><i class="dash" style="color:var(--order);border-top-style:solid"></i><span class="lg-text">reaction order: arrow from a reaction to one that follows it</span></span>
           <span id="lg-dropped-node" hidden><i class="dia" style="color:var(--dropped)"></i><span class="lg-text">pathway with a dropped relation to a pathway not in the network</span></span>
         </div>
       </div>
@@ -267,18 +270,20 @@ const cv = document.getElementById('cv'), box = document.getElementById('box'), 
 const statusEl = document.getElementById('status'), insp = document.getElementById('insp');
 const ctx = cv.getContext('2d');
 // G: the network on screen (layered P-NET network or the re-layered one); D: its display state for the current settings
-let G = null, D = null, sel = null, hover = null, colors = {}, NETS = null;
+let G = null, D = null, sel = null, hover = null, colors = {}, NETS = null, DR = null;
 // vertical view: zoom k and center c over the zoomed-out range base.lo..base.hi; horizontal view: zoom and center over column positions 0..1
 let view = { k: 1, c: 0.5 }, base = { lo: 0, hi: 1 }, vx = { k: 1, c: 0.5 };
 const TOP = 44, BOT = 12, PAD = 8, MAXK = 800, MAXKX = 20;
-const S = { net: 'pnet', spacing: 'layer', hideDead: true, hideTrivial: false, repeats: false, arcF: 0.5, lw: 1, fade: false, multi: false, dropped: true, added: true };
-// edge flags: 2 = added by the bug fix, 4 = a Reactome relation P-NET's masks drop (counted as an edge)
-const ADDED = 2, XREL = 4;
+const S = { net: 'pnet', spacing: 'layer', hideDead: true, hideTrivial: false, repeats: false, arcF: 0.5, lw: 1, fade: false, multi: false, dropped: true, added: true, order: false };
+// edge flags: 2 = added by the bug fix, 4 = a Reactome relation P-NET's masks drop (counted as an edge);
+// gene -> reaction edges: 16 input, 32 output, 64 catalyst (the gene's roles in the reaction)
+const ADDED = 2, XREL = 4, ROLE_NAMES = ['input', 'output', 'catalyst'];
+const roleText = f => ROLE_NAMES.filter((_, b) => f & (16 << b)).join(', ');
 const KEY = (l, i) => l * 100000 + i;
 
 function readColors() {
   const s = getComputedStyle(document.documentElement);
-  for (const k of ['ink', 'muted', 'accent', 'dead', 'edge', 'panel', 'line', 'trivial', 'repeat', 'multi', 'dropped', 'added']) colors[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['ink', 'muted', 'accent', 'dead', 'edge', 'panel', 'line', 'trivial', 'repeat', 'multi', 'dropped', 'added', 'order']) colors[k] = s.getPropertyValue('--' + k).trim();
 }
 
 const getJSON = f => fetch(f).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
@@ -342,7 +347,9 @@ function makeGraph(spec, dr) {
   const rep = names.map(n => new Array(n.length).fill(null));
   groups.forEach(g => g.forEach(([l, i]) => rep[l][i] = g));
   const G = { L, layered: spec.layered, arcs: !!spec.arcs, LN: spec.layerNames, LD: spec.layerDesc, names, ids, E, out, inn, order, rank, dead, dead0, fromGenes, toOutput, trivial, multi,
-    groups, rep, addedNode: spec.addedNode, refs: spec.refs, posById, geneIdx };
+    groups, rep, addedNode: spec.addedNode, refs: spec.refs, posById, geneIdx, units: spec.units || null,
+    // reaction order (preceding event -> following event), pairs of node indices in column seqCol; not edges
+    seq: spec.seq ? Int32Array.from(spec.seq) : null, seqCol: spec.seqCol ?? -1 };
   G.dropped = buildDropped(dr, posById, !!spec.arcs);
   return G;
 }
@@ -367,10 +374,11 @@ function buildDropped(dr, posById, arcs) {
 }
 
 // a layered network given as names/ids per column and edges per pair of adjacent columns
-function adjacentSpec(names, ids, pairs, flagSets, extra) {
+function adjacentSpec(names, ids, pairs, flagSets, extra, roles) {
   const e = [];
   pairs.forEach((Ed, l) => { for (let j = 0; j < Ed.length; j += 2) {
     let f = 0; for (const [flag, sets] of flagSets) if (sets[l] && sets[l].has(KEY(Ed[j], Ed[j + 1]))) f |= flag;
+    if (l === 0 && roles) f |= roles[j / 2] << 4;
     e.push(l, Ed[j], l + 1, Ed[j + 1], f);
   } });
   return Object.assign({ layered: true, names, ids: ids.map((a, l) => l === 0 ? names[0].map(() => null) : a), edges: e,
@@ -406,12 +414,38 @@ function init(d, dr) {
     edges: rg.edges, refs,
     addedNode: refs.map((r, g) => { const a = new Uint8Array(r.length); (rg.added_nodes[g] || []).forEach(i => a[i] = 1); return a; }),
   };
-  NETS = { pnet: makeGraph(pnet, dr), extended: makeGraph(extended, dr), longest: makeGraph(longest, dr), regen: makeGraph(regen, dr) };
+  DR = dr;
+  // the reaction network (reactions_graph.json) loads the first time it is chosen
+  NETS = { pnet: makeGraph(pnet, dr), extended: makeGraph(extended, dr), longest: makeGraph(longest, dr), regen: makeGraph(regen, dr), reactions: null };
   G = NETS[S.net] || NETS.pnet;
   statusEl.hidden = true;
   readColors(); computeTrace(); updateCounts(); rebuild(); resize();
   const ar = G.geneIdx.get('AR');
   select(0, ar ?? 0, false);
+}
+
+// genes -> reactions -> all pathways: P-NET-style columns (padding copies, edges between neighboring columns)
+function reactionSpec(rg) {
+  const LM = rg.names.length - 1;
+  return adjacentSpec(rg.names, rg.ids, rg.edges, [[XREL, pairSets(rg.xrel)]], {
+    layerNames: rg.names.map((_, j) => 'h' + j), units: ['genes', 'reactions'], seq: rg.order, seqCol: 1,
+    layerDesc: rg.names.map((_, j) => j === 0 ? 'gene' : j === 1 ? 'reaction' : j === LM ? 'top-level pathway' : 'pathway · level ' + (LM + 1 - j)),
+  }, rg.roles);
+}
+let loadingReactions = false;
+function loadReactions() {
+  if (loadingReactions) return;
+  loadingReactions = true;
+  statusEl.hidden = false; statusEl.textContent = 'Loading 11,653 reactions and their 48,304 gene links…';
+  getJSON('reactions_graph.json').then(rg => {
+    NETS.reactions = makeGraph(reactionSpec(rg), DR);
+    statusEl.hidden = true; loadingReactions = false;
+    switchNetwork();
+  }).catch(e => {
+    statusEl.hidden = true; loadingReactions = false;
+    sNet.value = Object.keys(NETS).find(k => NETS[k] === G) || 'pnet'; readSettings();
+    $('c-net').textContent = 'The reaction data (reactions_graph.json) did not load: ' + e.message + '. Choose the network again to retry.';
+  });
 }
 
 function updateCounts() {
@@ -427,6 +461,8 @@ function updateCounts() {
   if (DR.ok) $('c-dropped').textContent = `${fmt(DR.total)} of ${fmt(DR.relations)} relations: ${nX} between pathways in the network (${G.arcs ? 'dashed arcs' : 'edges in this network, dashed'}), ${fmt(DR.marked.size)} pathways marked, ${fmt(DR.outside)} entirely outside the network`;
   else { $('c-dropped').textContent = 'unavailable: reactome_dropped.json did not load'; $('s-dropped').disabled = true; }
   $('c-net').textContent = `${G.L} columns: ` + G.names.map(n => fmt(n.length)).join(' / ');
+  $('l-order').hidden = !G.seq;
+  if (G.seq) $('c-order').textContent = `${fmt(G.seq.length / 2)} links; not edges, so they leave the trace and node classes alone`;
 }
 
 // ---------- display graph and layout for the current settings ----------
@@ -644,6 +680,16 @@ function fit(text, maxW) {
 // ---------- drawing ----------
 // 0 ordinary, 1 trivial, 2 added by the fix, 3 dropped relation shown as an edge, 4 touches a node with no inputs or outputs
 const edgeClass = kind => (S.added && (kind & ADDED)) ? 2 : (S.dropped && (kind & XREL)) ? 3 : (kind & 8) ? 4 : (kind & 1) ? 1 : 0;
+// visible edges grouped by class and child column, so each drawing pass touches only its own edges;
+// regrouped only when the display graph or a setting that changes classes changes
+function buckets() {
+  const key = (S.added ? 1 : 0) + (S.dropped ? 2 : 0);
+  if (D.bkKey === key) return D.bk;
+  const E = D.edges, tmp = [0, 1, 2, 3, 4].map(() => Array.from({ length: G.L }, () => []));
+  for (let k = 0; k < E.length; k += 5) tmp[edgeClass(E[k + 4])][E[k]].push(k);
+  D.bk = tmp.map(c => c.map(a => Int32Array.from(a))); D.bkKey = key;
+  return D.bk;
+}
 function lines(w) { if (S.lw <= 0) return false; ctx.lineWidth = w * S.lw; return true; }
 function arrowHeads(heads) { // [x, y, unit tangent x, unit tangent y], centered on (x, y)
   const len = 5 + 4 * S.lw, half = 2.5 + 2 * S.lw;
@@ -667,16 +713,17 @@ function draw() {
     ctx.fillStyle = colors.ink; ctx.fillText(nm, colX[l] - 4, 18);
     ctx.fillStyle = colors.muted; ctx.font = '11px "IBM Plex Mono", ui-monospace, monospace';
     const shown = D.sorted[l].idx.length, total = G.names[l].length;
-    ctx.fillText((shown < total ? fmt(shown) + ' of ' : '') + fmt(total) + (l === 0 ? ' genes' : ''), colX[l] - 4, 33);
+    const unit = G.units && G.units[l] ? ' ' + G.units[l] : l === 0 ? ' genes' : '';
+    ctx.fillText((shown < total ? fmt(shown) + ' of ' : '') + fmt(total) + unit, colX[l] - 4, 33);
   });
   ctx.save(); ctx.beginPath(); ctx.rect(0, TOP - 4, W, H - TOP + 4); ctx.clip();
   const ytop = TOP - 4, ybot = H, E = D.edges;
   const ex0 = l => colX[l] + 2, ex1 = l => colX[l] - 2;
   const off = (y0, y1) => (y0 < ytop && y1 < ytop) || (y0 > ybot && y1 > ybot);
+  const BK = buckets();
   const strokeClass = (cls, onlyLayer) => {
     ctx.beginPath();
-    for (let k = 0; k < E.length; k += 5) {
-      if ((onlyLayer >= 0 && E[k] !== onlyLayer) || edgeClass(E[k + 4]) !== cls) continue;
+    for (let l = onlyLayer >= 0 ? onlyLayer : 0; l <= (onlyLayer >= 0 ? onlyLayer : G.L - 1); l++) for (const k of BK[cls][l]) {
       const y0 = sy(yn(E[k], E[k + 1])), y1 = sy(yn(E[k + 2], E[k + 3]));
       if (off(y0, y1)) continue;
       ctx.moveTo(ex0(E[k]), y0); ctx.lineTo(ex1(E[k + 2]), y1);
@@ -701,8 +748,7 @@ function draw() {
     ctx.strokeStyle = colors.dropped; ctx.fillStyle = colors.dropped; ctx.globalAlpha = 0.9; ctx.setLineDash([5, 4]);
     strokeClass(3, -1); ctx.setLineDash([]);
     const heads = [];
-    for (let k = 0; k < E.length; k += 5) {
-      if (edgeClass(E[k + 4]) !== 3) continue;
+    for (const b of BK[3]) for (const k of b) {
       const xc = ex0(E[k]), yc = sy(yn(E[k], E[k + 1])), xp = ex1(E[k + 2]), yp = sy(yn(E[k + 2], E[k + 3]));
       const d = Math.hypot(xc - xp, yc - yp); if (d < 1) continue;
       heads.push([(xc + xp) / 2, (yc + yp) / 2, (xc - xp) / d, (yc - yp) / d]);
@@ -720,6 +766,33 @@ function draw() {
       ctx.moveTo(x1, y1); ctx.arc(g.cx, g.cy, g.r, g.a1, g.a2, g.delta < 0);
     });
     ctx.stroke();
+  }
+  // reaction order: an arc from each reaction to every reaction that follows it, both in the reaction column.
+  // Both ends share a column, so an arc never reaches above or below its ends; arrowheads only on arcs long
+  // enough to show them. Links of the selected reaction are drawn last, in the accent color.
+  if (S.order && G.seq && lines(0.8)) {
+    const O = G.seq, c = G.seqCol, x = colX[c];
+    for (const traced of [false, true]) {
+      ctx.strokeStyle = ctx.fillStyle = traced ? colors.accent : colors.order; ctx.globalAlpha = traced ? 0.9 : 0.45;
+      ctx.beginPath();
+      const heads = [];
+      for (let j = 0; j < O.length; j += 2) {
+        const a = O[j], b = O[j + 1];
+        if (!D.vis[c][a] || !D.vis[c][b]) continue;
+        if (!!(sel && sel.l === c && (sel.i === a || sel.i === b)) !== traced) continue;
+        const y1 = sy(yn(c, a)), y2 = sy(yn(c, b));
+        if (off(y1, y2)) continue;
+        const g = arcGeom(x, y1, x, y2, S.arcF);
+        if (!g) continue;
+        ctx.moveTo(x, y1); ctx.arc(g.cx, g.cy, g.r, g.a1, g.a2, g.delta < 0);
+        if (traced || Math.abs(y2 - y1) > 30) {
+          const am = g.a1 + g.delta / 2, s = g.delta < 0 ? -1 : 1;
+          heads.push([g.cx + g.r * Math.cos(am), g.cy + g.r * Math.sin(am), -Math.sin(am) * s, Math.cos(am) * s]);
+        }
+      }
+      ctx.stroke();
+      arrowHeads(heads);
+    }
   }
   ctx.globalAlpha = 1;
   // layered view: dropped relations between pathways in the network, as dashed arcs from parent to child
@@ -936,7 +1009,7 @@ function renderInspector() {
   if (G.layered && l < G.L - 1 && parents.length === 0) html += `<div class="flag">No edge into ${G.LN[l + 1]}. This node reaches the prediction only through head o${l + 1}.</div>`;
   if (l > 0 && children.length === 0) html += `<div class="flag">No inputs. ${G.layered ? 'Its output is constant (tanh of its bias).' : 'No gene or pathway below it is in the network.'}</div>`;
   const xnote = G.arcs ? 'Reactome relation outside the masks' : "dropped by P-NET's masks";
-  const btn = ([ll, j, f]) => `<button type="button" data-l="${ll}" data-i="${j}"><span class="chip">${G.LN[ll]}</span><span>${esc(G.names[ll][j])}${f & XREL ? ` <span class="why">· ${xnote}</span>` : ''}</span></button>`;
+  const btn = ([ll, j, f]) => `<button type="button" data-l="${ll}" data-i="${j}"><span class="chip">${G.LN[ll]}</span><span>${esc(G.names[ll][j])}${f & XREL ? ` <span class="why">· ${xnote}</span>` : ''}${roleText(f) ? ` <span class="why">· ${roleText(f)}</span>` : ''}</span></button>`;
   const list = (title, arr) => {
     if (!arr.length) return '';
     const sorted = [...arr].sort((a, b) => G.names[a[0]][a[1]].localeCompare(G.names[b[0]][b[1]]));
@@ -954,6 +1027,12 @@ function renderInspector() {
   if (l === 0) html += `<div class="list"><h4>Inputs (3)</h4><p class="note mono" style="padding:4px 6px">${esc(name)}_mut_important<br>${esc(name)}_cnv_del<br>${esc(name)}_cnv_amp</p></div>`;
   html += list('Parents', parents);
   html += list('Children', children);
+  if (G.seq && l === G.seqCol) {
+    const before = [], after = [], O = G.seq;
+    for (let j = 0; j < O.length; j += 2) { if (O[j + 1] === i) before.push([l, O[j], 0]); if (O[j] === i) after.push([l, O[j + 1], 0]); }
+    html += list('Preceded by (reaction order)', before);
+    html += list('Followed by (reaction order)', after);
+  }
   insp.innerHTML = html;
 }
 insp.addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) select(+b.dataset.l, +b.dataset.i, true); });
@@ -969,16 +1048,17 @@ function updateLegend() {
   set('lg-multi', S.multi);
   set('lg-dropped', S.dropped && anyLines && !!G, G && !G.arcs ? 'relation P-NET\'s masks drop, now an edge (arrow points from parent to child)' : 'Reactome relation P-NET\'s masks drop, counted as an edge (arrow points from parent to child)');
   set('lg-dropped-node', S.dropped);
+  set('lg-order', S.order && anyLines && !!G && !!G.seq);
   set('lg-added', S.added, anyLines ? 'node or edge added by the bug fix' : 'node added by the bug fix');
 }
 
 // ---------- view settings ----------
 const $ = id => document.getElementById(id);
 const sNet = $('s-net'), sSpacing = $('s-spacing'), sDead = $('s-dead'), sTriv = $('s-trivial'), sRep = $('s-repeats'), sArc = $('s-arc'), oArc = $('o-arc');
-const sLw = $('s-lw'), oLw = $('o-lw'), sFade = $('s-fade'), sMulti = $('s-multi'), sDropped = $('s-dropped'), sAdded = $('s-added');
+const sLw = $('s-lw'), oLw = $('o-lw'), sFade = $('s-fade'), sMulti = $('s-multi'), sDropped = $('s-dropped'), sAdded = $('s-added'), sOrder = $('s-order');
 function readSettings() {
   S.net = sNet.value; S.spacing = sSpacing.value; S.hideDead = sDead.checked; S.hideTrivial = sTriv.checked;
-  S.repeats = sRep.checked; S.arcF = +sArc.value; S.lw = +sLw.value; S.fade = sFade.checked; S.multi = sMulti.checked; S.dropped = sDropped.checked; S.added = sAdded.checked;
+  S.repeats = sRep.checked; S.arcF = +sArc.value; S.lw = +sLw.value; S.fade = sFade.checked; S.multi = sMulti.checked; S.dropped = sDropped.checked; S.added = sAdded.checked; S.order = sOrder.checked;
   oArc.textContent = S.arcF.toFixed(2) + ' × chord';
   oLw.textContent = S.lw.toFixed(2) + ' ×';
   updateLegend();
@@ -988,6 +1068,7 @@ readSettings();
 function switchNetwork() {
   readSettings();
   if (!NETS) return;
+  if (S.net === 'reactions' && !NETS.reactions) { loadReactions(); return; }
   const next = NETS[S.net] || NETS.pnet;
   if (next === G) return;
   let carry = null;
@@ -1004,6 +1085,7 @@ sArc.addEventListener('input', () => { readSettings(); refit(); });
 [sLw].forEach(c => c.addEventListener('input', () => { readSettings(); draw(); }));
 [sFade, sMulti].forEach(c => c.addEventListener('change', () => { readSettings(); draw(); }));
 sAdded.addEventListener('change', () => { readSettings(); draw(); });
+sOrder.addEventListener('change', () => { readSettings(); draw(); });
 sDropped.addEventListener('change', () => { readSettings(); if (sel) renderInspector(); refit(); });
 
 // ---------- search ----------
@@ -1013,8 +1095,9 @@ q.addEventListener('input', () => {
   const s = q.value.trim().toLowerCase();
   if (!G || s.length < 1) { results.hidden = true; return; }
   const out = [];
+  if (!G.lc) G.lc = G.names.map((n, l) => n.map((nm, i) => [nm.toLowerCase(), l > 0 ? G.ids[l][i].toLowerCase() : '']));
   for (let l = 0; l < G.L; l++) G.names[l].forEach((nm, i) => {
-    const a = nm.toLowerCase(), id = l > 0 ? G.ids[l][i].toLowerCase() : '';
+    const [a, id] = G.lc[l][i];
     let score = -1;
     if (a === s || id === s) score = 0; else if (a.startsWith(s)) score = 1; else if (a.includes(s) || (id && id.includes(s))) score = 2;
     if (score >= 0) out.push([score, nm.length, l, i]);

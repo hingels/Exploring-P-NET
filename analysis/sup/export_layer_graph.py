@@ -15,9 +15,11 @@ listed under "added". Built without the patch, this code reproduces the trained 
 exactly: layer sizes 9229, 1387, 1066, 447, 147, 26 and 15651, 1396, 1070, 447, 148 masked
 edges (the parameter counts in the saved model summary, minus biases).
 
-Usage: python3 analysis/sup/export_layer_graph.py [DATABASE_DIR] [OUTPUT_JSON]
+Usage: python3 analysis/sup/export_layer_graph.py [DATABASE_DIR] [OUTPUT_JSON] [--reactions REACTIONS_JSON_GZ]
   DATABASE_DIR defaults to <repo>/_database (the extracted data bundle from the README)
   OUTPUT_JSON  defaults to pnet_graph.json in the current directory
+  --reactions  reactions of the same Reactome release (release 65), as written by reactome_reactions.py:
+               also writes reactions_graph.json next to OUTPUT_JSON (see the end of this file)
 
 Output: {"names": [[...] per layer h0..h5], "ids": [[] for h0, Reactome IDs for h1..h5],
          "edges": [[lower_idx, upper_idx, ...] flattened, one list per pair of adjacent layers],
@@ -33,6 +35,7 @@ REPO = dirname(dirname(dirname(abspath(__file__))))
 ap = argparse.ArgumentParser(description='Export P-NET layer connectivity (patched network) with Reactome names as JSON.')
 ap.add_argument('database_dir', nargs='?', default=join(REPO, '_database'))
 ap.add_argument('output_json', nargs='?', default='pnet_graph.json')
+ap.add_argument('--reactions', help='reactions JSON (.json.gz) from analysis/sup/reactome_reactions.py, release 65')
 args = ap.parse_args()
 DB, OUT = args.database_dir, args.output_json
 R = join(DB, 'pathways', 'Reactome')
@@ -188,11 +191,13 @@ print('re-layered: generation sizes', [len(g) for g in gens], '| edges', len(kep
 dropped_rel = {(p, c) for p, c in reactome} - {(p, c) for c, p in kept}  # relations P-NET's (patched) masks drop
 
 
-def longest_route_network(pathways, gene_links, label):
-    """pathways: the pathway ids to include; gene_links: {pathway: genes} for the pathways that get genes."""
+def longest_route_network(pathways, gene_links, label, reactions=None):
+    """pathways: the pathway ids to include; gene_links: {pathway: genes} for the pathways that get genes.
+    reactions: optional (ids, names, {reaction: [(gene, role bits)]}): a reaction column between the genes
+    and the pathways; gene_links then maps pathways to reactions, which connect to the pathway's lowest copy."""
     rel = [(p, c) for p, c in sorted(reactome) if p in pathways and c in pathways]
     hn = nx.DiGraph()
-    hn.add_nodes_from(pathways)
+    hn.add_nodes_from(sorted(pathways))  # sorted: set order varies between runs
     hn.add_edges_from(rel)
     assert nx.is_directed_acyclic_graph(hn)
     lvl = {}
@@ -201,24 +206,32 @@ def longest_route_network(pathways, gene_links, label):
     lmax = max(lvl.values())
     deepest = {q: max([lvl[c] for c in hn.successors(q)] + ([lmax + 1] if q in gene_links else [])) for q in hn}
     assert all(deepest[q] > lvl[q] for q in hn), 'a pathway with neither children nor genes'
-    col = lambda level: lmax + 1 - level  # column 0 = genes, column lmax = top-level pathways
-    cols = [list(genes)] + [[] for _ in range(lmax)]
+    bottom = [list(genes)] + ([list(reactions[0])] if reactions else [])  # columns below the pathways
+    B = len(bottom)
+    col = lambda level: lmax + B - level  # column 0 = genes, column B + lmax - 1 = top-level pathways
+    cols = bottom + [[] for _ in range(lmax)]
     for q in hn:
         for v in range(lvl[q], deepest[q]):  # the pathway itself, then its padding copies
             cols[col(v)].append(q)
-    for j in range(1, lmax + 1):
+    for j in range(B, len(cols)):
         cols[j].sort()
     at = [{n: i for i, n in enumerate(c)} for c in cols]
-    edges_, xrel_ = [[] for _ in range(lmax)], [[] for _ in range(lmax)]
+    edges_, xrel_ = [[] for _ in range(len(cols) - 1)], [[] for _ in range(len(cols) - 1)]
+    roles = []  # reactions only: role bits of each gene -> reaction edge, in the order of edges_[0]
 
     def link(lower_col, child, parent, flag=False):
         pair = (at[lower_col][child], at[lower_col + 1][parent])
         edges_[lower_col].extend(pair)
         if flag:
             xrel_[lower_col].extend(pair)
+    if reactions:
+        for r in reactions[0]:
+            for g, bits in reactions[2][r]:
+                link(0, g, r)
+                roles.append(bits)
     for q, gs in sorted(gene_links.items()):
         for g in gs:
-            link(0, g, q)
+            link(B - 1, g, q)
     for q in hn:
         for v in range(lvl[q] + 1, deepest[q]):  # copy at level v -> instance at level v - 1
             link(col(v), q, q)
@@ -228,8 +241,11 @@ def longest_route_network(pathways, gene_links, label):
     print(label + ': deepest level', lmax, '| column sizes', [len(c) for c in cols],
           '| edges', sum(len(e) // 2 for e in edges_), '| relations P-NET drops:', sum(len(x) // 2 for x in xrel_),
           '| pathways at a different level than in P-NET:', moved)
-    return {'names': [cols[0]] + [[id2name.get(q, q) for q in c] for c in cols[1:]],
-            'ids': [[]] + cols[1:], 'edges': edges_, 'xrel': xrel_}
+    out = {'names': bottom[:1] + ([list(reactions[1])] if reactions else []) + [[id2name.get(q, q) for q in c] for c in cols[B:]],
+           'ids': [[]] + cols[1:], 'edges': edges_, 'xrel': xrel_}
+    if reactions:
+        out['roles'] = roles
+    return out
 
 
 gene_set = set(genes)
@@ -251,6 +267,42 @@ for g, q in kept:
 for q in patched[0]['upper']:  # every pathway P-NET pads down to the genes keeps that link, even without genes
     pnet_gene_links.setdefault(q, set())
 extended = longest_route_network(present, {q: sorted(v) for q, v in pnet_gene_links.items()}, 'longest route, P-NET pathways')
+
+# ---------- reactions: genes -> reactions -> all human pathways (longest route, no level limit). A reaction's
+# genes are its inputs, outputs and catalysts, with complexes and sets broken down to genes (regulators and polymer
+# units left out); with these, the union over a pathway's reactions and subpathways reproduces every gene set in
+# ReactomePathways.gmt. Each reaction connects to every pathway that directly contains it. Reaction-order links
+# (Reactome's precedingEvent) are not edges; they are listed separately as pairs of reaction indices.
+if args.reactions:
+    import gzip
+    rx = json.load(gzip.open(args.reactions, 'rt'))
+    rpaths = rx['pathways']
+    human_ids = {q for q in id2name if q.startswith('R-HSA-')}
+    assert set(rpaths) == human_ids, 'reactions JSON is from another Reactome release'
+    reacts = sorted(rx['reactions'], key=lambda r: r['id'])
+    ROLE = {'input': 1, 'output': 2, 'catalyst': 4}
+    rgenes = {}
+    for r in reacts:
+        bits = {}
+        for role, b in ROLE.items():
+            for g in r[role]:
+                if g in gene_set:
+                    bits[g] = bits.get(g, 0) | b
+        rgenes[r['id']] = sorted(bits.items())
+    rlinks = {}
+    for r in reacts:
+        for q in r['pathways']:
+            rlinks.setdefault(q, []).append(r['id'])
+    rnet = longest_route_network(set(rpaths), rlinks, 'genes -> reactions -> all pathways',
+                                 ([r['id'] for r in reacts], [r['name'] for r in reacts], rgenes))
+    ridx = {r['id']: i for i, r in enumerate(reacts)}
+    rnet['order'] = [v for r in reacts for p in r['preceding'] if p in ridx for v in (ridx[p], ridx[r['id']])]
+    print('reactions:', len(reacts), '| with a P-NET gene:', sum(1 for r in reacts if rgenes[r['id']]),
+          '| gene -> reaction edges:', len(rnet['roles']), '| reaction-order links:', len(rnet['order']) // 2)
+    rout = join(dirname(abspath(OUT)), 'reactions_graph.json')
+    with open(rout, 'w') as f:
+        json.dump(rnet, f, separators=(',', ':'))
+    print('wrote', rout)
 
 with open(OUT, 'w') as f:
     json.dump({'names': names, 'ids': ids, 'edges': edges, 'longest': longest, 'extended': extended,
