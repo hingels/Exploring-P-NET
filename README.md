@@ -1,3 +1,81 @@
+# P-NET, with interactive network maps
+
+This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, and an optional fix to how P-NET builds its pathway layers. It is not affiliated with or endorsed by the original authors.
+
+> **Where the original README starts:** this section covers only what this copy adds. Everything below the [**ORIGINAL README**](#original-readme) banner was written by the original authors and is unchanged.
+
+## What this copy changes
+
+**Added: two visualizations**
+
+- **P-NET Layer Map** ([`_plots/layer_map`](_plots/layer_map)) shows every node and every masked connection in P-NET, with Reactome pathway names. It can also show alternative networks, including one that places Reactome's reactions between the genes and the pathways.
+- **Reactome Reaction Graph** ([`_plots/reaction_graph`](_plots/reaction_graph)) is a force-directed graph of Reactome's 11,653 human reactions (release 65). Links show reaction order and shared molecules.
+
+**Added: an optional fix to the pathway layers**
+
+The original code leaves some Reactome pathways out of the network, or gives them no inputs, when their only children sit at the same level or above. Training with `--fix-terminal-pathways` gives these pathways their genes:
+
+```sh
+cd ./train
+python run_me.py --fix-terminal-pathways
+```
+
+This needs the Python 2.7 environment and data files described in the original README. The fix is off by default, so the original network is still what you get without the flag. Results with the flag go to separate log folders ending in `_fix_terminal_pathways`. The changes are in `data/pathways/reactome.py`, `model/builders/builders_utils.py`, `model/builders/prostate_models.py` and `train/run_me.py`.
+
+**Added: data scripts**
+
+The scripts that generate the visualizations' data are in [`analysis/sup`](analysis/sup): `export_layer_graph.py`, `export_reaction_graph.py`, `reactome_coverage.py`, `reactome_dump_extract.py`, `reactome_reactions.py` and `settle_reaction_layout.js`.
+
+## Run the visualizations locally
+
+You need Python 3 (only to serve the files) and a browser with WebGL. The data is included, so you don't need the conda environment or the data downloads from the original README.
+
+1. Clone this repository and open a terminal in its top-level folder.
+2. Start a local web server:
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1
+   ```
+3. Open either page:
+   - Layer map: <http://localhost:8000/_plots/layer_map/>
+   - Reaction graph: <http://localhost:8000/_plots/reaction_graph/>
+4. Press `Ctrl+C` in the terminal to stop the server.
+
+Opening the `index.html` files directly doesn't work, because browsers block pages opened that way from loading their data files. You also need an internet connection: the reaction graph loads VivaGraphJS from cdnjs, and both pages load fonts from Google Fonts.
+
+<details>
+<summary><b>Regenerate the data (optional)</b></summary>
+
+This needs Python 3 with `pandas` and `networkx`, Node.js, and the original README's data files extracted to `_database`. The first command streams a download of about 210 MB from Reactome. Run everything from the top-level folder:
+
+```sh
+# Reactome release 65: extract the tables, then link genes, reactions and pathways
+curl -s https://download.reactome.org/65/databases/gk_current.sql.gz | gunzip | python3 analysis/sup/reactome_dump_extract.py reactome65
+python3 analysis/sup/reactome_reactions.py reactome65 _database/pathways/Reactome reactions65.json.gz
+
+# Layer map
+python3 analysis/sup/export_layer_graph.py _database _plots/layer_map/pnet_graph.json --reactions reactions65.json.gz
+python3 analysis/sup/reactome_coverage.py _database _plots/layer_map/pnet_graph.json --out _plots/layer_map/reactome_dropped.json
+
+# Reaction graph
+python3 analysis/sup/export_reaction_graph.py reactions65.json.gz _plots/reaction_graph/reaction_graph.json
+node analysis/sup/settle_reaction_layout.js _plots/reaction_graph/reaction_graph.json
+```
+
+</details>
+
+<br />
+
+---
+
+<a id="original-readme"></a>
+
+<h1 align="center">⬇ ORIGINAL README ⬇</h1>
+
+> [!IMPORTANT]
+> **Everything below this line is the original README from [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), unchanged.** "This project", the badges, the contact details and the clone link all refer to the original repository, not this copy.
+
+---
+
 <!--
 MIT License
 
