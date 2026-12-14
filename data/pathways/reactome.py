@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the optional fix_terminal_pathways setting to the pathway layer construction.
 import re
 import networkx as nx
 import pandas as pd

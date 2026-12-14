@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the fix_terminal_pathways option and passed it to the pathway layer construction.
 # from data.pathways.pathway_loader import get_pathway_files
 import itertools
 import logging

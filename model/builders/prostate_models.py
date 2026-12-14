@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the fix_terminal_pathways option to the P-NET model builders.
 import logging
 
 import numpy as np

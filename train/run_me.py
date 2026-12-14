@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the --fix-terminal-pathways command-line option.
 import sys
 from os.path import join, dirname, realpath
 current_dir = dirname(realpath(__file__))
