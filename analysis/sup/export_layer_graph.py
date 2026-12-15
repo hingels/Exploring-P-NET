@@ -49,7 +49,7 @@ cnv_cols = set(pd.read_csv(join(proc, 'P1000_data_CNA_paper.csv'), index_col=0, 
 cols = (mut_cols & selected) | (cnv_cols & selected)
 coding = pd.read_csv(join(DB, 'genes', 'HUGO_genes', 'protein-coding_gene_with_coordinate_minimal.txt'), sep='\t', header=None)
 cols &= set(coding[3].unique())
-genes = sorted(cols)  # columns.levels[0] is sorted
+genes = sorted(cols)  # alphabetical, unlike the model's own order (columns.levels[0]); the edges are the same
 print('genes', len(genes), 'inputs', 3 * len(genes))
 
 # ---------- Reactome (same pandas defaults as the original: first line read as header)

@@ -1,5 +1,7 @@
 # Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
 # added the fix_terminal_pathways option and passed it to the pathway layer construction.
+# Modified by hingels on 2026-12-15:
+# added the fix_initial_weights option and passed it to the masked layers.
 # from data.pathways.pathway_loader import get_pathway_files
 import itertools
 import logging
@@ -90,7 +92,7 @@ def shuffle_genes_map(mapp):
 def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, activation_decision, w_reg,
              w_reg_outcomes, dropout, sparse, add_unk_genes, batch_normal, kernel_initializer, use_bias=False,
              shuffle_genes=False, attention=False, dropout_testing=False, non_neg=False, sparse_first_layer=True,
-             fix_terminal_pathways=False):
+             fix_terminal_pathways=False, fix_initial_weights=False):
     feature_names = {}
     n_features = len(features)
     n_genes = len(genes)
@@ -120,19 +122,21 @@ def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, ac
             mapp = np.random.choice([0, 1], size=[n_features, n_genes], p=[1 - ones_ratio, ones_ratio])
             layer1 = SparseTF(n_genes, mapp, activation=activation, W_regularizer=reg_l(w_reg0),
                               name='h{}'.format(0), kernel_initializer=kernel_initializer, use_bias=use_bias,
-                              **constraints)
+                              fix_initial_weights=fix_initial_weights, **constraints)
             # layer1 = Diagonal(n_genes, input_shape=(n_features,), activation=activation, W_regularizer=l2(w_reg),
             #           use_bias=use_bias, name='h0', kernel_initializer= kernel_initializer )
         else:
             layer1 = Diagonal(n_genes, input_shape=(n_features,), activation=activation, W_regularizer=l2(w_reg0),
-                              use_bias=use_bias, name='h0', kernel_initializer=kernel_initializer, **constraints)
+                              use_bias=use_bias, name='h0', kernel_initializer=kernel_initializer,
+                              fix_initial_weights=fix_initial_weights, **constraints)
 
 
     else:
         if sparse_first_layer:
             #
             layer1 = Diagonal(n_genes, input_shape=(n_features,), activation=activation, W_regularizer=l2(w_reg0),
-                              use_bias=use_bias, name='h0', kernel_initializer=kernel_initializer, **constraints)
+                              use_bias=use_bias, name='h0', kernel_initializer=kernel_initializer,
+                              fix_initial_weights=fix_initial_weights, **constraints)
         else:
             layer1 = Dense(n_genes, input_shape=(n_features,), activation=activation, W_regularizer=l2(w_reg0),
                            use_bias=use_bias, name='h0', kernel_initializer=kernel_initializer)
@@ -213,7 +217,7 @@ def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, ac
             if sparse:
                 hidden_layer = SparseTF(n_pathways, mapp, activation=activation, W_regularizer=reg_l(w_reg),
                                         name=layer_name, kernel_initializer=kernel_initializer,
-                                        use_bias=use_bias, **constraints)
+                                        use_bias=use_bias, fix_initial_weights=fix_initial_weights, **constraints)
             else:
                 hidden_layer = Dense(n_pathways, activation=activation, W_regularizer=reg_l(w_reg),
                                      name=layer_name, kernel_initializer=kernel_initializer, **constraints)

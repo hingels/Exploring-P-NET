@@ -10,7 +10,7 @@
 :root {
   --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3;
   --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754; --multi: #C02A68; --dropped: #6B7500; --added: #D23F14; --order: #4B44C4;
-  --pos: #2370cd; --neg: #ec4647; --mid: #efefef; --reg: #6D3FC0;
+  --pos: #2370cd; --neg: #ec4647; --mid: #efefef; --reg: #6D3FC0; --err: #7A0070;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -18,11 +18,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
   --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark;
-  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5 } }
+  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --err: #FF45F5 } }
 :root[data-theme="dark"] {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
   --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark;
-  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5 }
+  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --err: #FF45F5 }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px;
@@ -145,7 +145,9 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
 .head-fig { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
 .head-fig svg { width: 100%; min-width: 600px; max-width: 900px; height: auto; display: block; margin: 0 auto; color: var(--ink); }
 .head-fig svg text { font-family: var(--f-mono); }
-.found { font-size: .86rem; border-left: 3px solid var(--dead); padding-left: 8px; }
+/* errata: the only use of --err (magenta) on the page */
+.erratum { font-size: .88rem; border: 1px solid var(--err); border-left-width: 5px; border-radius: 6px; padding: 9px 12px; background: color-mix(in oklab, var(--err) 7%, var(--panel)); }
+.erratum .err-tag { display: block; margin-bottom: 2px; color: var(--err); font-weight: 600; }
 .flag { font-size: .82rem; color: var(--dead); border-left: 3px solid var(--dead); padding-left: 8px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
@@ -189,7 +191,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       <svg class="callout" id="callout" aria-hidden="true"></svg>
       </div>
       </div>
-      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">λ</span> is the L2 penalty on each weight matrix, and <span class="drop-key"></span> is dropout on a layer's output, which the next layer sees but the layer's own head does not. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. The fan of lines above each head stands for those n connections; there is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>), but nothing connects it to the model's outputs, so it is not part of the network.</figcaption>
+      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">λ</span> is the L2 penalty on each weight matrix, and <span class="drop-key"></span> is dropout on a layer's output, which the next layer sees but the layer's own head does not. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. The fan of lines above each head stands for those n connections; there is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below.</figcaption>
     </figure>
 
     <div class="scroll">
@@ -230,6 +232,8 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       <figcaption>Head o6, magnified: every one of h5's 26 top-level pathways has its own weight into the single neuron (blue positive, red negative, width ∝ |v|; values from the paper's trained model). The other five heads are built the same way, with 147 to 9,229 inputs instead of 26. Pathways with a large weight are not necessarily important: a node that rarely moves away from its resting value contributes little whatever its weight. DeepLIFT, below, measures that.</figcaption>
     </figure>
 
+    <div class="erratum" role="note"><span class="err-tag">Erratum: two layers that do nothing (not fixed)</span>The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>) and a dropout layer after h5. Nothing connects either one to the model's outputs, so they are not part of the network.</div>
+
     <h3 class="sub-h"><span class="lam">λ</span> Regularization</h3>
     <div class="scroll">
     <table>
@@ -245,8 +249,10 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       <p class="where">\(\lVert\mathbf{W}_\ell\rVert^2\) sums the squares of the weights the mask keeps; biases are not included. Dropout (right) zeroes each node with probability \(p_\ell\) (0.5 for h0, 0.1 for h1–h4) and scales the survivors up so the expected value is unchanged. It runs only during training; at prediction time \(\tilde{\mathbf{h}}_\ell = \mathbf{h}_\ell\).</p>
     </div>
     <p class="note">Keras adds λ·Σw² for every weight matrix to the training loss. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. Dropout is applied only during training, and only on the path to the next layer: each layer's own head reads its activations before dropout.</p>
+    <div class="erratum" role="note"><span class="err-tag">Erratum: a single dropout value turns dropout off (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate, and Keras then applies no dropout at all. Every P-NET configuration in the repository passes a list.</div>
     <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias. With the construction bug below fixed, 4,440 genes lack an edge into h1 and every h2 node has an input.</p>
-    <p class="note">The pathway layers keep 1,917 of the 2,245 human pathway-to-pathway relations in the Reactome release the model was built from (June–September 2018). 300 are lost because a pathway sits deeper than five levels, 17 because the child is at the same level as its parent or above it, and 11 because of a bug in the construction code. That bug also removes 10 pathways entirely and causes the 4 h2 nodes with no input. The bug can be fixed with <span class="mono">train/run_me.py --fix-terminal-pathways</span>. The fixed network keeps 1,928 relations and is the one shown in the map below.</p>
+    <p class="note">The pathway layers keep 1,917 of the 2,245 human pathway-to-pathway relations in the Reactome release the model was built from (June–September 2018). 300 are lost because a pathway sits deeper than five levels, 17 because the child is at the same level as its parent or above it, and 11 because of the construction bug described next.</p>
+    <div class="erratum" role="note"><span class="err-tag">Erratum: pathways left out of the network (fix available, off by default)</span>When a pathway's only children sit at its own level or above, the construction code drops it or gives it no inputs. This loses 11 relations, removes 10 pathways entirely and causes the 4 h2 nodes with no input. Training with <span class="mono">train/run_me.py --fix-terminal-pathways</span> fixes it. The fixed network keeps 1,928 relations and is the one shown in the map below.</div>
   </section>
 
   <section id="training">
@@ -281,7 +287,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
         <h3>Class weights: computed, then ignored</h3>
         \[ c_y = \frac{N}{2\,N_y}, \qquad c_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad c_1 = \frac{807}{2 \cdot 266} = 1.517 \]
         <p>The training set has 541 primary and 266 metastatic tumors. The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes the values above and passes them to Keras.</p>
-        <p class="found">They have no effect. For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The loss above is therefore unweighted, as written. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5).</p>
+        <div class="erratum" role="note"><span class="err-tag">Erratum: class weights have no effect (fix available, off by default)</span>For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The loss above is therefore unweighted, as written. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5). Training with <span class="mono">train/run_me.py --fix-class-weights</span> applies the weights to all six outputs.</div>
       </div>
 
       <div class="card">
@@ -302,7 +308,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
           </tbody>
         </table>
         \[ \begin{gathered} w \sim \mathcal{U}(-a, a) \\ a_{\text{LeCun}} = \sqrt{3 / \text{fan}_{\text{in}}}, \qquad a_{\text{Glorot}} = \sqrt{6 / (\text{fan}_{\text{in}} + \text{fan}_{\text{out}})} \end{gathered} \]
-        <p>The masked layers use LeCun uniform. They store only the kept weights, as one flat vector of length \(N_\ell\), and for a flat vector Keras takes \(\text{fan}_\text{in} = \sqrt{N_\ell}\). So \(a = \sqrt{3/\sqrt{N_\ell}}\), not the per-node fan-in the formula intends: h0 starts at ±0.134, where three inputs per gene node would give ±1.0. The heads are plain Dense layers with Keras's default Glorot uniform, \(a = \sqrt{6/(n_k+1)}\).</p>
+        <p>The masked layers use LeCun uniform. They store only the kept weights, as one flat vector of length \(N_\ell\), and for a flat vector Keras takes \(\text{fan}_\text{in} = \sqrt{N_\ell}\). So \(a = \sqrt{3/\sqrt{N_\ell}}\). The heads are plain Dense layers with Keras's default Glorot uniform, \(a = \sqrt{6/(n_k+1)}\).</p>
         <div class="scroll">
         <table>
           <thead><tr><th>Layer</th><th class="n">h0</th><th class="n">h1</th><th class="n">h2</th><th class="n">h3</th><th class="n">h4</th><th class="n">h5</th></tr></thead>
@@ -312,6 +318,8 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
           </tbody>
         </table>
         </div>
+        <div class="erratum" role="note"><span class="err-tag">Erratum: initial weights have the wrong range (fix available, off by default)</span>LeCun's formula expects the number of inputs to each node, not the square root of the layer's total number of weights. Most weights therefore start too small: h0 starts within ±0.134, where three inputs per gene node would give ±1.0. The weights into the largest pathways start too large, such as those into h1 pathways with more than 125 genes. Training with <span class="mono">train/run_me.py --fix-initial-weights</span> uses each node's own number of inputs.</div>
+        <div class="erratum" role="note"><span class="err-tag">Erratum: “test” metrics include the validation set (fix available, off by default)</span>With <span class="mono">eval_dataset: 'test'</span>, the code joins the 102 test and 102 validation samples and scores all 204 together. Validation samples are not used to fit the weights or choose the threshold. Running <span class="mono">train/run_me.py --fix-test-metrics</span> scores the 102 test samples alone.</div>
       </div>
 
       <div class="card">

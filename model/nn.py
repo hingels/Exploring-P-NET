@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-12-15 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the fix_class_weights option, which applies class weights to models with several outputs.
 import datetime
 import logging
 import math
@@ -110,6 +112,7 @@ class Model(BaseEstimator):
         if 'class_weight' in sk_params['fitting_params']:
             self.class_weight = sk_params['fitting_params']['class_weight']
             logging.info('class_weight {}'.format(self.class_weight))
+        self.fix_class_weights = sk_params['fitting_params'].get('fix_class_weights', False)
 
     def get_params(self, deep=False):
         return self.params
@@ -226,6 +229,11 @@ class Model(BaseEstimator):
             validation_data = [X_val, y_val]
         else:
             validation_data = []
+
+        if self.fix_class_weights and self.n_outputs > 1 and class_weights is not None:
+            # with several outputs, Keras looks class weights up by output name and ignores a dictionary keyed by class
+            class_weights = dict((name, class_weights) for name in self.model.output_names)
+            logging.info('class_weight per output {}'.format(class_weights))
 
         history = self.model.fit(X_train, y_train, validation_data=validation_data, epochs=self.nb_epoch,
                                  batch_size=self.batch_size,

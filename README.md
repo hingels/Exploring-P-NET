@@ -1,26 +1,46 @@
 # P-NET, with interactive network maps
 
-This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, an optional fix to how P-NET builds its pathway layers, and fixes that let the training environment install on current Macs. It is not affiliated with or endorsed by the original authors.
+This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, optional fixes for errors in the original code, and fixes that let the training environment install on current Macs. It is not affiliated with or endorsed by the original authors.
 
 > **Where the original README starts:** this section covers only what this copy adds. Everything below the [**ORIGINAL README**](#original-readme) banner was written by the original authors and is unchanged.
 
-## What this copy changes
+## Errata found and fixed
+
+The fixes that change training or scoring are off by default, so without any flags you still get the original network, training and metrics. Each item states its status. The [layer map](_plots/layer_map) marks the same errata, except the `h5py` typo, in magenta.
+
+**Fix available, off by default**
+
+- **Pathways are left out of the network** (`--fix-terminal-pathways`): the original code leaves some Reactome pathways out, or gives them no inputs, when their only children sit at the same level or above. The fix gives these pathways their genes.
+- **Class weights are ignored** (`--fix-class-weights`): `class_weight='auto'` computes balanced weights, but Keras 2.2.4 looks them up by output name for a model with several outputs. They are keyed by class, so P-NET trains unweighted. The fix applies them to all six outputs.
+- **Initial weights have the wrong range** (`--fix-initial-weights`): the masked layers store their weights as one flat vector, so Keras derives the LeCun range from the square root of the vector's length instead of each node's number of inputs. Most weights start too small (the gene layer within ±0.134 instead of ±1.0), and those of the largest pathways start too large. The fix uses each node's own number of inputs.
+- **"Test" metrics include the validation set** (`--fix-test-metrics`): with `eval_dataset: 'test'`, the code scores the 102 test and 102 validation samples together. The fix scores the test samples alone.
+
+The flags can be combined:
+
+```sh
+cd ./train
+python run_me.py --fix-terminal-pathways --fix-class-weights --fix-initial-weights --fix-test-metrics
+```
+
+This needs the Python 2.7 environment and data files described in the original README. Each flag adds its name to the log folder (such as `_fix_class_weights`), so results don't overwrite each other.
+
+Correcting these errors doesn't make this model more accurate. In one run each, on the 102 test samples, the original training scored an AUC of 0.934, and training with both `--fix-class-weights` and `--fix-initial-weights` scored 0.885. The other settings, such as the learning rate and regularization, were not re-tuned.
+
+**Fixed**
+
+- **`h5py` version typo:** `2.9.0l.c` → `2.9.0` in `environment.yml`.
+
+**Not fixed**
+
+- **Two layers do nothing:** the code builds a seventh side head on the raw inputs (`o_linear0`) and a dropout layer after h5, but neither is connected to the model's outputs.
+- **A single `dropout` value turns dropout off:** `get_pnet` expands it into copies of the L2 setting instead of the dropout rate. The P-NET configurations in this repository pass a list, so they are unaffected.
+
+## Other changes this copy makes
 
 **Added: two visualizations**
 
 - **P-NET Layer Map** ([`_plots/layer_map`](_plots/layer_map)) shows every node and every masked connection in P-NET, with Reactome pathway names. It can also show alternative networks, including one that places Reactome's reactions between the genes and the pathways.
 - **Reactome Reaction Graph** ([`_plots/reaction_graph`](_plots/reaction_graph)) is a force-directed graph of Reactome's 11,653 human reactions (release 65). Links show reaction order and shared molecules.
-
-**Added: an optional fix to the pathway layers**
-
-The original code leaves some Reactome pathways out of the network, or gives them no inputs, when their only children sit at the same level or above. Training with `--fix-terminal-pathways` gives these pathways their genes:
-
-```sh
-cd ./train
-python run_me.py --fix-terminal-pathways
-```
-
-This needs the Python 2.7 environment and data files described in the original README. The fix is off by default, so the original network is still what you get without the flag. Results with the flag go to separate log folders ending in `_fix_terminal_pathways`. The changes are in `data/pathways/reactome.py`, `model/builders/builders_utils.py`, `model/builders/prostate_models.py` and `train/run_me.py`.
 
 **Added: data scripts**
 

@@ -1,5 +1,6 @@
 # Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
 # added the fix_terminal_pathways option to the P-NET model builders.
+# Modified by hingels on 2026-12-15: added the fix_initial_weights option to them.
 import logging
 
 import numpy as np
@@ -111,7 +112,7 @@ def build_pnet2(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True, sparse=Tru
                 use_bias=False, activation='tanh', loss='binary_crossentropy', data_params=None, n_hidden_layers=1,
                 direction='root_to_leaf', batch_normal=False, kernel_initializer='glorot_uniform', shuffle_genes=False,
                 attention=False, dropout_testing=False, non_neg=False, repeated_outcomes=True, sparse_first_layer=True,
-                fix_terminal_pathways=False):
+                fix_terminal_pathways=False, fix_initial_weights=False):
     print data_params
     print 'n_hidden_layers', n_hidden_layers
     data = Data(**data_params)
@@ -158,7 +159,8 @@ def build_pnet2(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True, sparse=Tru
                                                      attention=attention,
                                                      dropout_testing=dropout_testing,
                                                      non_neg=non_neg,
-                                                     fix_terminal_pathways=fix_terminal_pathways
+                                                     fix_terminal_pathways=fix_terminal_pathways,
+                                                     fix_initial_weights=fix_initial_weights
                                                      )
 
     feature_names = feature_n
@@ -231,7 +233,7 @@ def build_pnet2_account_for(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True
                             direction='root_to_leaf', batch_normal=False, kernel_initializer='glorot_uniform',
                             shuffle_genes=False,
                             attention=False, dropout_testing=False, non_neg=False, repeated_outcomes=True,
-                            sparse_first_layer=True, fix_terminal_pathways=False):
+                            sparse_first_layer=True, fix_terminal_pathways=False, fix_initial_weights=False):
     print data_params
 
     data = Data(**data_params)
@@ -292,7 +294,8 @@ def build_pnet2_account_for(optimizer, w_reg, w_reg_outcomes, add_unk_genes=True
                                                      attention=attention,
                                                      dropout_testing=dropout_testing,
                                                      non_neg=non_neg,
-                                                     fix_terminal_pathways=fix_terminal_pathways
+                                                     fix_terminal_pathways=fix_terminal_pathways,
+                                                     fix_initial_weights=fix_initial_weights
                                                      )
 
     feature_names = feature_n

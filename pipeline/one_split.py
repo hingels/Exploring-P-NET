@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-12-15 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the fix_test_metrics option, which scores the test set without the validation set.
 import logging
 from copy import deepcopy
 from os import makedirs
@@ -60,6 +62,8 @@ class OneSplitPipeline:
             self.eval_dataset = pipeline_params['params']['eval_dataset']
         else:
             self.eval_dataset = 'validation'
+        # score the test set alone instead of the test and validation sets together
+        self.fix_test_metrics = pipeline_params['params'].get('fix_test_metrics', False)
         self.prapre_saving_dir()
 
     def prapre_saving_dir(self):
@@ -139,6 +143,10 @@ class OneSplitPipeline:
                 x_t = x_validate_
                 y_t = y_validate_
                 info_t = info_validate_
+            elif self.fix_test_metrics:
+                x_t = x_test_
+                y_t = y_test_
+                info_t = info_test_
             else:
                 x_t = np.concatenate((x_test_, x_validate_))
                 y_t = np.concatenate((y_test_, y_validate_))

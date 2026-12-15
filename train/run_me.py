@@ -1,5 +1,7 @@
 # Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
 # added the --fix-terminal-pathways command-line option.
+# Modified by hingels on 2026-12-15:
+# added the --fix-class-weights, --fix-initial-weights and --fix-test-metrics command-line options.
 import sys
 from os.path import join, dirname, realpath
 current_dir = dirname(realpath(__file__))
@@ -29,21 +31,42 @@ parser.add_argument('--fix-terminal-pathways', action='store_true',
                          'children are at the same level or above becomes a leaf (it gets genes) instead of '
                          'vanishing from the network or becoming a node with no inputs. Results are written to '
                          'log folders with the suffix _fix_terminal_pathways.')
+parser.add_argument('--fix-class-weights', action='store_true',
+                    help='apply the class weights to every output of P-NET; without this, Keras ignores them. '
+                         'Log folder suffix: _fix_class_weights.')
+parser.add_argument('--fix-initial-weights', action='store_true',
+                    help="scale each masked layer's initial weights by the number of inputs each node has, instead of "
+                         "the square root of the layer's number of weights. Log folder suffix: _fix_initial_weights.")
+parser.add_argument('--fix-test-metrics', action='store_true',
+                    help='for one-split experiments evaluated on the test set, score the test set alone instead of the '
+                         'test and validation sets together. Log folder suffix: _fix_test_metrics.')
 args = parser.parse_args()
-FIX_SUFFIX = '_fix_terminal_pathways'
+# the fixes can be combined; each one that is on adds its suffix to the log folder
+FIXES = ['fix_terminal_pathways', 'fix_class_weights', 'fix_initial_weights', 'fix_test_metrics']
+FIX_SUFFIX = ''.join('_' + fix for fix in FIXES if getattr(args, fix))
 
 
-def enable_fix_terminal_pathways(models):
-    # turn the fix on for every model whose build function supports it (P-NET builders);
-    # it is stored in the model's parameters, so saved models rebuild with the same structure
-    if isinstance(models, dict):
-        models = [models]
+def enable_fix(fix, params):
+    # turn one fix on for everything in the experiment it applies to, and return how many things that was;
+    # model fixes are stored in the model's parameters, so saved models rebuild with the same settings
+    if fix == 'fix_test_metrics':
+        applies = params.pipeline['type'] == 'one_split' and params.pipeline['params'].get('eval_dataset') == 'test'
+        if applies:
+            params.pipeline['params'][fix] = True
+        return int(applies)
+    models = [params.models] if isinstance(params.models, dict) else params.models
     n = 0
     for m in models:
         p = m.get('params') if isinstance(m, dict) else None
-        build_fn = p.get('build_fn') if isinstance(p, dict) else None
-        if build_fn is not None and 'fix_terminal_pathways' in inspect.getargspec(build_fn).args:
-            p['model_params']['fix_terminal_pathways'] = True
+        if not isinstance(p, dict):
+            continue
+        if fix == 'fix_class_weights':  # neural networks with class weights and several outputs
+            fitting = p.get('fitting_params') or {}
+            if fitting.get('class_weight') is not None and fitting.get('n_outputs', 1) > 1:
+                fitting[fix] = True
+                n += 1
+        elif p.get('build_fn') is not None and fix in inspect.getargspec(p['build_fn']).args:  # P-NET builders
+            p['model_params'][fix] = True
             n += 1
     return n
 
@@ -122,19 +145,20 @@ params_file_list.append('./pnet/onsplit_average_reg_10_tanh_large_testing')
 
 for params_file in params_file_list:
     log_dir = join(PROSTATE_LOG_PATH, params_file)
-    if args.fix_terminal_pathways:
-        log_dir = log_dir + FIX_SUFFIX
+    log_dir = log_dir + FIX_SUFFIX
     set_logging(log_dir)
     params_file = join(POSTATE_PARAMS_PATH, params_file)
     logging.info('random seed %d' % random_seed)
     params_file_full = params_file + '.py'
     print params_file_full
     params = imp.load_source(params_file, params_file_full)
-    if args.fix_terminal_pathways:
-        n_fixed = enable_fix_terminal_pathways(params.models)
-        logging.info('fix_terminal_pathways enabled for %d model(s)' % n_fixed)
-        if n_fixed == 0:
-            logging.warning('--fix-terminal-pathways has no effect on %s: none of its models are P-NET' % params_file)
+    for fix in FIXES:
+        if getattr(args, fix):
+            n_fixed = enable_fix(fix, params)
+            logging.info('%s enabled (applies to %d part(s) of the experiment)' % (fix, n_fixed))
+            if n_fixed == 0:
+                logging.warning('--%s has no effect on %s: nothing in it uses the code this fixes'
+                                % (fix.replace('_', '-'), params_file))
 
     DebugFolder(log_dir)
     if params.pipeline['type'] == 'one_split':

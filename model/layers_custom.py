@@ -1,3 +1,5 @@
+# Modified by hingels on 2026-12-15 from the original at https://github.com/marakeby/pnet_prostate_paper:
+# added the fix_initial_weights option, which scales each initial weight by its own node's number of inputs.
 # import theano
 
 import keras
@@ -89,6 +91,32 @@ class SwitchLayer(Layer):
         return input_shape
 
 
+class PerNodeVarianceScaling(Initializer):
+    """The given LeCun, Glorot or He initializer, with the fans each weight really has.
+
+    The masked layers keep their weights in one flat vector. From its shape alone, Keras sets both fans to the square root
+    of its length. Here each weight's fan-in is the number of inputs its node has, and its fan-out is the number of nodes
+    its input feeds. nonzero_ind lists the (input, node) pair of every weight.
+    """
+
+    def __init__(self, base, nonzero_ind):
+        assert isinstance(base, initializers.VarianceScaling), 'fix_initial_weights needs a LeCun, Glorot or He initializer'
+        self.base = base
+        ind = np.asarray(nonzero_ind)
+        self.fan_in = np.bincount(ind[:, 1])[ind[:, 1]].astype(np.float64)
+        self.fan_out = np.bincount(ind[:, 0])[ind[:, 0]].astype(np.float64)
+
+    def __call__(self, shape, dtype=None):
+        fans = {'fan_in': self.fan_in, 'fan_out': self.fan_out, 'fan_avg': (self.fan_in + self.fan_out) / 2.}
+        fan = fans[self.base.mode]
+        assert tuple(shape) == fan.shape
+        std = np.sqrt(self.base.scale / fan)
+        if self.base.distribution == 'normal':
+            # the constant is the standard deviation of a unit normal truncated to (-2, 2), as in Keras
+            return K.truncated_normal(shape, 0., 1., dtype=dtype, seed=self.base.seed) * K.constant(std / .87962566103423978, dtype=dtype)
+        return K.random_uniform(shape, -1., 1., dtype=dtype, seed=self.base.seed) * K.constant(np.sqrt(3.) * std, dtype=dtype)
+
+
 # assume the inputs are connected to the layer nodes according to a pattern. The first node is connected to the first n inputs
 # the second to the second n inputs and so on.
 class Diagonal(Layer):
@@ -100,6 +128,7 @@ class Diagonal(Layer):
                  bias_regularizer=None,
                  kernel_constraint=None,
                  bias_constraint=None,
+                 fix_initial_weights=False,
                  **kwargs):
         # self.output_dim = output_dim
         # self.kernel_regularizer = regularizers.get(kernel_regularizer)
@@ -115,6 +144,7 @@ class Diagonal(Layer):
         self.bias_regularizer = regularizers.get(bias_regularizer)
         self.kernel_constraint = constraints.get(kernel_constraint)
         self.bias_constraint = bias_constraint
+        self.fix_initial_weights = fix_initial_weights  # only used when the weights are created, so not in get_config
         super(Diagonal, self).__init__(**kwargs)
 
     # the number of weights, equal the number of inputs to the layer
@@ -133,10 +163,13 @@ class Diagonal(Layer):
 
         # print 'self.nonzero_ind', self.nonzero_ind
         print 'self.kernel_initializer', self.W_regularizer, self.kernel_initializer, self.kernel_regularizer
+        kernel_initializer = self.kernel_initializer
+        if self.fix_initial_weights:
+            kernel_initializer = PerNodeVarianceScaling(kernel_initializer, self.nonzero_ind)
         self.kernel = self.add_weight(name='kernel',
                                       shape=(input_dimension,),
                                       # initializer='uniform',
-                                      initializer=self.kernel_initializer,
+                                      initializer=kernel_initializer,
                                       regularizer=self.kernel_regularizer,
                                       trainable=True, constraint=self.kernel_constraint)
 
@@ -202,7 +235,7 @@ class SparseTF(Layer):
     def __init__(self, units, map=None, nonzero_ind=None, kernel_initializer='glorot_uniform', W_regularizer=None,
                  activation='tanh', use_bias=True,
                  bias_initializer='zeros', bias_regularizer=None, kernel_constraint=None, bias_constraint=None,
-                 **kwargs):
+                 fix_initial_weights=False, **kwargs):
         self.units = units
         self.activation = activation
         self.map = map
@@ -215,6 +248,7 @@ class SparseTF(Layer):
         self.activation_fn = activations.get(activation)
         self.kernel_constraint = constraints.get(kernel_constraint)
         self.bias_constraint = constraints.get(bias_constraint)
+        self.fix_initial_weights = fix_initial_weights  # only used when the weights are created, so not in get_config
         super(SparseTF, self).__init__(**kwargs)
 
     def build(self, input_shape):
@@ -251,9 +285,12 @@ class SparseTF(Layer):
         # print 'nonzero_count', nonzero_count
         # self.kernel_vector = K.variable(initializer((nonzero_count,)), dtype=K.floatx(), name='kernel' )
 
+        kernel_initializer = self.kernel_initializer
+        if self.fix_initial_weights:
+            kernel_initializer = PerNodeVarianceScaling(kernel_initializer, self.nonzero_ind)
         self.kernel_vector = self.add_weight(name='kernel_vector',
                                              shape=(nonzero_count,),
-                                             initializer=self.kernel_initializer,
+                                             initializer=kernel_initializer,
                                              regularizer=self.kernel_regularizer,
                                              trainable=True, constraint=self.kernel_constraint)
         # self.kernel = tf.scatter_nd(self.nonzero_ind, self.kernel_vector, self.kernel_shape, name='kernel')
