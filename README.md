@@ -46,6 +46,15 @@ Most of the drop comes from the initial-weight fix. The drop from the class-weig
 
 ## Other changes this copy makes
 
+**Added: P-NET in one file**
+
+[`pnet_one_file.py`](pnet_one_file.py) builds, trains and scores the same network as `train/run_me.py` does by default, in one commented script without the options that run doesn't use. It is the easiest place to start reading the code. Given the same saved weights, it makes exactly the same predictions as the original code.
+
+```sh
+python pnet_one_file.py --save my_model.h5      # train and save the weights
+python pnet_one_file.py --weights my_model.h5   # score saved weights
+```
+
 **Added: two visualizations**
 
 - **P-NET Layer Map** ([`_plots/layer_map`](_plots/layer_map)) shows every node and every masked connection in P-NET, with Reactome pathway names. It can also show alternative networks, including one that places Reactome's reactions between the genes and the pathways.
