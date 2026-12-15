@@ -1,6 +1,6 @@
 # P-NET, with interactive network maps
 
-This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, and an optional fix to how P-NET builds its pathway layers. It is not affiliated with or endorsed by the original authors.
+This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, an optional fix to how P-NET builds its pathway layers, and fixes that let the training environment install on current Macs. It is not affiliated with or endorsed by the original authors.
 
 > **Where the original README starts:** this section covers only what this copy adds. Everything below the [**ORIGINAL README**](#original-readme) banner was written by the original authors and is unchanged.
 
@@ -25,6 +25,57 @@ This needs the Python 2.7 environment and data files described in the original R
 **Added: data scripts**
 
 The scripts that generate the visualizations' data are in [`analysis/sup`](analysis/sup): `export_layer_graph.py`, `export_reaction_graph.py`, `reactome_coverage.py`, `reactome_dump_extract.py`, `reactome_reactions.py` and `settle_reaction_layout.js`.
+
+**Changed: `environment.yml`**
+
+The original file doesn't install on Apple Silicon Macs running current macOS. The changes:
+
+- **h5py:** fixed a version typo, `2.9.0l.c` → `2.9.0`.
+- **pandas:** now comes from conda-forge. Anaconda's pandas 0.23.4 package for macOS contains 8 zero-filled binary files, so pandas can't be imported.
+- **Compiled packages:** matplotlib, psutil and bottleneck now come from conda instead of pip, so nothing needs a compiler. matplotlib is 2.2.3 instead of 2.2.4, and psutil is 5.6.7 instead of 5.8.0.
+- **Other pins:** pinned `decorator` and `autograd`, because their newest versions no longer support Python 2.7.
+
+The same file also resolves on Linux.
+
+## Train P-NET on an Apple Silicon Mac
+
+TensorFlow 1.12 has no Apple Silicon build, so the environment uses Intel packages that run through Rosetta 2.
+
+1. Create the environment from the top-level folder:
+   ```sh
+   CONDA_SUBDIR=osx-64 conda env create --name pnet_env --file=environment.yml
+   ```
+2. Patch one file in the environment. On recent macOS (macOS 27 here), the copy of joblib bundled with scikit-learn 0.20.1 fails on import, because it looks up a system function (`AbsoluteToNanoseconds`) that macOS no longer provides. This replaces the lookup with an equivalent calculation:
+   ```sh
+   python3 - "$(conda info --base)/envs/pnet_env/lib/python2.7/site-packages/sklearn/externals/joblib/externals/loky/backend/_posix_wait.py" <<'EOF'
+   import sys
+   path = sys.argv[1]
+   code = open(path).read()
+   old = """    absolute_to_nanoseconds = CoreServices.AbsoluteToNanoseconds
+       absolute_to_nanoseconds.restype = ctypes.c_uint64
+       absolute_to_nanoseconds.argtypes = [ctypes.c_uint64]
+   """
+   new = """    class _Timebase(ctypes.Structure):
+           _fields_ = [('numer', ctypes.c_uint32), ('denom', ctypes.c_uint32)]
+       _tb = _Timebase()
+       libSystem.mach_timebase_info(ctypes.byref(_tb))
+
+       def absolute_to_nanoseconds(t):
+           return t * _tb.numer // _tb.denom
+   """
+   assert code.count(old) == 1, 'unexpected file contents'
+   open(path, 'w').write(code.replace(old, new))
+   EOF
+   ```
+3. Download and extract the data files as described in the original README (`_database`, 1.2 GB unzipped).
+4. Train. Run Python with a clean environment: variables set by another active conda environment (such as `_CONDA_PYTHON_SYSCONFIGDATA_NAME`) can break Python 2.7. `caffeinate` keeps the Mac awake, and `nice` keeps it responsive:
+   ```sh
+   cd ./train
+   env -i PATH=/usr/bin:/bin HOME="$HOME" MPLBACKEND=Agg nice -n 10 caffeinate -i \
+     "$(conda info --base)/envs/pnet_env/bin/python" run_me.py
+   ```
+
+On an M1 MacBook Air with 8 GB of memory, the default experiment (`run_me.py` as written: one P-NET model, 300 epochs, plus a logistic regression baseline) took 9 minutes and used at most 2.7 GB of memory. Results go to `_logs/p1000/pnet/`. That run's P-NET scored an AUC of 0.927, an AUPRC of 0.879 and an accuracy of 0.838 on the test set.
 
 ## Run the visualizations locally
 
