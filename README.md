@@ -24,7 +24,16 @@ python run_me.py --fix-terminal-pathways --fix-class-weights --fix-initial-weigh
 
 This needs the Python 2.7 environment and data files described in the original README. Each flag adds its name to the log folder (such as `_fix_class_weights`), so results don't overwrite each other.
 
-Correcting these errors doesn't make this model more accurate. In one run each, on the 102 test samples, the original training scored an AUC of 0.934, and training with both `--fix-class-weights` and `--fix-initial-weights` scored 0.885. The other settings, such as the learning rate and regularization, were not re-tuned.
+Correcting these errors doesn't make this model more accurate. In one run each, scored on the 102 test samples:
+
+| Training flags | AUC | AUPRC | Accuracy |
+|---|---|---|---|
+| None | 0.934 | 0.881 | 0.863 |
+| `--fix-class-weights` | 0.915 | 0.869 | 0.824 |
+| `--fix-initial-weights` | 0.894 | 0.842 | 0.775 |
+| Both | 0.885 | 0.837 | 0.784 |
+
+Most of the drop comes from the initial-weight fix. The drop from the class-weight fix alone is small enough to be chance. All four runs used the same random seed, and the other settings, such as the learning rate and regularization, were not re-tuned.
 
 **Fixed**
 
