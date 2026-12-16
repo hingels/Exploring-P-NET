@@ -5,9 +5,11 @@ from sklearn.metrics import roc_curve, precision_recall_curve
 plt.rcParams.update({'font.family': ['Helvetica Neue', 'Arial', 'DejaVu Sans'], 'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': '#c2c2c2', 'text.color': '#191919',
     'axes.labelcolor': '#666666', 'xtick.color': '#666666', 'ytick.color': '#666666', 'axes.grid': True, 'grid.color': '#e7e7e7', 'grid.linewidth': .8, 'axes.axisbelow': True, 'xtick.major.size': 0, 'ytick.major.size': 0,
     'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left', 'lines.solid_capstyle': 'round', 'savefig.dpi': 170})
-BLUE, ORANGE, AQUA, INK, MUTE = '#257de0', '#f47230', '#00b894', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
+BLUE, ORANGE, AQUA, PINK, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
 NAME = {'original': 'Original network', 'class_weights': 'Class-weight fix', 'initial_weights': 'Initial-weight fix', 'both': 'Both weight fixes', 'dropout': 'Dropout fix',
+        'carry': 'No repeats, heads read every node', 'skip': 'No repeats, heads read each pathway once',
         'single_head': 'Single head (main, loss weight 631)', 'single_head_low': 'Single head, loss weight 63', 'single_head_high': 'Single head, loss weight 6,310',
+        'single_first': 'Single head, reads each pathway once', 'single_skip': 'Single head, no repeats',
         'longest': 'Longest route (main)', 'longest_bottom': 'Longest route, loss weights 2–325,000', 'longest_top': 'Longest route, loss weights 0.002–400'}
 NAME = {c: n for c, n in NAME.items() if c in P}
 def roc(p):
@@ -33,9 +35,9 @@ for k in (0, 1):
 ax[0].text(.6, .55, 'Random guessing', color=MUTE, size=9, rotation=45, ha='center', va='center'); ax[1].text(.01, y.mean() - .02, 'Random guessing (%.2f)' % y.mean(), color=MUTE, size=9, va='top')
 head(fig, 'Original vs longest-route network', 'Thick lines: average of 20 trainings. Thin lines: each training (random seed). 102 test samples, 34 metastatic.', .97); fig.savefig(HERE + '/1_roc_and_precision_recall.png'); plt.close()
 # 2. every seed's scores
-order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else other
+order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else PINK if c in ('carry', 'skip') else other
 cells = [('Test AUC', S, 0, (.885, .965)), ('Validation AUC', V, 0, (.885, .965)), ('Test AUPRC', S, 1, (.83, .925)), ('Test accuracy', S, 2, (.80, .92))]
-fig, ax = plt.subplots(1, 4, figsize=(13, 6.6), sharey=True); fig.subplots_adjust(left=.215, right=.985, bottom=.06, top=.81, wspace=.08); r = np.random.RandomState(0)
+fig, ax = plt.subplots(1, 4, figsize=(13, 8.4), sharey=True); fig.subplots_adjust(left=.225, right=.985, bottom=.05, top=.85, wspace=.08); r = np.random.RandomState(0)
 for a, (t, D, k, l) in zip(ax, cells):
     a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.5, dashes=(4, 2.7), zorder=1); a.set(xlim=l, title=t); a.grid(axis='y', visible=False); a.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
     for i, c in enumerate(order):
@@ -46,12 +48,12 @@ for a, (t, D, k, l) in zip(ax, cells):
 ax[0].set_yticks(range(len(order)), [NAME[c] for c in order], color=INK); ax[0].set_ylim(len(order) - .5, -.75)
 head(fig, 'Scores of every training', 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original network’s average. Test and validation have 102 samples each.\nThe heads\u2019 loss weights rise with depth: 2 to 400 in the original network and the main longest-route version.', .97); fig.savefig(HERE + '/2_scores_by_seed.png'); plt.close()
 # 3 and 4. ROC and precision-recall curves of each setup, against the original
-panels = [c for c in NAME if c not in ('original', 'longest_top', 'single_head_low', 'single_head_high')]; cols = -(-len(panels) // 2)
+panels = [c for c in NAME if c not in ('original', 'longest_top', 'single_head_low', 'single_head_high')]; cols = 4; rows = -(-len(panels) // cols); high = 3.3 * rows + 1.3
 for k in (0, 1):
-    fig, ax = plt.subplots(2, cols, figsize=(3.1 * cols + .7, 7.9), sharex=True, sharey=True); fig.subplots_adjust(left=.7 / (3.1 * cols + .7), right=.985, bottom=.07, top=.84, wspace=.1, hspace=.2)
+    fig, ax = plt.subplots(rows, cols, figsize=(3.1 * cols + .7, high), sharex=True, sharey=True); fig.subplots_adjust(left=.7 / (3.1 * cols + .7), right=.985, bottom=.55 / high, top=1 - 1.27 / high, wspace=.1, hspace=.2)
     for a in ax.flat[len(panels):]: a.axis('off')
     for a, c in zip(ax.flat, panels):
-        curve(a, 'original', k, BLUE, seeds=False, lw=1.6, z=4); curve(a, c, k, col(c, '#4a4a4a')); frame(a, k, False); a.set_title(NAME[c].replace(' (main, loss weight 631)', ' (main)').replace(', loss', ',\nloss'), size=10)
+        curve(a, 'original', k, BLUE, seeds=False, lw=1.6, z=4); curve(a, c, k, col(c, '#4a4a4a')); frame(a, k, False); a.set_title(NAME[c].replace(' (main, loss weight 631)', ' (main)').replace(', ', ',\n'), size=10)
         a.text(*[(.98, .06), (.03, .06)][k], '%s %.3f\noriginal %.3f' % (['AUC', 'AUPRC'][k], S[c][:, k].mean(), S['original'][:, k].mean()), ha=['right', 'left'][k], size=9, bbox=dict(fc='white', ec='none', pad=2))
     fig.supxlabel(['False positive rate', 'Recall'][k], size=10, color=MUTE); fig.supylabel(['True positive rate', 'Precision'][k], size=10, color=MUTE)
     head(fig, ['ROC', 'Precision-recall'][k] + ' curves: each setup against the original', 'Blue line in every panel: the original network\u2019s average. Other thick line: that setup\u2019s average; thin lines: its 20 trainings.\nDashed line: random guessing%s. 102 test samples, 34 metastatic.' % ['', ' (precision %.2f)' % y.mean()][k], .98)

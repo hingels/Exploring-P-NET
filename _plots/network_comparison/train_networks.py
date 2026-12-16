@@ -16,7 +16,7 @@ def network(name):
     E = [np.array(e, np.int64).reshape(-1, 2) for e in L['edges']]; E[0][:, 0] = [pos[L['names'][0][i]] for i in E[0][:, 0]]
     return E, [len(n) for n in L['names']]
 @nb.njit(fastmath=True)
-def step(x, y, sw, w0, b, w, v, c, g0, gb, gw, gv, gc, src, dst, eo, off, AL, MU, single, masks, back):
+def step(x, y, sw, w0, b, w, v, c, g0, gb, gw, gv, gc, src, dst, eo, off, AL, MU, single, lin, masks, back):  # lin: repeats that pass their value on unchanged
     B = x.shape[1]; K = len(eo); n = off[-1]
     h = np.zeros((n, B), np.float32); P = np.zeros((K, B), np.float32); losses = np.zeros(K)
     for g in range(off[1]):
@@ -28,6 +28,7 @@ def step(x, y, sw, w0, b, w, v, c, g0, gb, gw, gv, gc, src, dst, eo, off, AL, MU
                 s, t, we = src[e], dst[e], w[e]
                 for j in range(B): h[t, j] += hd[s, j] * we
             for k in range(off[l], off[l+1]):
+                if lin[k]: continue
                 for j in range(B): h[k, j] = np.tanh(h[k, j] + b[k])
         if drop:
             for k in range(off[l], off[l+1]):
@@ -61,7 +62,9 @@ def step(x, y, sw, w0, b, w, v, c, g0, gb, gw, gv, gc, src, dst, eo, off, AL, MU
     for l in range(K - 1, -1, -1):
         for k in range(off[l], off[l+1]):
             a = np.float32(0)
-            for j in range(B): D[k, j] *= 1 - h[k, j] * h[k, j]; a += D[k, j]
+            if not lin[k]:
+                for j in range(B): D[k, j] *= 1 - h[k, j] * h[k, j]
+            for j in range(B): a += D[k, j]
             gb[k] = a
         if l:
             for e in range(eo[l-1], eo[l]):
@@ -84,26 +87,37 @@ ALPHAS = {'original': lambda K: [2, 7, 20, 54, 148, 400], 'geometric': lambda K:
           'single': lambda K: [631.] * K, 'single_low': lambda K: [63.1] * K, 'single_high': lambda K: [6310.] * K,  # one head: one loss weight
           'top': lambda K: 400 * np.exp(-np.arange(K)[::-1]), 'bottom': lambda K: 2 * np.exp(np.arange(K))}
 class Net:
-    def __init__(s, name, alpha):
+    def __init__(s, name, alpha, opt=''):
         E, N = network(name); s.E, s.N, K = E, N, len(N); s.K = K; s.off = np.concatenate([[0], np.cumsum(N)]); s.eo = np.concatenate([[0], np.cumsum([len(e) for e in E])])
         s.src = np.concatenate([e[:, 0] + s.off[i] for i, e in enumerate(E)]).astype(np.int32); s.dst = np.concatenate([e[:, 1] + s.off[i+1] for i, e in enumerate(E)]).astype(np.int32)
         s.single = alpha.startswith('single'); s.AL = np.array(ALPHAS[alpha](K), f4); s.MU = np.array([.005] + [.01] * (K - 1), f4)
-    def run(s, x, y, sw, p, g, masks=np.zeros((0, 0), f4), back=True): return step(np.ascontiguousarray(x.T), y, sw, *p, *g, s.src, s.dst, s.eo, s.off, s.AL, s.MU, s.single, masks, back)
-CONFIGS = {'single_head': ('original', 'single', ''), 'single_head_low': ('original', 'single_low', ''), 'single_head_high': ('original', 'single_high', ''), 'original': ('original', 'original', ''), 'class_weights': ('original', 'original', 'c'), 'initial_weights': ('original', 'original', 'i'), 'both': ('original', 'original', 'ci'), 'dropout': ('original', 'original', 'd'),
+        # repeats: nodes of a pathway that is also in the layer below. Each has that one input.
+        rep, same = np.zeros(s.off[-1], bool), np.zeros(s.eo[-1], bool)
+        if 's' in opt or 'f' in opt:
+            assert name == 'original'; ids = [np.zeros(N[0], 'U20')] + [R['h%d_pathway_ids' % i] for i in range(1, 6)]
+            for i in range(1, K - 1): same[s.eo[i]:s.eo[i+1]] = ids[i][E[i][:, 0]] == ids[i+1][E[i][:, 1]]
+            rep[s.dst[same]] = True; assert (np.bincount(s.dst, minlength=len(rep))[rep] == 1).all()
+        s.lin = rep if 's' in opt else np.zeros(len(rep), bool); s.fixed = same if 's' in opt else np.zeros(len(same), bool)  # s: repeats keep their value
+        s.unread = rep if 'f' in opt else np.zeros(len(rep), bool)  # f: heads read only a pathway's first (lowest) node
+    def clamp(s, p, w): p[1][s.lin] = 0; p[2][s.fixed] = w; p[3][s.unread] = 0  # w=1 for weights, 0 for gradients
+    def run(s, x, y, sw, p, g, masks=np.zeros((0, 0), f4), back=True): return step(np.ascontiguousarray(x.T), y, sw, *p, *g, s.src, s.dst, s.eo, s.off, s.AL, s.MU, s.single, s.lin, masks, back)
+# the repeated pathways: s = repeats pass their value on unchanged (the same as an edge that skips layers), f = heads read each pathway once
+CONFIGS = {'carry': ('original', 'original', 's'), 'skip': ('original', 'original', 'sf'), 'single_first': ('original', 'single', 'f'), 'single_skip': ('original', 'single', 'sf'),
+           'single_head': ('original', 'single', ''), 'single_head_low': ('original', 'single_low', ''), 'single_head_high': ('original', 'single_high', ''), 'original': ('original', 'original', ''), 'class_weights': ('original', 'original', 'c'), 'initial_weights': ('original', 'original', 'i'), 'both': ('original', 'original', 'ci'), 'dropout': ('original', 'original', 'd'),
            'longest': ('longest', 'geometric', ''), 'longest_top': ('longest', 'top', ''), 'longest_bottom': ('longest', 'bottom', '')}
 def train(job, epochs=300):
-    cfg, seed = job; name, alpha, opt = CONFIGS[cfg]; n = Net(name, alpha); q = np.random.RandomState(seed); t0 = time.time()
+    cfg, seed = job; name, alpha, opt = CONFIGS[cfg]; n = Net(name, alpha, opt); q = np.random.RandomState(seed); t0 = time.time()
     lec = lambda m: q.uniform(-1, 1, m) * math.sqrt(3 / math.sqrt(m))
     def fan(m, d): return q.uniform(-1, 1, m) * np.sqrt(3 / np.bincount(d)[d])
     p = [fan(27687, np.arange(27687) // 3) if 'i' in opt else lec(27687), np.zeros(n.off[-1]), np.concatenate([fan(len(e), e[:, 1]) if 'i' in opt else lec(len(e)) for e in n.E]),
-         np.concatenate([q.uniform(-1, 1, m) * math.sqrt(6 / ((n.off[-1] if n.single else m) + 1)) for m in n.N]), np.zeros(n.K)]; p = [a.astype(f4) for a in p]
+         np.concatenate([q.uniform(-1, 1, m) * math.sqrt(6 / ((n.off[-1] if n.single else m) + 1)) for m in n.N]), np.zeros(n.K)]; p = [a.astype(f4) for a in p]; n.clamp(p, 1)
     g, m1, m2 = ([np.zeros_like(a) for a in p] for _ in range(3)); xt, yt = X[TR], Y[TR]; cw = np.where(yt > 0, len(yt) / 2 / yt.sum(), len(yt) / 2 / (1 - yt).sum()).astype(f4) if 'c' in opt else np.ones(len(yt), f4); t = 0
     rate = np.full(n.off[-1], .1); rate[:9229] = .5
     for ep in range(epochs):
         o = q.permutation(len(yt)); lr = 1e-3 * .25 ** ((1 + ep) // 50)
         for i in (o[a:a+50] for a in range(0, len(yt), 50)):
             mk = ((q.random_sample((n.off[-1], len(i))) >= rate[:, None]) / (1 - rate[:, None])).astype(f4) if 'd' in opt else np.zeros((0, 0), f4)
-            n.run(xt[i], yt[i], cw[i], p, g, mk); t += 1
+            n.run(xt[i], yt[i], cw[i], p, g, mk); n.clamp(g, 0); t += 1
             for a, b, c, d in zip(p, g, m1, m2): adam(a, b, c, d, lr, t)
     P, L = n.run(X, Y, np.ones(len(Y), f4), p, g, back=False); return cfg, seed, P, time.time() - t0
 def check():
