@@ -13,27 +13,29 @@ The fixes that change training or scoring are off by default, so without any fla
 - **Pathways are left out of the network** (`--fix-terminal-pathways`): the original code leaves some Reactome pathways out, or gives them no inputs, when their only children sit at the same level or above. The fix gives these pathways their genes.
 - **Class weights are ignored** (`--fix-class-weights`): `class_weight='auto'` computes balanced weights, but Keras 2.2.4 looks them up by output name for a model with several outputs. They are keyed by class, so P-NET trains unweighted. The fix applies them to all six outputs.
 - **Initial weights have the wrong range** (`--fix-initial-weights`): the masked layers store their weights as one flat vector, so Keras derives the LeCun range from the square root of the vector's length instead of each node's number of inputs. Most weights start too small (the gene layer within ±0.134 instead of ±1.0), and those of the largest pathways start too large. The fix uses each node's own number of inputs.
+- **Dropout is never applied** (`--fix-dropout`): the configuration asks for dropout of 0.5 after the gene layer and 0.1 after the pathway layers. It also sets `dropout_testing: False`, meaning no dropout at prediction time, but `get_pnet` passes that to Keras as `training=False`, which turns dropout off during training too. The fix applies it during training only.
 - **"Test" metrics include the validation set** (`--fix-test-metrics`): with `eval_dataset: 'test'`, the code scores the 102 test and 102 validation samples together. The fix scores the test samples alone.
 
 The flags can be combined:
 
 ```sh
 cd ./train
-python run_me.py --fix-terminal-pathways --fix-class-weights --fix-initial-weights --fix-test-metrics
+python run_me.py --fix-terminal-pathways --fix-class-weights --fix-initial-weights --fix-dropout --fix-test-metrics
 ```
 
 This needs the Python 2.7 environment and data files described in the original README. Each flag adds its name to the log folder (such as `_fix_class_weights`), so results don't overwrite each other.
 
-Correcting these errors doesn't make this model more accurate. In one run each, scored on the 102 test samples:
+The effect of the training fixes, in one run each, scored on the 102 test samples:
 
 | Training flags | AUC | AUPRC | Accuracy |
 |---|---|---|---|
 | None | 0.934 | 0.881 | 0.863 |
 | `--fix-class-weights` | 0.915 | 0.869 | 0.824 |
 | `--fix-initial-weights` | 0.894 | 0.842 | 0.775 |
-| Both | 0.885 | 0.837 | 0.784 |
+| Both of those | 0.885 | 0.837 | 0.784 |
+| `--fix-dropout` | 0.949 | 0.899 | 0.873 |
 
-Most of the drop comes from the initial-weight fix. The drop from the class-weight fix alone is small enough to be chance. All four runs used the same random seed, and the other settings, such as the learning rate and regularization, were not re-tuned.
+Only the dropout fix scored higher than the original training, and its gain is small enough to be chance. So is the drop from the class-weight fix alone. The initial-weight fix lowered the scores more. All five runs used the same random seed, and the other settings, such as the learning rate and regularization, were not re-tuned.
 
 **Fixed**
 
@@ -42,7 +44,7 @@ Most of the drop comes from the initial-weight fix. The drop from the class-weig
 **Not fixed**
 
 - **Two layers do nothing:** the code builds a seventh side head on the raw inputs (`o_linear0`) and a dropout layer after h5, but neither is connected to the model's outputs.
-- **A single `dropout` value turns dropout off:** `get_pnet` expands it into copies of the L2 setting instead of the dropout rate. The P-NET configurations in this repository pass a list, so they are unaffected.
+- **A single `dropout` value becomes the wrong rate:** `get_pnet` expands it into copies of the L2 setting instead of the dropout rate, so there would be no dropout even with `--fix-dropout`. The P-NET configurations in this repository pass a list, so they are unaffected.
 
 ## Other changes this copy makes
 

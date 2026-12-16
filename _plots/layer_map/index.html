@@ -122,7 +122,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .callout { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .sub-h { margin: 6px 0 0; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .lam { display: inline-block; min-width: 13px; padding: 0 3px; border-radius: 3px; background: var(--reg); color: var(--panel); font-family: var(--f-mono); font-size: .72rem; line-height: 15px; text-align: center; }
-.drop-key { display: inline-block; width: 0; height: 13px; border-left: 2px dashed var(--reg); margin: 0 4px -2px; }
+.drop-key { display: inline-block; width: 0; height: 13px; border-left: 2px dashed var(--reg); margin: 0 4px -2px; opacity: .6; }
 /* code tooltips: every vector and matrix in the diagram is a .part */
 .arch-fig { position: relative; }
 .part { cursor: pointer; pointer-events: all; outline: none; }
@@ -148,7 +148,9 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
 .card table { min-width: 0; font-size: .82rem; }
 .card th, .card td { padding: 5px 6px; }
 .bars { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; }
-.wrap figcaption a, .wrap .note a { color: var(--accent); }
+.wrap figcaption a, .wrap .note a, .wrap .where a { color: var(--accent); }
+svg.arch a { pointer-events: all; }
+svg.arch a text { fill: var(--accent); text-decoration: underline; }
 .brow { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 5.4em; gap: 8px; align-items: center; }
 .brow > span:first-child { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brow .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
@@ -189,10 +191,10 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
         </div>
         <div class="inset-gene">
           <p class="formula">\(h = \tanh(0.143\,x_{\text{mut}} + 0.513\,x_{\text{del}} - 0.206\,x_{\text{amp}} + 0.0018)\)</p>
-          <svg id="gene-svg" viewBox="0 0 380 196" role="img" aria-label="RNF14's three inputs are multiplied by their weights 0.143 (mutation), 0.513 (deep deletion) and -0.206 (amplification), summed with the bias 0.0018, and passed through tanh. The result goes to one h1 pathway after dropout 0.5, and to head o1 without dropout."></svg>
+          <svg id="gene-svg" viewBox="0 0 380 196" role="img" aria-label="RNF14's three inputs are multiplied by their weights 0.143 (mutation), 0.513 (deep deletion) and -0.206 (amplification), summed with the bias 0.0018, and passed through tanh. The result goes to one h1 pathway and to head o1. Dropout of 0.5 is configured on the way to h1 but never applied."></svg>
         </div>
         <svg id="gene-mats" viewBox="0 0 380 300" role="img" aria-label="Every combination of RNF14's three binary inputs with the activation it produces and the number of samples that have it. See the table in the figure description for the values."></svg>
-        <p class="note">Each weight costs <span class="lam">λ</span> \(0.001\,w^2\) in the training loss; the bias costs nothing. Dropout <span class="drop-key"></span> zeroes this node's output for half the training samples on the way to h1 (<em>Antigen processing: Ubiquitination &amp; Proteasome degradation</em>), but head o1 always sees it (weight −0.071). Two rows can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
+        <p class="note">Each weight costs <span class="lam">λ</span> \(0.001\,w^2\) in the training loss; the bias costs nothing. The node feeds one h1 pathway (<em>Antigen processing: Ubiquitination &amp; Proteasome degradation</em>) and head o1 (weight −0.071). The configured dropout <span class="drop-key"></span> would zero its output for half the training samples on the way to h1, but it is never applied (<a href="#err-dropout">erratum</a>). Two rows can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
       </aside>
       <svg class="arch" viewBox="0 0 1120 440" role="group" aria-label="P-NET architecture: 27,687 inputs feed 9,229 gene nodes three at a time, then pathway layers of 1,387, 1,066, 447, 147 and 26 nodes joined by 15,651, 1,396, 1,070, 447 and 148 masked edges. Each layer is also fully connected to its own side head, a single sigmoid neuron, and the six head outputs are averaged into the prediction.">
         <defs>
@@ -207,7 +209,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       </div>
       </div>
       <div class="code-tip" id="code-tip" role="tooltip" hidden></div>
-      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">λ</span> is the L2 penalty on each weight matrix, and <span class="drop-key"></span> is dropout on a layer's output, which the next layer sees but the layer's own head does not. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. The fan of lines above each head stands for those n connections; there is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
+      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">λ</span> is the L2 penalty on each weight matrix, and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">erratum</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. The fan of lines above each head stands for those n connections; there is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
     </figure>
 
     <div class="scroll">
@@ -227,7 +229,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       <tfoot><tr><td>Total</td><td></td><td class="n">12,302 hidden</td><td class="n">46,399</td><td class="n">12,302</td><td class="n">58,701</td><td class="n">270,348,521</td><td class="n">0.017%</td><td class="n">12,308</td></tr></tfoot>
     </table>
     </div>
-    <p class="note">Model total: 58,701 + 12,308 = <span class="mono">71,009</span> parameters. Activations are tanh, with dropout 0.5 after h0 and 0.1 after h1–h4. Genes with no Reactome annotation get no extra "unknown" node (<span class="mono">add_unk_genes = False</span>). Reactome nodes that sit fewer than five levels deep are padded with copies of themselves so every branch reaches h1. That is why one pathway name can appear in several layers.</p>
+    <p class="note">Model total: 58,701 + 12,308 = <span class="mono">71,009</span> parameters. Activations are tanh. The configured dropout, 0.5 after h0 and 0.1 after h1–h4, is never applied (<a href="#err-dropout">erratum</a>). Genes with no Reactome annotation get no extra "unknown" node (<span class="mono">add_unk_genes = False</span>). Reactome nodes that sit fewer than five levels deep are padded with copies of themselves so every branch reaches h1. That is why one pathway name can appear in several layers.</p>
 
     <h3 class="sub-h" id="side-heads">Side heads</h3>
     <p class="note">Each side head is <strong>one neuron</strong>. It reads every node of one layer, with one weight per node and a bias, and squashes the sum with a sigmoid into a probability that the tumor is metastatic. Head \(o_k\) reads layer \(h_{k-1}\):</p>
@@ -254,7 +256,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
     <div class="scroll">
     <table>
       <thead><tr>
-        <th>Weights</th><th class="n">L2 λ</th><th class="n">Weights penalized</th><th class="n">Σw² after training</th><th class="n">Penalty λ·Σw²</th><th>Dropout on the layer's output</th>
+        <th>Weights</th><th class="n">L2 λ</th><th class="n">Weights penalized</th><th class="n">Σw² after training</th><th class="n">Penalty λ·Σw²</th><th>Configured dropout on the layer's output (never applied)</th>
       </tr></thead>
       <tbody id="reg-body"></tbody>
       <tfoot><tr><td>Total</td><td></td><td class="n">58,701</td><td></td><td class="n">2.58</td><td></td></tr></tfoot>
@@ -262,10 +264,11 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
     </div>
     <div class="eqs">
       \[ \Omega \;=\; \underbrace{\lambda \sum_{\ell=0}^{5} \big\lVert \mathbf{W}_\ell \big\rVert^2}_{\text{layers},\ \lambda = 0.001} \;+\; \underbrace{\sum_{k=1}^{6} \mu_k \big\lVert \mathbf{v}_k \big\rVert^2}_{\text{heads},\ \mu_1 = 0.005,\ \mu_{2..6} = 0.01} \qquad\qquad \tilde{\mathbf{h}}_\ell = \frac{\mathbf{m}_\ell \odot \mathbf{h}_\ell}{1 - p_\ell}, \quad m_{\ell,j} \sim \text{Bernoulli}(1 - p_\ell) \]
-      <p class="where">\(\lVert\mathbf{W}_\ell\rVert^2\) sums the squares of the weights the mask keeps; biases are not included. Dropout (right) zeroes each node with probability \(p_\ell\) (0.5 for h0, 0.1 for h1–h4) and scales the survivors up so the expected value is unchanged. It runs only during training; at prediction time \(\tilde{\mathbf{h}}_\ell = \mathbf{h}_\ell\).</p>
+      <p class="where">\(\lVert\mathbf{W}_\ell\rVert^2\) sums the squares of the weights the mask keeps; biases are not included. The right-hand equation is what dropout would do during training if it were applied: zero each node with probability \(p_\ell\) (0.5 for h0, 0.1 for h1–h4) and scale the survivors up so the expected value is unchanged. The code never applies it (<a href="#err-dropout">erratum</a>), so \(\tilde{\mathbf{h}}_\ell = \mathbf{h}_\ell\) in training as well as in prediction.</p>
     </div>
-    <p class="note">Keras adds λ·Σw² for every weight matrix to the training loss. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. Dropout is applied only during training, and only on the path to the next layer: each layer's own head reads its activations before dropout.</p>
-    <div class="erratum" role="note"><span class="err-tag">Erratum: a single dropout value turns dropout off (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate, and Keras then applies no dropout at all. Every P-NET configuration in the repository passes a list.</div>
+    <p class="note">Keras adds λ·Σw² for every weight matrix to the training loss. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. With dropout off, this penalty and the mask are the model's only regularization.</p>
+    <div class="erratum" id="err-dropout" role="note"><span class="err-tag">Erratum: dropout is never applied (fix available, off by default)</span>The configuration asks for dropout of 0.5 after h0 and 0.1 after h1–h4. It also sets <span class="mono">dropout_testing: False</span>, meaning “no dropout at prediction time”, but <span class="mono">get_pnet</span> passes that value to Keras as <span class="mono">training=False</span>, which turns dropout off during training too. In a check on the real model, the dropout layers changed no values in training mode. Training with <span class="mono">train/run_me.py --fix-dropout</span> applies dropout during training only. In one run with the fix, the AUC on the 102 test samples was 0.949, up from 0.934, and the AUC on the training samples fell from 0.994 to 0.974, so the model overfit less. With a test set this small, the test gain could be chance.</div>
+    <div class="erratum" role="note"><span class="err-tag">Erratum: a single dropout value becomes the wrong rate (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate. Keras would then apply no dropout, even with the fix above. Every P-NET configuration in the repository passes a list.</div>
     <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias. With the construction bug below fixed, 4,440 genes lack an edge into h1 and every h2 node has an input.</p>
     <p class="note">The pathway layers keep 1,917 of the 2,245 human pathway-to-pathway relations in the Reactome release the model was built from (June–September 2018). 300 are lost because a pathway sits deeper than five levels, 17 because the child is at the same level as its parent or above it, and 11 because of the construction bug described next.</p>
     <div class="erratum" role="note"><span class="err-tag">Erratum: pathways left out of the network (fix available, off by default)</span>When a pathway's only children sit at its own level or above, the construction code drops it or gives it no inputs. This loses 11 relations, removes 10 pathways entirely and causes the 4 h2 nodes with no input. Training with <span class="mono">train/run_me.py --fix-terminal-pathways</span> fixes it. The fixed network keeps 1,928 relations and is the one shown in the map below.</div>
@@ -281,7 +284,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
         o_k &= \sigma\big(\mathbf{v}_k^{\top}\,\mathbf{h}_{k-1} + c_k\big) && k = 1,\dots,6 \\
         \hat{y} &= \tfrac{1}{6}\textstyle\sum_{k=1}^{6} o_k, \qquad \text{predict metastatic if } \hat{y} \ge \theta
       \end{aligned} \]
-      <p class="where">\(x\) is 0 or 1. \(\mathbf{M}_\ell\) is the Reactome mask: 1 where a gene or pathway belongs to the parent pathway, 0 elsewhere, so the masked-out weights do not exist. \(\tilde{\mathbf{h}}\) is the layer after dropout. The heads read \(\mathbf{h}\) before dropout.</p>
+      <p class="where">\(x\) is 0 or 1. \(\mathbf{M}_\ell\) is the Reactome mask: 1 where a gene or pathway belongs to the parent pathway, 0 elsewhere, so the masked-out weights do not exist. \(\tilde{\mathbf{h}}\) is the layer after dropout. Dropout is never applied (<a href="#err-dropout">erratum</a>), so \(\tilde{\mathbf{h}} = \mathbf{h}\). The heads would read \(\mathbf{h}\) before dropout.</p>
     </div>
 
     <h3 class="sub-h">Loss</h3>
@@ -309,7 +312,7 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
       <div class="card">
         <h3>Decision threshold</h3>
         \[ \theta^{*} = \operatorname*{arg\,max}_{\theta \,\in\, \{0.10,\, 0.11,\, \dots,\, 0.89\}} \; F_1\big(\mathbf{y}_{\text{train}},\; [\hat{\mathbf{y}}_{\text{train}} > \theta]\big) \]
-        <p>After training, the code predicts the 807 training samples (dropout off), tries thresholds from 0.10 to 0.89 in steps of 0.01, and keeps the one with the best F1 score. In our retraining that was <strong>0.35</strong>, not 0.5. It then labels a held-out tumor metastatic when \(\hat{y} \ge \theta^{*}\). Accuracy, precision, recall and F1 depend on this threshold. AUC and AUPRC do not, because they use the scores \(\hat{y}\) directly.</p>
+        <p>After training, the code predicts the 807 training samples, tries thresholds from 0.10 to 0.89 in steps of 0.01, and keeps the one with the best F1 score. In our retraining that was <strong>0.35</strong>, not 0.5. It then labels a held-out tumor metastatic when \(\hat{y} \ge \theta^{*}\). Accuracy, precision, recall and F1 depend on this threshold. AUC and AUPRC do not, because they use the scores \(\hat{y}\) directly.</p>
       </div>
 
       <div class="card">
@@ -501,7 +504,7 @@ gH.appendChild(el('circle', { cx: cx(1) + 6, cy: 428, r: 4.5, fill: 'var(--panel
 gH.appendChild(el('text', { x: cx(1) + 18, y: 427, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ) fully connected to every node of its layer, n inputs → 1 output; α = its loss weight'));
 
 // ---------- regularization (values from the paper's trained model, _logs/p1000/pnet/onsplit_average_reg_10_tanh_large_testing/fs/P-net_ALL.h5) ----------
-// layers: L2 on the kernel of inputs→h0 ... h4→h5; dropout on h0..h4's outputs (heads read them before dropout)
+// layers: L2 on the kernel of inputs→h0 ... h4→h5; drop: the dropout configured on h0..h4's outputs, which the code never applies
 const REG = [
   { part: 'inputs → h0 (gene layer)', lam: 0.001, n: 27687, ss: 535.3, drop: '0.5' },
   { part: 'h0 → h1', lam: 0.001, n: 15651, ss: 699.9, drop: '0.1' },
@@ -519,12 +522,12 @@ cols.forEach((c, i) => {
     lamBadge(mx - 30, CY + 29);
     gR.appendChild(el('text', { x: mx - 13, y: CY + 29, 'font-size': 10, fill: 'var(--muted)' }, '0.001'));
   }
-  if (i >= 1 && i <= 5) {  // dropout on h0..h4's output, on the way to the next layer
+  if (i >= 1 && i <= 5) {  // the configured dropout on h0..h4's output, on the way to the next layer (faded: never applied)
     const h = hgt(c.n), x = cx(i) + BW / 2 + 6;
     const pD = part(gR, 'd' + (i - 1));
     pD.appendChild(el('rect', { x: x - 5, y: CY - h / 2 - 3, width: 10, height: h + 6, rx: 3, fill: 'transparent', class: 'shape' }));
-    pD.appendChild(el('line', { x1: x, y1: CY - h / 2, x2: x, y2: CY + h / 2, stroke: 'var(--reg)', 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
-    pD.appendChild(el('text', { x: x + 4, y: CY - h / 2 - 5, 'font-size': 9.5, fill: 'var(--muted)' }, 'drop ' + REG[i - 1].drop));
+    pD.appendChild(el('line', { x1: x, y1: CY - h / 2, x2: x, y2: CY + h / 2, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
+    pD.appendChild(el('text', { x: x + 4, y: CY - h / 2 - 5, 'font-size': 9.5, fill: 'var(--muted)' }, 'drop ' + REG[i - 1].drop + ' (off)'));
   }
   if (i > 0) {  // L2 on each head's weights
     lamBadge(cx(i) + 20, 310);
@@ -534,8 +537,9 @@ cols.forEach((c, i) => {
 // key, and the first gene with its three inputs (magnified in the inset)
 lamBadge(cx(1), 398);
 gR.appendChild(el('text', { x: cx(1) + 18, y: 398, 'font-size': 10, fill: 'var(--muted)' }, 'L2 penalty λ·Σw² on a weight matrix (biases unpenalized)'));
-gR.appendChild(el('line', { x1: cx(4) + 40, y1: 388, x2: cx(4) + 40, y2: 401, stroke: 'var(--reg)', 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
-gR.appendChild(el('text', { x: cx(4) + 50, y: 398, 'font-size': 10, fill: 'var(--muted)' }, 'dropout on a layer\'s output (training only)'));
+gR.appendChild(el('line', { x1: cx(4) + 40, y1: 388, x2: cx(4) + 40, y2: 401, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
+gR.appendChild(el('text', { x: cx(4) + 50, y: 398, 'font-size': 10, fill: 'var(--muted)' }, 'configured dropout, never applied:'));
+add(add(gR, 'a', { href: '#err-dropout' }), 'text', { x: cx(4) + 262, y: 398, 'font-size': 10 }, 'see erratum');
 const top0 = CY - hgt(cols[0].n) / 2, top1 = CY - hgt(cols[1].n) / 2;
 const focus = el('rect', { x: cx(0) - BW / 2 - 4, y: top0 - 4, width: cx(1) - cx(0) + BW + 8, height: top1 - top0 + 12, rx: 3, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2' });
 gR.appendChild(focus);
@@ -551,6 +555,7 @@ HEAD_REG.forEach(([lam, n, ss], i) => regRow([[`h${i} → head o${i + 1}`, 'mono
 const COMMIT = '470fd92fced52bf99962c8dd9ab0c38e7b71542a', REPO = 'https://github.com/hingels/Exploring-P-NET/blob/' + COMMIT + '/';
 const FILES = { layers: 'model/layers_custom.py', build: 'model/builders/builders_utils.py', model: 'model/builders/prostate_models.py', nn: 'model/nn.py', run: 'pipeline/one_split.py' };
 const CODE = {}, LOOP = 'h1–h5, their dropouts and heads o2–o6 all come from the same lines, in the loop at builders_utils.py:202.';
+const OFF = 'The call passes training=False, so the layer does nothing, even during training. <a href="#err-dropout">See the erratum</a>.';
 const DIAG = 'model.layers_custom.Diagonal', SPARSE = 'model.layers_custom.SparseTF', ADDW = 'keras.engine.Layer.add_weight', L2 = 'keras.regularizers.l2';
 CODE['h-1'] = { title: 'inputs: vector of 27,687 values', rows: [
   ['The vector (a placeholder with no data yet)', 'keras.Input', 'model', 140],
@@ -567,9 +572,9 @@ CODE.h0 = { title: 'h0: vector of 9,229 gene activations', rows: [
   ['The output vector, made by calling that object', DIAG + '.__call__', 'build', 143, 'layer1'],
   ['Bias vector', ADDW, 'layers', 177, 'self.add_weight'],
   ['tanh', 'keras.activations.tanh', 'layers', 200, 'self.activation_fn']] };
-CODE.d0 = { title: 'Dropout on h0 (rate 0.5)', rows: [
+CODE.d0 = { title: 'Dropout on h0 (rate 0.5, never applied)', note: OFF, rows: [
   ['The layer object', 'keras.layers.Dropout', 'build', 175],
-  ['Applying it to h0', 'keras.layers.Dropout.__call__', 'build', 177, 'drop2']] };
+  ['Calling it on h0', 'keras.layers.Dropout.__call__', 'build', 177, 'drop2']] };
 for (let i = 1; i <= 5; i++) {
   CODE['W' + i] = { title: `W${i}: masked weight matrix from h${i - 1} to h${i}`, loop: true, rows: [
     [`The weights (${fmt(REG[i].n)}, stored as one flat vector)`, ADDW, 'layers', 291, 'self.add_weight'],
@@ -583,9 +588,9 @@ for (let i = 1; i <= 5; i++) {
     ['The output vector, made by calling that object', SPARSE + '.__call__', 'build', 225, 'hidden_layer'],
     ['Bias vector', ADDW, 'layers', 313, 'self.add_weight'],
     ['tanh', 'keras.activations.tanh', 'layers', 351, 'self.activation_fn']] };
-  if (i < 5) CODE['d' + i] = { title: `Dropout on h${i} (rate 0.1)`, loop: true, rows: [
+  if (i < 5) CODE['d' + i] = { title: `Dropout on h${i} (rate 0.1, never applied)`, note: OFF, loop: true, rows: [
     ['The layer object', 'keras.layers.Dropout', 'build', 244],
-    [`Applying it to h${i}`, 'keras.layers.Dropout.__call__', 'build', 245, 'drop2']] };
+    [`Calling it on h${i}`, 'keras.layers.Dropout.__call__', 'build', 245, 'drop2']] };
 }
 for (let k = 1; k <= 6; k++) {
   const one = k === 1;
@@ -628,7 +633,7 @@ CODE.pred = { title: 'prediction: mean of the six heads', rows: [
     const c = CODE[p.dataset.part];
     box.innerHTML = `<h3>${c.title}</h3><dl>` + c.rows.map(([what, call, f, line, as], i) =>
       `<div${i ? '' : ' class="main"'}><dt>${what}</dt><dd>${soft(call)}(…)</dd><dd><a href="${REPO}${FILES[f]}#L${line}" target="_blank" rel="noopener">${soft(FILES[f])}:${line}</a>${as ? ` <span class="why">as ${soft(as)}(…)</span>` : ''}</dd></div>`).join('') +
-      `</dl>${c.loop ? `<p>${LOOP}</p>` : ''}`;
+      `</dl>${c.note ? `<p>${c.note}</p>` : ''}${c.loop ? `<p>${LOOP}</p>` : ''}`;
     open = p; p.classList.add('on'); p.setAttribute('aria-expanded', 'true'); box.hidden = false;
   };
   const beside = p => { const b = (p.querySelector('.shape') || p).getBoundingClientRect(); show(p); hovering = false; place(b.left + b.width / 2, b.bottom, 6); };
@@ -746,9 +751,10 @@ add(gs, 'text', { x: 289, y: SY + 37, 'text-anchor': 'middle', 'font-size': 10, 
 add(gs, 'line', { x1: 314, y1: SY, x2: 322, y2: SY, stroke: 'var(--ink)', 'stroke-width': 1.2 });
 add(gs, 'path', { d: `M322,${SY} L322,${SY - 50} L374,${SY - 50}`, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.2, 'marker-end': 'url(#gah)' });
 add(gs, 'path', { d: `M322,${SY} L322,${SY + 50} L374,${SY + 50}`, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.2, 'marker-end': 'url(#gah)' });
-add(gs, 'line', { x1: 346, y1: SY - 58, x2: 346, y2: SY - 42, stroke: 'var(--reg)', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+add(gs, 'line', { x1: 346, y1: SY - 58, x2: 346, y2: SY - 42, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' });
 add(gs, 'text', { x: 378, y: SY - 62, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--ink)' }, 'to h1');
 add(gs, 'text', { x: 378, y: SY - 30, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'drop 0.5');
+add(gs, 'text', { x: 378, y: SY - 18, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, '(off)');
 add(gs, 'text', { x: 378, y: SY + 42, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--ink)' }, 'to o1');
 add(gs, 'text', { x: 378, y: SY + 66, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'no dropout');
 

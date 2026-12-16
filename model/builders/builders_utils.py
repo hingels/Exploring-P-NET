@@ -1,7 +1,7 @@
 # Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
 # added the fix_terminal_pathways option and passed it to the pathway layer construction.
 # Modified by hingels on 2026-12-15:
-# added the fix_initial_weights option and passed it to the masked layers.
+# added the fix_initial_weights option and passed it to the masked layers, and added the fix_dropout option.
 # from data.pathways.pathway_loader import get_pathway_files
 import itertools
 import logging
@@ -92,11 +92,11 @@ def shuffle_genes_map(mapp):
 def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, activation_decision, w_reg,
              w_reg_outcomes, dropout, sparse, add_unk_genes, batch_normal, kernel_initializer, use_bias=False,
              shuffle_genes=False, attention=False, dropout_testing=False, non_neg=False, sparse_first_layer=True,
-             fix_terminal_pathways=False, fix_initial_weights=False):
+             fix_terminal_pathways=False, fix_initial_weights=False, fix_dropout=False):
     feature_names = {}
     n_features = len(features)
     n_genes = len(genes)
-
+    dropout_phase = None if fix_dropout and not dropout_testing else dropout_testing  # None: on in training only; False: always off
     if not type(w_reg) == list:
         w_reg = [w_reg] * 10
 
@@ -174,7 +174,7 @@ def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, ac
     # drop2 = Dropout(dropout, name='dropout_{}'.format(0))
     drop2 = Dropout(dropout[0], name='dropout_{}'.format(0))
 
-    outcome = drop2(outcome, training=dropout_testing)
+    outcome = drop2(outcome, training=dropout_phase)
 
     # testing
     if batch_normal:
@@ -242,7 +242,7 @@ def get_pnet(inputs, features, genes, n_hidden_layers, direction, activation, ac
             decision_outcome = Activation(activation=activation_decision, name='o{}'.format(i + 2))(decision_outcome)
             decision_outcomes.append(decision_outcome)
             drop2 = Dropout(dropout, name='dropout_{}'.format(i + 1))
-            outcome = drop2(outcome, training=dropout_testing)
+            outcome = drop2(outcome, training=dropout_phase)
 
             feature_names['h{}'.format(i)] = names
             # feature_names.append(names)

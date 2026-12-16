@@ -1,7 +1,7 @@
 # Modified by hingels on 2026-11-30 from the original at https://github.com/marakeby/pnet_prostate_paper:
 # added the --fix-terminal-pathways command-line option.
 # Modified by hingels on 2026-12-15:
-# added the --fix-class-weights, --fix-initial-weights and --fix-test-metrics command-line options.
+# added the --fix-class-weights, --fix-initial-weights, --fix-dropout and --fix-test-metrics command-line options.
 import sys
 from os.path import join, dirname, realpath
 current_dir = dirname(realpath(__file__))
@@ -37,12 +37,15 @@ parser.add_argument('--fix-class-weights', action='store_true',
 parser.add_argument('--fix-initial-weights', action='store_true',
                     help="scale each masked layer's initial weights by the number of inputs each node has, instead of "
                          "the square root of the layer's number of weights. Log folder suffix: _fix_initial_weights.")
+parser.add_argument('--fix-dropout', action='store_true',
+                    help="apply P-NET's dropout during training (not during prediction); without this, it is never "
+                         'applied. Log folder suffix: _fix_dropout.')
 parser.add_argument('--fix-test-metrics', action='store_true',
                     help='for one-split experiments evaluated on the test set, score the test set alone instead of the '
                          'test and validation sets together. Log folder suffix: _fix_test_metrics.')
 args = parser.parse_args()
 # the fixes can be combined; each one that is on adds its suffix to the log folder
-FIXES = ['fix_terminal_pathways', 'fix_class_weights', 'fix_initial_weights', 'fix_test_metrics']
+FIXES = ['fix_terminal_pathways', 'fix_class_weights', 'fix_initial_weights', 'fix_dropout', 'fix_test_metrics']
 FIX_SUFFIX = ''.join('_' + fix for fix in FIXES if getattr(args, fix))
 
 

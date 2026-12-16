@@ -216,7 +216,8 @@ def build_model(n_genes, masks):
         z = Dense(1, kernel_regularizer=l2(HEAD_L2[i]), name='o_linear%d' % (i + 1))(h)
         outputs.append(Activation('sigmoid', name='o%d' % (i + 1))(z))
         # Erratum: the original has a dropout layer here (rate 0.5 after h0, 0.1 after the others), but calls it with
-        # training=False, which turns it off during training too. Leaving it out gives the same network.
+        # training=False, which turns it off during training too. Leaving it out gives the same network. Fixed by
+        # --fix-dropout in run_me.py.
 
     model = Model(inputs=inputs, outputs=outputs)
     # Loss = the sum of each head's cross-entropy times its weight, plus the L2 penalties
