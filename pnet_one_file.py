@@ -107,8 +107,11 @@ def reactome_network():
     return graph
 
 
-def build_masks(genes):
-    """Return five 0/1 matrices: genes x h1 pathways, h1 x h2, h2 x h3, h3 x h4 and h4 x h5 (top-level pathways)."""
+def build_masks(genes, return_pathways=False):
+    """Return five 0/1 matrices: genes x h1 pathways, h1 x h2, h2 x h3, h3 x h4 and h4 x h5 (top-level pathways).
+
+    With return_pathways, also return the pathway IDs of h1 to h5, in the order of their nodes.
+    """
     graph = reactome_network()
 
     def pathway_id(node):
@@ -134,7 +137,7 @@ def build_masks(genes):
             layer[pathway_id(node)] = [pathway_id(child) for child in graph.successors(node)]
         feeds.append(layer)
 
-    masks, below = [], genes
+    masks, layers, below = [], [], genes
     for layer in feeds:
         row = dict((name, i) for i, name in enumerate(below))
         pathways = list(layer.keys())  # a Python 2 dictionary's order: no meaning, but saved weights depend on it
@@ -144,8 +147,9 @@ def build_masks(genes):
                 if name in row:  # skip genes that aren't inputs, and children that aren't in the layer below
                     mask[row[name], column] = 1
         masks.append(mask)
+        layers.append(pathways)
         below = pathways
-    return masks
+    return (masks, layers) if return_pathways else masks
 
 
 # ---------------------------------------------------------------------------------------------------------------------

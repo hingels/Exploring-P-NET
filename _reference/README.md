@@ -1,8 +1,26 @@
 # Reference values for reimplementing P-NET
 
-`pnet_reference.npz` holds the processed data, the masks, one set of trained weights, and what each step of the network should produce with them. It was exported from `pnet_one_file.py` with the weights of a default `run_me.py` training, and checked against a separate PyTorch version.
+`pnet_reference.npz` holds the processed data, the masks, one set of trained weights, and what each step of the network should produce with them. It is exported from `pnet_one_file.py`. One such file, made with the weights of a default `run_me.py` training, was checked against a separate PyTorch version.
 
-The file itself is not in this repository, because it contains per-sample data from the original authors' data files.
+The file itself is not in this repository, because it contains per-sample data from the original authors' data files. You can generate it yourself.
+
+## Generate the file
+
+1. Set up the Python 2.7 environment and extract the original authors' data files to `_database`, as described in the [main README](../README.md).
+2. From the top-level folder, train the network and save its weights. This takes about 7 minutes on an M1 Mac.
+   ```sh
+   conda activate pnet_env
+   python pnet_one_file.py --save my_model.h5
+   ```
+   If you have already trained with `train/run_me.py`, you can skip this step and use the `P-net_ALL.h5` it saved, in the `fs` folder inside that run's log folder.
+3. Write `_reference/pnet_reference.npz`:
+   ```sh
+   python _reference/make_reference.py my_model.h5
+   ```
+
+The expected values depend on the weights, so they differ from one training to the next. The same weights always give the same file contents.
+
+## Use the file
 
 ```python
 import numpy as np
