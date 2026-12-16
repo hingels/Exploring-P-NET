@@ -3,7 +3,7 @@ from sklearn.metrics import roc_auc_score as auc, average_precision_score as ap,
 """Scores of every training, and 95% ranges for the differences. Usage: python analyze.py REPO_FOLDER runs.npz"""
 ROOT, RUNS = sys.argv[1:3]
 R = np.load(ROOT + '/_reference/pnet_reference.npz'); Y = R['y'].astype(int); TR, TE, VA = R['is_train'], R['is_test'], R['is_validation']
-Z = np.load(RUNS); CF = list(dict.fromkeys(k.split('/')[0] for k in Z.files)); P = {c: np.stack([Z[k] for k in Z.files if k.startswith(c + '/')]) for c in CF}  # seeds x heads x samples
+Z = np.load(RUNS); CF = list(dict.fromkeys(k.split('/')[0] for k in Z.files if not k.startswith('layers_'))); P = {c: np.stack([Z[k] for k in Z.files if k.startswith(c + '/')]) for c in CF}  # seeds x heads x samples
 def threshold(y, p):
     a, b, t = precision_recall_curve(y, p); f = 2 * a * b / np.maximum(a + b, 1e-12); return t[min(np.argmax(f), len(t) - 1)]
 def scores(p, m): return auc(Y[m], p[m]), ap(Y[m], p[m]), ((p[m] >= threshold(Y[TR], p[TR])) == Y[m]).mean()

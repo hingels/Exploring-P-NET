@@ -64,14 +64,19 @@ python pnet_one_file.py --weights my_model.h5   # score saved weights
 
 <a id="network-comparison"></a>**Added: network comparison**
 
-[`_plots/network_comparison`](_plots/network_comparison) compares the setups above with the layer map's "All pathways, longest route from the top, no level limit" network, which has 12 pathway layers instead of 5. Each setup was trained 20 times.
+[`_plots/network_comparison`](_plots/network_comparison) compares the setups above with two other networks. Each setup was trained 20 times.
+
+- **Longest route:** the layer map's "All pathways, longest route from the top, no level limit" network, which has 12 pathway layers instead of 5.
+- **Single head:** the original network with one output head that reads all six layers together, instead of one head per layer.
 
 ![Scores of every training, for each setup](_plots/network_comparison/2_scores_by_seed.png)
 
 - **The longest-route network did not beat the original.** Its main version has a test AUC of 0.923 against 0.938, a gap that could be chance (95% range −0.053 to +0.018), and it also scores lower on the validation set.
 - **Its result depends on the loss weights of its output heads.** The original's six heads have weights from 2 to 400, with no rule for 13 heads. The main version spreads the same range over all 13. Of the two alternatives, one matches the original's test AUC but not its validation AUC, and the other barely learns.
+- **The single head gives mixed results.** Its main version scores lower than the original on the test set (AUC 0.908 against 0.938) but higher on the validation set (0.933 against 0.927). With the two sets pooled, the difference could be chance (−0.012, 95% range −0.032 to +0.006). Loss weights 10 times smaller or larger give the same pattern.
+- **The single head uses every layer.** The pathway layers supply about 80% of the gap between its scores for metastatic and primary samples, and the genes supply [the other 20%](_plots/network_comparison/6_single_head_by_layer.png).
 
-The folder also has [ROC and precision-recall curves](_plots/network_comparison/1_roc_and_precision_recall.png), [ROC curves for each setup](_plots/network_comparison/3_roc_all_setups.png), the [score of each output head](_plots/network_comparison/4_auc_by_head.png) and [every training's scores](_plots/network_comparison/scores.csv). `train_networks.py` is the faster trainer (Python 3 with Numba), with hand-written gradients. It matches the predictions, losses and gradients of `pnet_one_file.py` to within rounding. It needs the [reference file](_reference).
+The folder also has [ROC and precision-recall curves for the longest-route network](_plots/network_comparison/1_roc_and_precision_recall.png), [ROC](_plots/network_comparison/3_roc_all_setups.png) and [precision-recall](_plots/network_comparison/4_precision_recall_all_setups.png) curves for each setup, the [score of each output head](_plots/network_comparison/5_auc_by_head.png) and [every training's scores](_plots/network_comparison/scores.csv). `train_networks.py` is the faster trainer (Python 3 with Numba), with hand-written gradients. It matches the predictions, losses and gradients of `pnet_one_file.py` to within rounding. It needs the [reference file](_reference).
 
 **Added: data scripts**
 
