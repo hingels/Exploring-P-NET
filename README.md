@@ -25,17 +25,17 @@ python run_me.py --fix-terminal-pathways --fix-class-weights --fix-initial-weigh
 
 This needs the Python 2.7 environment and data files described in the original README. Each flag adds its name to the log folder (such as `_fix_class_weights`), so results don't overwrite each other.
 
-The effect of the training fixes, in one run each, scored on the 102 test samples:
+The effect of the training fixes, averaged over 20 trainings with different random seeds:
 
-| Training flags | AUC | AUPRC | Accuracy |
-|---|---|---|---|
-| None | 0.934 | 0.881 | 0.863 |
-| `--fix-class-weights` | 0.915 | 0.869 | 0.824 |
-| `--fix-initial-weights` | 0.894 | 0.842 | 0.775 |
-| Both of those | 0.885 | 0.837 | 0.784 |
-| `--fix-dropout` | 0.949 | 0.899 | 0.873 |
+| Training flags | Test AUC | Validation AUC | Test AUPRC | Test accuracy |
+|---|---|---|---|---|
+| None | 0.938 | 0.927 | 0.893 | 0.865 |
+| `--fix-class-weights` | 0.923 | 0.928 | 0.879 | 0.858 |
+| `--fix-initial-weights` | 0.920 | 0.921 | 0.877 | 0.852 |
+| Both of those | 0.914 | 0.918 | 0.872 | 0.858 |
+| `--fix-dropout` | 0.948 | 0.919 | 0.898 | 0.883 |
 
-Only the dropout fix scored higher than the original training, and its gain is small enough to be chance. So is the drop from the class-weight fix alone. The initial-weight fix lowered the scores more. All five runs used the same random seed, and the other settings, such as the learning rate and regularization, were not re-tuned.
+The test and validation sets have 102 samples each, so small differences can be chance. With the two sets pooled, only the two weight fixes together score clearly lower than the original (AUC difference −0.017, 95% range −0.035 to −0.002). The dropout fix scores higher on the test set but lower on the validation set. The other settings, such as the learning rate and regularization, were not re-tuned. These trainings used a faster reimplementation, described under [Network comparison](#network-comparison), not `run_me.py`.
 
 **Fixed**
 
@@ -61,6 +61,17 @@ python pnet_one_file.py --weights my_model.h5   # score saved weights
 
 - **P-NET Layer Map** ([`_plots/layer_map`](_plots/layer_map)) shows every node and every masked connection in P-NET, with Reactome pathway names. It can also show alternative networks, including one that places Reactome's reactions between the genes and the pathways.
 - **Reactome Reaction Graph** ([`_plots/reaction_graph`](_plots/reaction_graph)) is a force-directed graph of Reactome's 11,653 human reactions (release 65). Links show reaction order and shared molecules.
+
+<a id="network-comparison"></a>**Added: network comparison**
+
+[`_plots/network_comparison`](_plots/network_comparison) compares the setups above with the layer map's "All pathways, longest route from the top, no level limit" network, which has 12 pathway layers instead of 5. Each setup was trained 20 times.
+
+![Scores of every training, for each setup](_plots/network_comparison/2_scores_by_seed.png)
+
+- **The longest-route network did not beat the original.** Its main version has a test AUC of 0.923 against 0.938, a gap that could be chance (95% range −0.053 to +0.018), and it also scores lower on the validation set.
+- **Its result depends on the loss weights of its output heads.** The original's six heads have weights from 2 to 400, with no rule for 13 heads. The main version spreads the same range over all 13. Of the two alternatives, one matches the original's test AUC but not its validation AUC, and the other barely learns.
+
+The folder also has [ROC and precision-recall curves](_plots/network_comparison/1_roc_and_precision_recall.png), [ROC curves for each setup](_plots/network_comparison/3_roc_all_setups.png), the [score of each output head](_plots/network_comparison/4_auc_by_head.png) and [every training's scores](_plots/network_comparison/scores.csv). `train_networks.py` is the faster trainer (Python 3 with Numba), with hand-written gradients. It matches the predictions, losses and gradients of `pnet_one_file.py` to within rounding. It needs the [reference file](_reference).
 
 **Added: data scripts**
 
