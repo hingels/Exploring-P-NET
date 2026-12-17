@@ -100,9 +100,13 @@ class Net:
         s.lin = rep if 's' in opt else np.zeros(len(rep), bool); s.fixed = same if 's' in opt else np.zeros(len(same), bool)  # s: repeats keep their value
         s.unread = rep if 'f' in opt else np.zeros(len(rep), bool)  # f: heads read only a pathway's first (lowest) node
     def clamp(s, p, w): p[1][s.lin] = 0; p[2][s.fixed] = w; p[3][s.unread] = 0  # w=1 for weights, 0 for gradients
+    def signs(s, p, opt, f=lambda a: np.maximum(a, 0)):  # forced signs: f=abs for the starting weights, then clip at 0 after every Adam step
+        if 'n' in opt: p[0][1::3] = -f(-p[0][1::3]); p[0][2::3] = f(p[0][2::3])  # n: deep deletion lowers a gene's value, amplification raises it. Mutation is free: it can inactivate or activate a gene
     def run(s, x, y, sw, p, g, masks=np.zeros((0, 0), f4), back=True): return step(np.ascontiguousarray(x.T), y, sw, *p, *g, s.src, s.dst, s.eo, s.off, s.AL, s.MU, s.single, s.lin, masks, back)
 # the repeated pathways: s = repeats pass their value on unchanged (the same as an edge that skips layers), f = heads read each pathway once
-CONFIGS = {'carry': ('original', 'original', 's'), 'skip': ('original', 'original', 'sf'), 'single_first': ('original', 'single', 'f'), 'single_skip': ('original', 'single', 'sf'),
+# forced signs (Net.signs): deletion weights can't be positive, amplification weights can't be negative
+CONFIGS = {'signed_copy': ('original', 'original', 'n'),
+           'carry': ('original', 'original', 's'), 'skip': ('original', 'original', 'sf'), 'single_first': ('original', 'single', 'f'), 'single_skip': ('original', 'single', 'sf'),
            'single_head': ('original', 'single', ''), 'single_head_low': ('original', 'single_low', ''), 'single_head_high': ('original', 'single_high', ''), 'original': ('original', 'original', ''), 'class_weights': ('original', 'original', 'c'), 'initial_weights': ('original', 'original', 'i'), 'both': ('original', 'original', 'ci'), 'dropout': ('original', 'original', 'd'),
            'longest': ('longest', 'geometric', ''), 'longest_top': ('longest', 'top', ''), 'longest_bottom': ('longest', 'bottom', '')}
 def train(job, epochs=300):
@@ -110,7 +114,7 @@ def train(job, epochs=300):
     lec = lambda m: q.uniform(-1, 1, m) * math.sqrt(3 / math.sqrt(m))
     def fan(m, d): return q.uniform(-1, 1, m) * np.sqrt(3 / np.bincount(d)[d])
     p = [fan(27687, np.arange(27687) // 3) if 'i' in opt else lec(27687), np.zeros(n.off[-1]), np.concatenate([fan(len(e), e[:, 1]) if 'i' in opt else lec(len(e)) for e in n.E]),
-         np.concatenate([q.uniform(-1, 1, m) * math.sqrt(6 / ((n.off[-1] if n.single else m) + 1)) for m in n.N]), np.zeros(n.K)]; p = [a.astype(f4) for a in p]; n.clamp(p, 1)
+         np.concatenate([q.uniform(-1, 1, m) * math.sqrt(6 / ((n.off[-1] if n.single else m) + 1)) for m in n.N]), np.zeros(n.K)]; p = [a.astype(f4) for a in p]; n.clamp(p, 1); n.signs(p, opt, np.abs)
     g, m1, m2 = ([np.zeros_like(a) for a in p] for _ in range(3)); xt, yt = X[TR], Y[TR]; cw = np.where(yt > 0, len(yt) / 2 / yt.sum(), len(yt) / 2 / (1 - yt).sum()).astype(f4) if 'c' in opt else np.ones(len(yt), f4); t = 0
     rate = np.full(n.off[-1], .1); rate[:9229] = .5
     for ep in range(epochs):
@@ -119,7 +123,8 @@ def train(job, epochs=300):
             mk = ((q.random_sample((n.off[-1], len(i))) >= rate[:, None]) / (1 - rate[:, None])).astype(f4) if 'd' in opt else np.zeros((0, 0), f4)
             n.run(xt[i], yt[i], cw[i], p, g, mk); n.clamp(g, 0); t += 1
             for a, b, c, d in zip(p, g, m1, m2): adam(a, b, c, d, lr, t)
-    P, L = n.run(X, Y, np.ones(len(Y), f4), p, g, back=False); return cfg, seed, P, time.time() - t0
+            n.signs(p, opt)
+    P, L = n.run(X, Y, np.ones(len(Y), f4), p, g, back=False); return cfg, seed, P, time.time() - t0, p
 def check():
     n = Net('original', 'original'); p = [R['w0'], np.concatenate([R['b%d' % i] for i in range(6)]), np.concatenate([R['w%d' % i] for i in range(1, 6)]), np.concatenate([R['v%d' % i] for i in range(1, 7)]), np.array([R['c%d' % i] for i in range(1, 7)])]
     p = [a.astype(f4).copy() for a in p]; g = [np.zeros_like(a) for a in p]; b = R['batch']; P, L = n.run(X[b], Y[b], np.ones(50, f4), p, g)
@@ -139,7 +144,7 @@ def check():
 if __name__ == '__main__':
     check()
     if sys.argv[2] == 'check': t = time.time(); print('longest 20 epochs', '%.1fs' % train(('longest', 0), 20)[3], 'original', '%.1fs' % train(('original', 0), 20)[3]); sys.exit()
-    cfgs, seeds, out = sys.argv[2].split(','), int(sys.argv[3]), sys.argv[4]; jobs = [(c, s) for s in range(seeds) for c in cfgs]; res = {}; t = time.time()
+    cfgs, seeds, out = sys.argv[2].split(','), int(sys.argv[3]), sys.argv[4]; jobs = [(c, s) for s in range(seeds) for c in cfgs]; res, W = {}, {}; t = time.time()
     with ProcessPoolExecutor(4) as ex:
-        for c, s, P, sec in ex.map(train, jobs): res['%s/%d' % (c, s)] = P[:1] if c.startswith('single') else P; res.update({'layers_%s/%d' % (c, s): P[1:]} if c.startswith('single') else {}); print(c, s, '%.0fs' % sec, flush=True)
-    np.savez_compressed(out, **res); print('done %.0fs' % (time.time() - t))
+        for c, s, P, sec, p in ex.map(train, jobs): W.update({'%s/%d/%s' % (c, s, k): a for k, a in zip(('w0', 'b', 'w', 'v', 'c'), p)}); res['%s/%d' % (c, s)] = P[:1] if c.startswith('single') else P; res.update({'layers_%s/%d' % (c, s): P[1:]} if c.startswith('single') else {}); print(c, s, '%.0fs' % sec, flush=True)
+    np.savez_compressed(out, **res); np.savez_compressed(out.replace('.npz', '_weights.npz'), **W); print('done %.0fs' % (time.time() - t))

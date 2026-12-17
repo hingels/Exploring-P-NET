@@ -5,9 +5,10 @@ from sklearn.metrics import roc_curve, precision_recall_curve
 plt.rcParams.update({'font.family': ['Helvetica Neue', 'Arial', 'DejaVu Sans'], 'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': '#c2c2c2', 'text.color': '#191919',
     'axes.labelcolor': '#666666', 'xtick.color': '#666666', 'ytick.color': '#666666', 'axes.grid': True, 'grid.color': '#e7e7e7', 'grid.linewidth': .8, 'axes.axisbelow': True, 'xtick.major.size': 0, 'ytick.major.size': 0,
     'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left', 'lines.solid_capstyle': 'round', 'savefig.dpi': 170})
-BLUE, ORANGE, AQUA, PINK, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
+BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
 NAME = {'original': 'Original network', 'class_weights': 'Class-weight fix', 'initial_weights': 'Initial-weight fix', 'both': 'Both weight fixes', 'dropout': 'Dropout fix',
         'carry': 'No repeats, heads read every node', 'skip': 'No repeats, heads read each pathway once',
+        'signed_copy': 'Forced deletion and amplification signs',
         'single_head': 'Single head (main, loss weight 631)', 'single_head_low': 'Single head, loss weight 63', 'single_head_high': 'Single head, loss weight 6,310',
         'single_first': 'Single head, reads each pathway once', 'single_skip': 'Single head, no repeats',
         'longest': 'Longest route (main)', 'longest_bottom': 'Longest route, loss weights 2–325,000', 'longest_top': 'Longest route, loss weights 0.002–400'}
@@ -35,9 +36,9 @@ for k in (0, 1):
 ax[0].text(.6, .55, 'Random guessing', color=MUTE, size=9, rotation=45, ha='center', va='center'); ax[1].text(.01, y.mean() - .02, 'Random guessing (%.2f)' % y.mean(), color=MUTE, size=9, va='top')
 head(fig, 'Original vs longest-route network', 'Thick lines: average of 20 trainings. Thin lines: each training (random seed). 102 test samples, 34 metastatic.', .97); fig.savefig(HERE + '/1_roc_and_precision_recall.png'); plt.close()
 # 2. every seed's scores
-order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else PINK if c in ('carry', 'skip') else other
-cells = [('Test AUC', S, 0, (.885, .965)), ('Validation AUC', V, 0, (.885, .965)), ('Test AUPRC', S, 1, (.83, .925)), ('Test accuracy', S, 2, (.80, .92))]
-fig, ax = plt.subplots(1, 4, figsize=(13, 8.4), sharey=True); fig.subplots_adjust(left=.225, right=.985, bottom=.05, top=.85, wspace=.08); r = np.random.RandomState(0)
+order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else PINK if c in ('carry', 'skip') else BROWN if c.startswith('signed') else other
+cells = [('Test AUC', S, 0, (.88, .965)), ('Validation AUC', V, 0, (.88, .965)), ('Test AUPRC', S, 1, (.785, .925)), ('Test accuracy', S, 2, (.785, .92))]
+fig, ax = plt.subplots(1, 4, figsize=(13, 8.9), sharey=True); fig.subplots_adjust(left=.225, right=.985, bottom=.05, top=.85, wspace=.08); r = np.random.RandomState(0)
 for a, (t, D, k, l) in zip(ax, cells):
     a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.5, dashes=(4, 2.7), zorder=1); a.set(xlim=l, title=t); a.grid(axis='y', visible=False); a.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
     for i, c in enumerate(order):
