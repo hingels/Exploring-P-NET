@@ -114,7 +114,7 @@ h0
 r['out_h0']
 
 # %%
-np.sum(np.abs(np.tanh(z) - r['out_h0']) > 1e-5)
+np.sum(np.abs(np.tanh(z0) - r['out_h0']) > 1e-5)
 
 # %%
 
@@ -137,6 +137,12 @@ h1
 # %%
 r['out_h1']
 
+
+# %%
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+
 # %%
 zo1 = (h0 * r['v1']).sum(axis=1) + r['c1']
 o1 = sigmoid(zo1)
@@ -145,12 +151,9 @@ o1
 # %%
 r['out_o1']
 
-
 # %%
-def sigmoid(x):
-    return 1 / (1 + np.exp(-x))
-
 layer_sizes = [9229, 1387, 1066, 447, 147, 26]
+W_list = [r['w0']]
 h_list = [h0]
 o_list = [o1]
 for i, size_i in enumerate(layer_sizes):
@@ -159,6 +162,7 @@ for i, size_i in enumerate(layer_sizes):
     size_iMinus1, h_iMinus1 = layer_sizes[i-1], h_list[i-1]
     W_i = np.zeros(shape = (size_i, size_iMinus1))
     W_i.T[*r[f'edges{i}'].T] = r[f'w{i}']
+    W_list.append(W_i)
     
     z_i = np.einsum('jl,kl', W_i, h_iMinus1).T + r[f'b{i}']
     h_i = np.tanh(z_i)
@@ -184,34 +188,331 @@ prediction
 r['out_prediction']
 
 # %%
+print([len(_W.shape) for _W in W_list])
+
+def frobenius_norm(W):
+    return np.sum(W.flatten()**2)
+
+print([frobenius_norm(_W) for _W in W_list])
+
+# %%
+np.sum([frobenius_norm(_W) for _W in W_list])
+
+# %%
+# # alpha = [2,7,20,54,148,400]
+# # [
+# #     alpha[k]*np.mean([
+# #         -y[i]*np.log(o_k_i) - (1-y[i])*np.log(1-o_k_i)
+# #         for i, o_k_i in enumerate(o_k)
+# #     ])
+# #     for k, o_k in enumerate(o_list)
+# # ]
+
+# # [
+# #     np.mean([
+# #         -y[i]*np.log(o_k_i) - (1-y[i])*np.log(1-o_k_i)
+# #         for i, o_k_i in enumerate(o_k)
+# #     ])
+# #     for k, o_k in enumerate(o_list)
+# # ]
+
+# [
+#     np.mean([
+#         -y[i]*np.log(o_k_i.astype(np.float64)) - (1-y[i])*np.log(1-o_k_i.astype(np.float64))
+#         for i, o_k_i in enumerate(o_k)
+#     ])
+#     for k, o_k in enumerate(o_list)
+# ]
 
 # %%
 import torch
+from torch import nn
 
-# device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu"
-device = "cpu"
+y = r['y'][r['batch']]
+layers_L2_coeff = 0.001
+heads_L2_coeffs = [0.005] + [0.01]*5
+L2_penalty = layers_L2_coeff*np.sum([frobenius_norm(_W) for _W in W_list]) + np.sum([head_L2_coeff*frobenius_norm(r[f'v{k}']) for k, head_L2_coeff in enumerate(heads_L2_coeffs, start=1)])
+print(f'{L2_penalty=};\t{r['loss_l2']=}')
+# loss = sum(
+#     np.mean([
+#         -y[i]*np.log(o_k_i) - (1-y[i])*np.log(1-o_k_i)
+#         for i, o_k_i in enumerate(o_k)
+#     ])
+#     for k, o_k in enumerate(o_list)
+# )
+losses = np.array([
+    np.mean([
+        nn.functional.binary_cross_entropy(torch.Tensor(o_k), torch.Tensor(y), reduction = 'none')
+    ])
+    for o_k in o_list
+])
+print(f'{losses=};\t{r['loss_heads']=}')
+alpha = np.array([2,7,20,54,148,400])
+loss = (alpha*losses).sum() + L2_penalty
+print(f'{loss=};\t{r['loss_total']=}')
+
+# %%
+r['grad_c6']
+
+# %% [markdown]
+# $$\mathcal L = \sum_{k=1}^6 \alpha_k\cdot\frac{1}{B}\sum_{i=1}^B\Bigl(-y[i]\log o_{k}[i]-(1-y[i])\log(1-o_{k}[i])\Bigr) + \Omega(\{W_l\}, \{\mathbf{v}_k\})$$
+#
+# $$\Omega(\{W_l\}, \{\mathbf{v}_k\}) = \lambda\sum_{l=0}^5 ||W_l||^2 + \sum_{k=1}^6 \mu_k ||\mathbf{v}_k||^2 = \lambda\sum_{l=0}^5 \sum_{i,j} {(W_l)_{i,j}}^2 + \sum_{k=1}^6 \mu_k \sum_{i} {(\mathbf{v}_k)_i}^2$$
+
+# %% [markdown]
+# $$o_l = \sigma(z_l),\text{ where }z_l = \mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l = \sum_{i}(\mathbf{v}_l)_i(\mathbf{h}_{l-1})_i + c_l.$$
+
+# %% [markdown]
+# $$\frac{\partial\mathcal L}{\partial o_{l}[j]} = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{(1-o_{l}[j])o_{l}[j]}\right)$$
+
+# %% [markdown]
+# $$\sigma'(z_l) = \frac{e^{-z_l}}{(1+e^{-z_l})^2} = \bigl(1-\sigma(z_l)\bigr)\sigma(z_l) = (1-o_l)o_l$$
+
+# %% [markdown]
+# $$\frac{\partial \Omega}{\partial (W_l)_{i,j}} = 2\lambda(W_l)_{i,j}$$
+#
+# $$\frac{\partial \Omega}{\partial (\mathbf{v}_l)_{i}} = 2\mu_l(\mathbf{v}_l)_{i}$$
+
+# %% [markdown]
+# ## Method 1:
+#
+# (I mixed notations $v_{l,m}$ and $(\mathbf{v}_l)_{m}$; may want to fix that.)
+#
+# $$\frac{\partial o_l}{\partial v_{l,m}} = \sigma'(z_l)\underbrace{\frac{\partial}{\partial v_{l,m}}\overbrace{(\mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l)}^{z_l}}_{h_{l-1,m}} = (1-o_l)o_l h_{l-1,m}$$
+#
+# $$\frac{\partial o_l}{\partial c_{l}} = \sigma'(z_l)\underbrace{\frac{\partial}{\partial c_{l}}\overbrace{(\mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l)}^{z_l}}_{1} = (1-o_l)o_l$$
+#
+# For $m^\text{th}$ weight entering $l^\text{th}$ side head (assumed to remain constant throughout all iterations, indexed by $j$, of the batch): $$\frac{\partial\mathcal L}{\partial v_{l,m}} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial o_{l}[j]}\frac{\partial o_{l}[j]}{\partial v_{l,m}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial v_{l,m}}}_{2\mu_l(\mathbf{v}_l)_{m}} = \sum_{j=1}^B \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right) \cancel{(1-o_{l}[j])o_{l}[j]}\ h_{l-1,m}[j] + 2\mu_l(\mathbf{v}_l)_{m} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])h_{l-1,m}[j] + 2\mu_l(\mathbf{v}_l)_{m}$$
+#
+# $$\frac{\partial\mathcal L}{\partial c_{l}} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial o_{l}[j]}\frac{\partial o_{l}[j]}{\partial c_{l}} = \sum_{j=1}^B \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right) \cancel{(1-o_{l}[j])o_{l}[j]} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])$$
+
+# %% [markdown]
+# $$\mathbf{h}_l = \tanh(\zeta_l) = \sum_i \underbrace{\tanh\bigl((\zeta_l)_i\bigr)}_{(\mathbf{h}_l)_i}\hat e_i,\text{ where }\zeta_l = W_l\mathbf{h}_{l-1} + \mathbf{b}_l = \sum_{i,j}\Bigl((W_l)_{i,j}(\mathbf{h}_{l-1})_j + (\mathbf{b}_l)_i\Bigr)\hat e_i$$
+#
+# ($\hat e_i$ is the $i^\text{th}$ unit basis vector, having a single $1$ entry with all other entries being $0$.)
+
+# %% [markdown]
+# $$\frac{\partial\mathcal L}{\partial (\mathbf{h}_{l-1})_k} = \frac{\partial\mathcal L}{\partial o_l} \frac{\partial o_l}{\partial (\mathbf{h}_{l-1})_k} = \frac{\alpha_l}{B}\left(\frac{o_{l}-y}{(1-o_{l})o_{l}}\right) \cdot \overbrace{\sigma'(z_l)}^{(1-o_l)o_l} \underbrace{\frac{\partial}{\partial (\mathbf{h}_{l-1})_k}\left( \sum_{i}(\mathbf{v}_l)_i(\mathbf{h}_{l-1})_i + c_l \right)}_{(\mathbf{v}_l)_k} = \frac{\alpha_l}{B}\left(\frac{o_{l}-y}{\cancel{(1-o_{l})o_{l}}}\right) \cdot \cancel{(1-o_l)o_l}\ (\mathbf{v}_l)_k = \frac{\alpha_l}{B}(o_{l}-y) (\mathbf{v}_l)_k$$
+
+# %% [markdown]
+# $$\tanh'\bigl((\zeta_l)_i\bigr) = 1 - \Bigl(\tanh\bigl((\zeta_l)_i\bigr)\Bigr)^2 = 1 - {(\mathbf{h}_l)_i}^2$$
+
+# %% [markdown]
+# $$\begin{align} \frac{\partial \mathbf{h}_l}{\partial (W_l)_{i,j}} &= \frac{\partial}{\partial (W_l)_{i,j}}\sum_k (\mathbf{h}_l)_k\hat e_k = \sum_k\frac{\partial (\mathbf{h}_l)_k}{\partial (\zeta_l)_k} \frac{\partial (\zeta_l)_k}{\partial (W_l)_{i,j}} \hat e_k = \overbrace{\frac{\partial \mathbf{h}_l}{\partial \zeta_l}}^\text{elementwise} \odot \frac{\partial \zeta_l}{\partial (W_l)_{i,j}}\\ &= \tanh'(\zeta_l)\odot\frac{\partial}{\partial (W_l)_{i,j}}\sum_{m,n}\Bigl((W_l)_{m,n}(\mathbf{h}_{l-1})_n + (\mathbf{b}_l)_m\Bigr)\hat e_m \\ &= \tanh'(\zeta_l) \odot (\mathbf{h}_{l-1})_j\hat e_i \\ &= \Bigl(\tanh'\bigl((\zeta_l)_i\bigr) (\mathbf{h}_{l-1})_j\Bigr)\hat e_i \\ &= \Bigl( \bigl(1 - {(\mathbf{h}_l)_i}^2\bigr) (\mathbf{h}_{l-1})_j\Bigr)\hat e_i \end{align}$$
+#
+#
+# $$\frac{\partial (\mathbf{h}_l)_k}{\partial (W_l)_{i,j}} = \delta_{i,k}\bigl(1 - {(\mathbf{h}_l)_i}^2\bigr) (\mathbf{h}_{l-1})_j$$
+
+# %% [markdown]
+# $$\frac{\partial\mathcal L}{\partial (W_{l-1})_{i,j}} = \sum_{j=1}^B\sum_{k} \frac{\partial\mathcal L}{\partial (\mathbf{h}_{l-1})_k[j]}\frac{\partial (\mathbf{h}_{l-1})_k[j]}{\partial (W_{l-1})_{i,j}} = \sum_{j=1}^B\sum_{k} \left(\frac{\alpha_l}{B}(o_{l}[j]-y[j]) (\mathbf{v}_l)_k\right)  \Bigl(\delta_{i,k}\bigl(1 - {(\mathbf{h}_{l-1})_i}^2\bigr) (\mathbf{h}_{l-2})_j\Bigr) = \sum_{j=1}^B \left(\frac{\alpha_l}{B}(o_{l}[j]-y[j]) (\mathbf{v}_l)_i\right)  \Bigl(\bigl(1 - {(\mathbf{h}_{l-1})_i}^2\bigr) (\mathbf{h}_{l-2})_j\Bigr)   $$
+
+# %% [markdown]
+# ## Method 2:
+#
+# $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_k\bigl(z_k(\mathbf{h}_{l-1}(\cdots), \{\mathbf{v}_k\}, \{\mathbf{c}_k\})\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_k\}\bigr)\Bigr)$$
+#
+# $$\frac{\partial\mathcal L}{\partial z_{l}[j]} = \frac{\partial\mathcal L}{\partial o_{l}[j]}\frac{\partial o_{l}[j]}{\partial z_{l}[j]} = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{(1-o_{l}[j])o_{l}[j]}\right)\cdot\sigma'(z_l[j]) = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right)\cancel{(1-o_l[j])o_l[j]} = \frac{\alpha_l}{B}(o_{l}[j]-y[j])$$
+#
+# $$\frac{\partial\mathcal L}{\partial (\mathbf{v}_l)_m} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial z_{l}[j]}\underbrace{\frac{\partial z_{l}[j]}{\partial (\mathbf{v}_l)_m}}_{(\mathbf{h}_{l-1})_m} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (\mathbf{v}_l)_m}}_{2\mu_l(\mathbf{v}_l)_{m}} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])(\mathbf{h}_{l-1})_m + 2\mu_l(\mathbf{v}_l)_{m}$$
+#
+# $$\frac{\partial\mathcal L}{\partial c_l} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial z_{l}[j]}\underbrace{\frac{\partial z_{l}[j]}{\partial c_l}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial c_l}}_{0} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])$$
+
+# %% [markdown]
+# $$\mathbf{h}_l = \tanh(\zeta_l) = \sum_i \underbrace{\tanh\bigl((\zeta_l)_i\bigr)}_{(\mathbf{h}_l)_i}\hat e_i,\text{ where }\zeta_l = W_l\mathbf{h}_{l-1} + \mathbf{b}_l = \sum_{i,j}\Bigl((W_l)_{i,j}(\mathbf{h}_{l-1})_j + (\mathbf{b}_l)_i\Bigr)\hat e_i$$
+#
+# ($\hat e_i$ is the $i^\text{th}$ unit basis vector, having a single $1$ entry with all other entries being $0$.)
+
+# %% [markdown]
+# $$z_l = \mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l$$
+
+# %% [markdown]
+# $$\begin{align} \frac{\partial z_{l+1}[j]}{\partial (W_{l})_{i,j}} &= \sum_k \frac{\partial z_{l+1}[j]}{\partial (\mathbf{h}_{l}[j])_k} \frac{\partial (\mathbf{h}_{l}[j])_k}{\partial (W_{l})_{i,j}} = \sum_k (\mathbf{v}_{l+1})_k \cdot \frac{\partial (\mathbf{h}_{l}[j])_k}{\partial (\zeta_l)_k}\frac{\partial (\zeta_l)_k}{\partial (W_{l})_{i,j}} \\ &= \sum_k (\mathbf{v}_{l+1})_k \cdot \underbrace{\tanh'\bigl((\zeta_l)_k\bigr)}_{1 - {(\mathbf{h}_l)_k}^2} \cdot \delta_{i,k}(\mathbf{h}_{l-1})_j \\ &= (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l)_i}^2) \cdot (\mathbf{h}_{l-1})_j \end{align}$$
+
+# %% [markdown]
+# $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial z_{l+1}[k]}\frac{\partial z_{l+1}[k]}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
+
+# %% [markdown]
+# Or:
+#
+# $$\frac{\partial\mathcal L}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i} \cdot \frac{\partial(\mathbf{h}_l)_i}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial z_{l+1}}\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i} \cdot \underbrace{\tanh'\bigl((\zeta_l)_i\bigr)}_{1 - {(\mathbf{h}_l)_i}^2} = \frac{\partial\mathcal L}{\partial z_{l+1}} (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l)_i}^2)$$
+#
+# $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
+#
+# $$(\mathbf{h}_{0-1}[k])_j = (\mathbf{h}_{-1}[k])_j := (\mathbf x[k])_j$$
+
+# %% [markdown]
+# $$\frac{\partial\mathcal L}{\partial (b_{l})_{i}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}\underbrace{\frac{\partial (\zeta_l[k])_i}{\partial (b_{l})_{i}}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (b_{l})_{i}}}_{0} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2)$$
+
+# %%
+r['edges1']
+
+# %%
+edges0 = np.array([
+    [i, i//3]
+    for i in range(len(r['w0']))
+])
+edges0
+
+# %%
+edges0[:7, :]
+
+# %%
+heads_L2_coeffs[2-1]*r['v2']
+
+
+# %%
+def dLdv(l):
+    return alpha[l-1] * np.mean((o_list[l-1]-y)[:,None] * h_list[l-1], axis=0) + 2*heads_L2_coeffs[l-1]*r[f'v{l}']
+def dLdc(l):
+    return alpha[l-1] * np.mean(o_list[l-1]-y)
+def dLdW(l):
+    j, i = r[f'edges{l}'].T if l != 0 else edges0.T
+    # i,j = r[f'edges{l}'].T if l != 0 else edges0.T
+    _ = alpha[l+1 - 1]
+    _ = o_list[l-1]
+    _ = r[f'v{l+1}'][i]
+    h0_index = 0
+    _ = h_list[h0_index+l][:,i]
+    h_l_minus_1 = h_list[h0_index+l-1] if l != 0 else r['x'][r['batch']]
+    return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l][:,i]**2)*h_l_minus_1[:,j], axis=0) + 2*layers_L2_coeff*r[f'w{l}']
+def dLdb(l):
+    j, i = r[f'edges{l}'].T if l != 0 else edges0.T
+    # i,j = r[f'edges{l}'].T if l != 0 else edges0.T
+    h0_index = 0
+    return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l][:,i]**2), axis=0)
+
+
+# %%
+num_layers
+
+# %%
+from scipy import stats
+
+num_layers = len(h_list)
+
+fig, axs = plt.subplots(num_layers,1)
+fig.set_figheight(fig.get_figheight()*num_layers)
+linewidth = 0.5
+
+print('Biases:')
+for i in range(num_layers):
+    print(f'\tdLdb({i})={dLdb(i)};\tr["grad_b{i}"]"={r[f"grad_b{i}"]}')
+
+print()
+print('Weights:\n')
+for i, ax in enumerate(axs,start=0):
+    plt.sca(ax)
+    _x, _y = r[f'grad_w{i}'], dLdW(i)
+    _min = min(_x.min(), _y.min())
+    _max = max(_x.max(), _y.max())
+    plt.plot([_min,_max], [_min,_max], color='black', linewidth=0.5)
+    
+    plt.scatter(_x, _y, zorder=2, s=10)
+    _slope, _intercept, _r, _p, _se = stats.linregress(_x,_y)
+    plt.plot([_min,_max], [_slope*_min+_intercept,_slope*_max+_intercept])
+    
+    plt.axis('equal')
+    plt.grid()
+    plt.xlabel(f"r['grad_w{i}']")
+    plt.ylabel(f"dLdW({i})")
+
+# %%
+dLdW(5)
+
+# %%
+r['grad_w5']
+
+# %%
+h_list[0][:,_].shape
+
+# %%
+h_list[1].shape
+
+# %%
+r['v2'].shape
+
+# %%
+_, __ = r[f'edges{2}'].T
+_.shape, __.shape
+
+# %%
+W_list[5][W_list[5]!=0].shape
+
+# %%
+r['grad_w5'].shape
+
+# %%
+dLdv(6)
+
+# %%
+r['grad_v6']
+
+# %%
+dLdc(6)
+
+# %%
+r['grad_c6']
+
+# %%
+from scipy import stats
+
+num_side_heads = len(o_list)
+
+fig, axs = plt.subplots(num_side_heads,1)
+fig.set_figheight(fig.get_figheight()*num_side_heads)
+linewidth = 0.5
+
+print('Biases:')
+for i in range(num_side_heads):
+    print(f'\tdLdc({i+1})={dLdc(i+1)};\tr["grad_c{i+1}"]"={r[f"grad_c{i+1}"]}')
+
+print()
+print('Weights:\n')
+for i, ax in enumerate(axs,start=1):
+    plt.sca(ax)
+    _x, _y = r[f'grad_v{i}'], dLdv(i)
+    _min = min(_x.min(), _y.min())
+    _max = max(_x.max(), _y.max())
+    plt.plot([_min,_max], [_min,_max], color='black', linewidth=0.5)
+    
+    plt.scatter(_x, _y, zorder=2, s=10)
+    _slope, _intercept, _r, _p, _se = stats.linregress(_x,_y)
+    plt.plot([_min,_max], [_slope*_min+_intercept,_slope*_max+_intercept])
+    
+    plt.axis('equal')
+    plt.grid()
+    plt.xlabel(f"r['grad_v{i}']")
+    plt.ylabel(f"dLdv({i})")
+
+# %%
+
+# %%
+import torch
+from torch import nn
+
+device = torch.accelerator.current_accelerator().type if torch.accelerator.is_available() else "cpu"
 print(f"Using {device} device")
 
-# # Define model
-# class NeuralNetwork(nn.Module):
-#     def __init__(self):
-#         super().__init__()
-#         self.flatten = nn.Flatten()
-#         self.linear_relu_stack = nn.Sequential(
-#             nn.Linear(28*28, 512),
-#             nn.ReLU(),
-#             nn.Linear(512, 512),
-#             nn.ReLU(),
-#             nn.Linear(512, 10)
-#         )
+# Define model
+class NeuralNetwork(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.flatten = nn.Flatten()
+        self.linear_relu_stack = nn.Sequential(
+            nn.Linear(28*28, 512),
+            nn.ReLU(),
+            nn.Linear(512, 512),
+            nn.ReLU(),
+            nn.Linear(512, 10)
+        )
 
-#     def forward(self, x):
-#         x = self.flatten(x)
-#         logits = self.linear_relu_stack(x)
-#         return logits
+    def forward(self, x):
+        x = self.flatten(x)
+        logits = self.linear_relu_stack(x)
+        return logits
 
-# model = NeuralNetwork().to(device)
-# print(model)
+model = NeuralNetwork().to(device)
+print(model)
 
 # %%
 
