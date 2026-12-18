@@ -332,16 +332,27 @@ r['grad_c6']
 # $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial z_{l+1}[k]}\frac{\partial z_{l+1}[k]}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
 
 # %% [markdown]
+# $$\left(\frac{\partial\mathcal L}{\partial z_{l+1}} (\mathbf{v}_{l+1})_i + \sum_{m}(\delta_{l+1})_m (W_{l+1})_{m,i}\right)$$
+
+# %% [markdown]
 # Or:
 #
-# $$\frac{\partial\mathcal L}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i} \cdot \frac{\partial(\mathbf{h}_l)_i}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial z_{l+1}}\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i} \cdot \underbrace{\tanh'\bigl((\zeta_l)_i\bigr)}_{1 - {(\mathbf{h}_l)_i}^2} = \frac{\partial\mathcal L}{\partial z_{l+1}} (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l)_i}^2)$$
+# $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{m}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_m}\overbrace{\frac{\partial(\zeta_{l+1})_m}{\partial (\mathbf{h}_l)_i}}^{\text{layer }l+1\text{ dependence on layer }l}$$
 #
-# $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
+# $$(\delta_l)_i \equiv \frac{\partial\mathcal L}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i} \cdot \frac{\partial(\mathbf{h}_l)_i}{\partial(\zeta_l)_i} = \left(\frac{\partial\mathcal L}{\partial z_{l+1}} \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i} + \sum_{m}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_m} \frac{\partial(\zeta_{l+1})_m}{\partial (\mathbf{h}_l)_i}\right) \cdot \underbrace{\tanh'\bigl((\zeta_l)_i\bigr)}_{1 - {(\mathbf{h}_l)_i}^2} = \left(\underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}-y)} (\mathbf{v}_{l+1})_i + \sum_{m}(\delta_{l+1})_m (W_{l+1})_{m,i}\right) \cdot (1 - {(\mathbf{h}_l)_i}^2)$$
+#
+# <!-- $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$ -->
+#
+# $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B (\delta_l[k])_i (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
 #
 # $$(\mathbf{h}_{0-1}[k])_j = (\mathbf{h}_{-1}[k])_j := (\mathbf x[k])_j$$
 
 # %% [markdown]
-# $$\frac{\partial\mathcal L}{\partial (b_{l})_{i}} = \sum_{k=1}^B \frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}\underbrace{\frac{\partial (\zeta_l[k])_i}{\partial (b_{l})_{i}}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (b_{l})_{i}}}_{0} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2)$$
+# <!-- $$\frac{\partial\mathcal L}{\partial (b_{l})_{i}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\underbrace{\frac{\partial (\zeta_l[k])_i}{\partial (b_{l})_{i}}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (b_{l})_{i}}}_{0} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2)$$ -->
+#
+# $$\frac{\partial\mathcal L}{\partial (b_{l})_{i}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\underbrace{\frac{\partial (\zeta_l[k])_i}{\partial (b_{l})_{i}}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (b_{l})_{i}}}_{0} = \sum_{k=1}^B (\delta_l[k])_i$$
+#
+# (Here, $i$ indexes nodes, not edges.)
 
 # %%
 r['edges1']
@@ -359,6 +370,28 @@ edges0[:7, :]
 # %%
 heads_L2_coeffs[2-1]*r['v2']
 
+# %%
+list(range(num_layers)[::-1])
+
+# %%
+B = r['batch'].size
+
+def get_delta_values():
+    delta_vals = [None]*num_layers
+    for l in range(num_layers)[::-1]:
+        # print((o_list[l+1 - 1]-y)[:,None].shape, r[f'v{l+1}'].shape)
+        term_1 = (alpha[l]/B) * (o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}']
+        print(term_1.shape)
+        term_2 = 0
+        if l != num_layers-1:
+            # term_2 = delta_vals[l+1]*r[f'w{l+1}']
+            term_2 = delta_vals[l+1] @ W_list[l+1]
+            print(delta_vals[l+1].shape, W_list[l+1].shape, term_2.shape)
+        delta_vals[l] = (term_1+term_2) * (1 - h_list[l]**2)
+    return delta_vals
+
+delta_vals = get_delta_values()
+
 
 # %%
 def dLdv(l):
@@ -367,40 +400,48 @@ def dLdc(l):
     return alpha[l-1] * np.mean(o_list[l-1]-y)
 def dLdW(l):
     j, i = r[f'edges{l}'].T if l != 0 else edges0.T
-    # i,j = r[f'edges{l}'].T if l != 0 else edges0.T
-    _ = alpha[l+1 - 1]
-    _ = o_list[l-1]
-    _ = r[f'v{l+1}'][i]
+    # _ = alpha[l+1 - 1]
+    # _ = o_list[l-1]
+    # _ = r[f'v{l+1}'][i]
     h0_index = 0
-    _ = h_list[h0_index+l][:,i]
+    # _ = h_list[h0_index+l][:,i]
     h_l_minus_1 = h_list[h0_index+l-1] if l != 0 else r['x'][r['batch']]
-    return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l][:,i]**2)*h_l_minus_1[:,j], axis=0) + 2*layers_L2_coeff*r[f'w{l}']
+    # return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l][:,i]**2)*h_l_minus_1[:,j], axis=0) + 2*layers_L2_coeff*r[f'w{l}']
+    δ_l = delta_vals[l]
+    return np.sum(δ_l[:, i] * h_l_minus_1[:, j] + 2*layers_L2_coeff*r[f'w{l}'], axis=0)
 def dLdb(l):
-    j, i = r[f'edges{l}'].T if l != 0 else edges0.T
-    # i,j = r[f'edges{l}'].T if l != 0 else edges0.T
     h0_index = 0
-    return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l][:,i]**2), axis=0)
+    δ_l = delta_vals[l]
+    # return alpha[l+1 - 1] * np.mean((o_list[l+1 - 1]-y)[:,None] * r[f'v{l+1}'][i] * (1 - h_list[h0_index+l]**2), axis=0)
+    return np.sum(δ_l, axis=0)
 
-
-# %%
-num_layers
 
 # %%
 from scipy import stats
 
 num_layers = len(h_list)
 
-fig, axs = plt.subplots(num_layers,1)
+fig, axs = plt.subplots(num_layers,2)
+fig.set_figwidth(fig.get_figheight()*2)
 fig.set_figheight(fig.get_figheight()*num_layers)
 linewidth = 0.5
 
-print('Biases:')
-for i in range(num_layers):
-    print(f'\tdLdb({i})={dLdb(i)};\tr["grad_b{i}"]"={r[f"grad_b{i}"]}')
-
-print()
-print('Weights:\n')
-for i, ax in enumerate(axs,start=0):
+for i, ax in enumerate(axs[:,0],start=0):
+    plt.sca(ax)
+    _x, _y = r[f'grad_b{i}'], dLdb(i)
+    _min = min(_x.min(), _y.min())
+    _max = max(_x.max(), _y.max())
+    plt.plot([_min,_max], [_min,_max], color='black', linewidth=0.5)
+    
+    plt.scatter(_x, _y, zorder=2, s=10)
+    _slope, _intercept, _r, _p, _se = stats.linregress(_x,_y)
+    plt.plot([_min,_max], [_slope*_min+_intercept,_slope*_max+_intercept])
+    
+    plt.axis('equal')
+    plt.grid()
+    plt.xlabel(f"r['grad_b{i}']")
+    plt.ylabel(f"dLdb({i})")
+for i, ax in enumerate(axs[:,1],start=0):
     plt.sca(ax)
     _x, _y = r[f'grad_w{i}'], dLdW(i)
     _min = min(_x.min(), _y.min())
