@@ -133,9 +133,11 @@ loss = (alpha_values*losses).sum() + L2_penalty
 print(f'{loss=};\t{r['loss_total']=}')
 
 # %% [markdown]
-# $$\mathcal L = \sum_{k=1}^6 \alpha_k\cdot\frac{1}{B}\sum_{i=1}^B\Bigl(-y[i]\log o_{k}[i]-(1-y[i])\log(1-o_{k}[i])\Bigr) + \Omega(\{W_l\}, \{\mathbf{v}_k\})$$
+# $$\mathcal L = \sum_{k=1}^6 \alpha_k\cdot\frac{1}{B}\sum_{i=1}^B\Bigl(-y[i]\log o_{k}[i]-(1-y[i])\log(1-o_{k}[i])\Bigr) + \Omega$$
 #
-# $$\Omega(\{W_l\}, \{\mathbf{v}_k\}) = \lambda\sum_{l=0}^5 ||W_l||^2 + \sum_{k=1}^6 \mu_k ||\mathbf{v}_k||^2 = \lambda\sum_{l=0}^5 \sum_{i,j} {(W_l)_{i,j}}^2 + \sum_{k=1}^6 \mu_k \sum_{i} {(\mathbf{v}_k)_i}^2$$
+# $$\Omega = \lambda\sum_{l=0}^5 ||W_l||^2 + \sum_{k=1}^6 \mu_k ||\mathbf{v}_k||^2 = \lambda\sum_{l=0}^5 \sum_{i,j} {(W_l)_{i,j}}^2 + \sum_{k=1}^6 \mu_k \sum_{i} {(\mathbf{v}_k)_i}^2$$
+#
+# Here, $||\cdots||$ is the Frobenius norm.
 
 # %% [markdown]
 # $$o_l = \sigma(z_l),\text{ where }z_l = \mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l = \sum_{i}(\mathbf{v}_l)_i(\mathbf{h}_{l-1})_i + c_l.$$
@@ -146,9 +148,6 @@ print(f'{loss=};\t{r['loss_total']=}')
 # ($\hat e_i$ is the $i^\text{th}$ unit basis vector, having a single $1$ entry with all other entries being $0$.) -->
 #
 # $$(\mathbf{h}_l)_k = \tanh\bigl((\zeta_l)_k\bigr),\text{ where }(\zeta_l)_k = (W_l\mathbf{h}_{l-1} + \mathbf{b}_l)_k = \sum_{j}\Bigl((W_l)_{k,j}(\mathbf{h}_{l-1})_j + (\mathbf{b}_l)_k\Bigr)$$
-
-# %% [markdown]
-# $$\frac{\partial\mathcal L}{\partial o_{l}[j]} = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{(1-o_{l}[j])o_{l}[j]}\right)$$
 
 # %% [markdown]
 # $$\frac{\partial \Omega}{\partial (W_l)_{i,j}} = 2\lambda(W_l)_{i,j}$$
@@ -162,34 +161,10 @@ print(f'{loss=};\t{r['loss_total']=}')
 # $$\tanh'\bigl((\zeta_l)_i\bigr) = 1 - \Bigl(\tanh\bigl((\zeta_l)_i\bigr)\Bigr)^2 = 1 - {(\mathbf{h}_l)_i}^2$$
 
 # %% [markdown]
-# ## Method 1:
-#
-# (I mixed notations $v_{l,m}$ and $(\mathbf{v}_l)_{m}$; may want to fix that.)
-#
-# $$\frac{\partial o_l}{\partial v_{l,m}} = \sigma'(z_l)\underbrace{\frac{\partial}{\partial v_{l,m}}\overbrace{(\mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l)}^{z_l}}_{h_{l-1,m}} = (1-o_l)o_l h_{l-1,m}$$
-#
-# $$\frac{\partial o_l}{\partial c_{l}} = \sigma'(z_l)\underbrace{\frac{\partial}{\partial c_{l}}\overbrace{(\mathbf{v}_l^\top\mathbf{h}_{l-1} + c_l)}^{z_l}}_{1} = (1-o_l)o_l$$
-#
-# For $m^\text{th}$ weight entering $l^\text{th}$ side head (assumed to remain constant throughout all iterations, indexed by $j$, of the batch): $$\frac{\partial\mathcal L}{\partial v_{l,m}} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial o_{l}[j]}\frac{\partial o_{l}[j]}{\partial v_{l,m}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial v_{l,m}}}_{2\mu_l(\mathbf{v}_l)_{m}} = \sum_{j=1}^B \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right) \cancel{(1-o_{l}[j])o_{l}[j]}\ h_{l-1,m}[j] + 2\mu_l(\mathbf{v}_l)_{m} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])h_{l-1,m}[j] + 2\mu_l(\mathbf{v}_l)_{m}$$
-#
-# $$\frac{\partial\mathcal L}{\partial c_{l}} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial o_{l}[j]}\frac{\partial o_{l}[j]}{\partial c_{l}} = \sum_{j=1}^B \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right) \cancel{(1-o_{l}[j])o_{l}[j]} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])$$
+# $$\frac{\partial\mathcal L}{\partial o_{l}[j]} = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{(1-o_{l}[j])o_{l}[j]}\right)$$
 
 # %% [markdown]
-# $$\frac{\partial\mathcal L}{\partial (\mathbf{h}_{l-1})_k} = \frac{\partial\mathcal L}{\partial o_l} \frac{\partial o_l}{\partial (\mathbf{h}_{l-1})_k} = \frac{\alpha_l}{B}\left(\frac{o_{l}-y}{(1-o_{l})o_{l}}\right) \cdot \overbrace{\sigma'(z_l)}^{(1-o_l)o_l} \underbrace{\frac{\partial}{\partial (\mathbf{h}_{l-1})_k}\left( \sum_{i}(\mathbf{v}_l)_i(\mathbf{h}_{l-1})_i + c_l \right)}_{(\mathbf{v}_l)_k} = \frac{\alpha_l}{B}\left(\frac{o_{l}-y}{\cancel{(1-o_{l})o_{l}}}\right) \cdot \cancel{(1-o_l)o_l}\ (\mathbf{v}_l)_k = \frac{\alpha_l}{B}(o_{l}-y) (\mathbf{v}_l)_k$$
-
-# %% [markdown]
-# $$\begin{align} \frac{\partial \mathbf{h}_l}{\partial (W_l)_{i,j}} &= \frac{\partial}{\partial (W_l)_{i,j}}\sum_k (\mathbf{h}_l)_k\hat e_k = \sum_k\frac{\partial (\mathbf{h}_l)_k}{\partial (\zeta_l)_k} \frac{\partial (\zeta_l)_k}{\partial (W_l)_{i,j}} \hat e_k = \overbrace{\frac{\partial \mathbf{h}_l}{\partial \zeta_l}}^\text{elementwise} \odot \frac{\partial \zeta_l}{\partial (W_l)_{i,j}}\\ &= \tanh'(\zeta_l)\odot\frac{\partial}{\partial (W_l)_{i,j}}\sum_{m,n}\Bigl((W_l)_{m,n}(\mathbf{h}_{l-1})_n + (\mathbf{b}_l)_m\Bigr)\hat e_m \\ &= \tanh'(\zeta_l) \odot (\mathbf{h}_{l-1})_j\hat e_i \\ &= \Bigl(\tanh'\bigl((\zeta_l)_i\bigr) (\mathbf{h}_{l-1})_j\Bigr)\hat e_i \\ &= \Bigl( \bigl(1 - {(\mathbf{h}_l)_i}^2\bigr) (\mathbf{h}_{l-1})_j\Bigr)\hat e_i \end{align}$$
-#
-#
-# $$\frac{\partial (\mathbf{h}_l)_k}{\partial (W_l)_{i,j}} = \delta_{i,k}\bigl(1 - {(\mathbf{h}_l)_i}^2\bigr) (\mathbf{h}_{l-1})_j$$
-
-# %% [markdown]
-# $$\frac{\partial\mathcal L}{\partial (W_{l-1})_{i,j}} = \sum_{j=1}^B\sum_{k} \frac{\partial\mathcal L}{\partial (\mathbf{h}_{l-1})_k[j]}\frac{\partial (\mathbf{h}_{l-1})_k[j]}{\partial (W_{l-1})_{i,j}} = \sum_{j=1}^B\sum_{k} \left(\frac{\alpha_l}{B}(o_{l}[j]-y[j]) (\mathbf{v}_l)_k\right)  \Bigl(\delta_{i,k}\bigl(1 - {(\mathbf{h}_{l-1})_i}^2\bigr) (\mathbf{h}_{l-2})_j\Bigr) = \sum_{j=1}^B \left(\frac{\alpha_l}{B}(o_{l}[j]-y[j]) (\mathbf{v}_l)_i\right)  \Bigl(\bigl(1 - {(\mathbf{h}_{l-1})_i}^2\bigr) (\mathbf{h}_{l-2})_j\Bigr)   $$
-
-# %% [markdown]
-# ## Method 2:
-#
-# $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_k\bigl(z_k(\mathbf{h}_{l-1}(\cdots), \{\mathbf{v}_k\}, \{\mathbf{c}_k\})\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_k\}\bigr)\Bigr)$$
+# <!-- $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_l\bigl(z_l(\mathbf{h}_{l-1}(\cdots), \mathbf{v}_l, \mathbf{c}_l)\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_l\}\bigr)\Bigr)$$ -->
 #
 # $$\frac{\partial\mathcal L}{\partial z_{l}[j]} = \frac{\partial\mathcal L}{\partial o_{l}[j]} \cdot \frac{\partial o_{l}[j]}{\partial z_{l}[j]} = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{(1-o_{l}[j])o_{l}[j]}\right)\cdot\sigma'(z_l[j]) = \frac{\alpha_l}{B}\left(\frac{o_{l}[j]-y[j]}{\cancel{(1-o_{l}[j])o_{l}[j]}}\right)\cancel{(1-o_l[j])o_l[j]} = \frac{\alpha_l}{B}(o_{l}[j]-y[j])$$
 #
@@ -198,17 +173,15 @@ print(f'{loss=};\t{r['loss_total']=}')
 # $$\frac{\partial\mathcal L}{\partial c_l} = \sum_{j=1}^B \frac{\partial\mathcal L}{\partial z_{l}[j]}\underbrace{\frac{\partial z_{l}[j]}{\partial c_l}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial c_l}}_{0} = \alpha_l\cdot\frac{1}{B}\sum_{j=1}^B (o_{l}[j]-y[j])$$
 
 # %% [markdown]
-# Or:
-#
 # $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{m}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_m}\overbrace{\frac{\partial(\zeta_{l+1})_m}{\partial (\mathbf{h}_l)_i}}^{\text{layer }l+1\text{ dependence on layer }l}$$
 #
-# $$(\delta_l)_i \equiv \frac{\partial\mathcal L}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i} \cdot \frac{\partial(\mathbf{h}_l)_i}{\partial(\zeta_l)_i} = \left(\frac{\partial\mathcal L}{\partial z_{l+1}} \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i} + \sum_{m}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_m} \frac{\partial(\zeta_{l+1})_m}{\partial (\mathbf{h}_l)_i}\right) \cdot \underbrace{\tanh'\bigl((\zeta_l)_i\bigr)}_{1 - {(\mathbf{h}_l)_i}^2} = \left(\underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}-y)} (\mathbf{v}_{l+1})_i + \sum_{m}(\delta_{l+1})_m (W_{l+1})_{m,i}\right) \cdot (1 - {(\mathbf{h}_l)_i}^2)$$
+# $$(\delta_l)_i \equiv \frac{\partial\mathcal L}{\partial(\zeta_l)_i} = \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_i} \cdot \frac{\partial(\mathbf{h}_l)_i}{\partial(\zeta_l)_i} = \left(\frac{\partial\mathcal L}{\partial z_{l+1}} \cdot \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_i} + \sum_{m}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_m} \frac{\partial(\zeta_{l+1})_m}{\partial (\mathbf{h}_l)_i}\right) \cdot \underbrace{\tanh'\bigl((\zeta_l)_i\bigr)}_{1 - {(\mathbf{h}_l)_i}^2} = \left(\frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_i + \sum_{m}(\delta_{l+1})_m (W_{l+1})_{m,i}\right) \cdot (1 - {(\mathbf{h}_l)_i}^2)$$
 #
 # <!-- $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2) \cdot (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$ -->
 #
 # $$\frac{\partial\mathcal L}{\partial (W_{l})_{i,j}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\frac{\partial (\zeta_l[k])_i}{\partial (W_{l})_{i,j}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{i,j}}}_{2\lambda(W_{l})_{i,j}} = \sum_{k=1}^B (\delta_l[k])_i (\mathbf{h}_{l-1}[k])_j + 2\lambda(W_{l})_{i,j}$$
 #
-# $$(\mathbf{h}_{0-1}[k])_j = (\mathbf{h}_{-1}[k])_j := (\mathbf x[k])_j$$
+# $$(\mathbf{h}_{0-1}[k])_j = (\mathbf{h}_{-1}[k])_j \equiv (\mathbf x[k])_j$$
 
 # %% [markdown]
 # <!-- $$\frac{\partial\mathcal L}{\partial (b_{l})_{i}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_i}}_{(\delta_l[k])_i}\underbrace{\frac{\partial (\zeta_l[k])_i}{\partial (b_{l})_{i}}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (b_{l})_{i}}}_{0} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_i \cdot (1 - {(\mathbf{h}_l[k])_i}^2)$$ -->
