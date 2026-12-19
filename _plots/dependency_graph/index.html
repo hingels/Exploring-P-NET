@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P-NET dependency graph</title>
+<meta name="claude:search" content="An interactive dependency graph of P-NET's loss: every layer, side head, weight, bias and the L2 penalty, drawn as nodes and arrows. Hovering a node highlights every route from it to the loss, labels each edge with its local derivative, and writes out the chain rule as a sum over those routes. A second view relabels nodes with their gradients and steps through backpropagation one step at a time. A backpropagation and chain-rule explorer for a sparse neural network.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#F4F6F9,#0E131A);--panel:light-dark(#FFFFFF,#151C26);--ink:light-dark(#17202C,#E2E8EF);--muted:light-dark(#586474,#93A0B1);
+  --line:light-dark(#D3DAE3,#283241);--par:light-dark(#E1ECF3,#18293A);--accent:light-dark(#0A6A94,#56B7E3);
+  --route:light-dark(#C2410C,#FF8659);--reg:light-dark(#6D3FC0,#A995F7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;font-weight:600;margin:0;line-height:1.1}
+h1{font-size:clamp(32px,4vw,44px)}
+h2{font-size:1.2rem}
+p{margin:0}
+.lede{color:var(--muted);max-width:75ch}
+.lede strong{color:var(--ink);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
+.bar label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--ink)}
+.bar input{width:18px;height:18px;accent-color:var(--accent)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:14px;border:1.6px solid var(--ink);background:var(--panel)}
+.sw.c{border-radius:50%}.sw.p{border-radius:3px;background:var(--par)}.sw.d{border-style:dashed}.sw.t{border-radius:50%;border-width:2.6px}
+.ln{display:inline-block;width:22px;height:3px;border-radius:2px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.dg{position:relative;min-width:880px;container-type:inline-size}
+.dg svg{display:block;width:100%;height:auto}
+.nl,.el{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;line-height:1}
+.nl{--u:calc(100cqw / 27.6);font-size:calc(var(--u) * .36)}
+.el{--u:calc(100cqw / 27.6);font-size:calc(var(--u) * .32);display:none;color:var(--route);background:color-mix(in srgb,var(--panel) 90%,transparent);padding:.15em .3em;border-radius:4px}
+.el .katex,.nl .katex{font-size:1em}
+.el.on{display:block}.el.reg{color:var(--reg)}
+.dg.all .el{display:block}.dg.all .el:not(.on){color:var(--muted)}
+.dg.hl .nl.off{opacity:.35}
+svg .e{fill:none;stroke:var(--muted);stroke-width:.035}
+svg .e.dash{stroke-dasharray:.12 .1}
+svg.hl .e:not(.on){opacity:.16}
+svg .e.on{stroke:var(--route);stroke-width:.065}
+svg .e.on.reg{stroke:var(--reg)}
+svg .n{cursor:pointer;outline:none}
+svg .n .s{fill:var(--panel);stroke:var(--ink);stroke-width:.04}
+svg .n.par .s{fill:var(--par)}
+svg .n.dat .s{stroke-dasharray:.12 .08;stroke:var(--muted)}
+svg .n.top .s{stroke-width:.075}
+svg.hl .n:not(.on){opacity:.35}
+svg .n.on .s{stroke:var(--route);stroke-width:.065}
+svg .n.src .s{fill:color-mix(in srgb,var(--route) 24%,var(--panel))}
+svg .n:hover .s,svg .n:focus-visible .s{stroke:var(--accent);stroke-width:.08}
+svg .n.nohit{cursor:default}
+.out{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.out{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.head .big{font-size:1.6rem}
+.sub{color:var(--muted);font-size:.9rem}
+.mx{overflow-x:auto;overflow-y:hidden;padding-block:2px}
+.mx .katex{white-space:nowrap}
+.rt{display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:0 6px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.rt:hover,.rt:focus-visible{border-color:var(--route);outline:none;background:color-mix(in srgb,var(--route) 6%,transparent)}
+.rt.reg:hover,.rt.reg:focus-visible{border-color:var(--reg);background:color-mix(in srgb,var(--reg) 7%,transparent)}
+.rt .op{grid-row:span 3;padding-top:.2em;color:var(--muted)}
+.rt .path{font-size:.8rem;color:var(--muted)}
+.rt .lb{color:var(--muted);font-size:1rem}
+.note{color:var(--muted);font-size:.88rem}
+.modes{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.modes label{min-height:44px;padding:0 14px;border-right:1px solid var(--line)}
+.modes label:last-child{border-right:0}
+.modes label:has(input:checked){background:var(--par);font-weight:600}
+.modes input{width:16px;height:16px}
+.steps{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--ink)}
+.steps input[type=range]{flex:1 1 220px;accent-color:var(--route);height:44px}
+.btn{font:inherit;font-size:.9rem;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--route)}
+.btn:focus-visible,.modes input:focus-visible,.steps input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:default}
+#sn{min-width:8.5em;font-variant-numeric:tabular-nums}
+body[data-mode=routes] .bw,body[data-mode=back] .rt-only{display:none!important}
+svg.bw .n.done .s{stroke:var(--route);fill:color-mix(in srgb,var(--route) 12%,var(--panel))}
+svg.bw .n.cur .s{stroke:var(--route);stroke-width:.085;fill:color-mix(in srgb,var(--route) 40%,var(--panel))}
+svg.bw .n.fut,.dg.bw .nl.fut{opacity:.32}
+svg.bw .e.dim{opacity:.14}
+.rule{border-left:3px solid var(--route);padding:4px 0 4px 12px}
+@media (prefers-reduced-motion:no-preference){svg .e,svg .n,.nl{transition:opacity .12s}}
+</style>
+</head>
+<body>
+<main>
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>P-NET dependency graph</h1>
+    <p class="lede">Every quantity in P-NET's loss and what it is computed from, in the notation of <code>pnet_one_file_manual_pytorch.py</code>. <strong>Hover over a node</strong> to see how the loss <span class="m">\mathcal L</span> depends on it. <strong>Routes to the loss</strong> highlights every route from the node to <span class="m">\mathcal L</span> and adds them up with the chain rule. <strong>Backward pass</strong> relabels every node with its gradient and steps through backpropagation, where each node's gradient needs only the gradients one edge ahead. <strong>Click</strong> a node to keep it selected (Esc clears), or, in the backward pass, to jump to its step.</p>
+  </header>
+  <div class="bar">
+    <div class="modes" role="radiogroup" aria-label="View">
+      <label for="m-routes"><input type="radio" name="mode" id="m-routes" value="routes" checked> Routes to the loss</label>
+      <label for="m-back"><input type="radio" name="mode" id="m-back" value="back"> Backward pass</label>
+    </div>
+    <label for="all"><input type="checkbox" id="all"> Show every edge's derivative</label>
+    <div class="key">
+      <span><i class="sw c"></i>differs for each sample</span>
+      <span><i class="sw p"></i>shared by the batch</span>
+      <span><i class="sw d"></i>data</span>
+      <span><i class="sw t"></i>one number for the batch</span>
+      <span class="rt-only"><i class="ln" style="background:var(--route)"></i>route through the data</span>
+      <span class="rt-only"><i class="ln" style="background:var(--reg)"></i>route through <span class="m">\Omega</span></span>
+      <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 40%,var(--panel));border-color:var(--route)"></i>computed in this step</span>
+      <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 12%,var(--panel));border-color:var(--route)"></i>computed earlier</span>
+    </div>
+  </div>
+  <div class="steps bw">
+    <button class="btn" id="prev" type="button">Previous</button>
+    <input type="range" id="step" min="0" max="22" value="0" aria-label="Backward-pass step">
+    <button class="btn" id="next" type="button">Next</button>
+    <span id="sn"></span>
+  </div>
+  <div class="scroll"><div class="dg" id="dg"><svg id="svg" viewBox="0 0 27.6 13" role="img" aria-label="Dependency graph: input x feeds six layers, each with weights W and biases b; each layer's activations feed the next layer and a side head with weights v and bias c; the six head outputs and the L2 penalty Omega feed the loss L."></svg></div></div>
+  <div class="out">
+    <section class="card" aria-live="polite">
+      <div class="head"><span class="big" id="nt"></span><span class="sub" id="nd"></span></div>
+      <div class="rt-only" style="display:flex;flex-direction:column;gap:10px">
+        <h2>Sum over routes</h2>
+        <p class="note" id="rn"></p>
+        <div id="routes"></div>
+      </div>
+      <div class="bw" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="bh">This step</h2>
+        <p class="note rule">A node's gradient is the sum, over its outgoing edges, of the child's gradient times that edge's derivative: <span class="m">\bar u=\sum_{u\to c}\bar c\,\frac{\partial c}{\partial u}</span>. Every child was computed in an earlier step, so each step looks only one edge ahead. The arrows are reversed in this view: gradients flow from each child back into the node.</p>
+        <div class="mx" id="eq"></div>
+        <p class="note" id="eqn"></p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Backward-pass form</h2>
+      <p class="note">Writes the same sum by reusing each layer's <span class="m">\delta_l\equiv\partial\mathcal L/\partial\zeta_l</span>, as backpropagation does. A bar is the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, per sample. For one sample, <span class="m">\delta_l</span> and <span class="m">\bar{\mathbf h}_l</span> are column vectors of length <span class="m">N_l</span>; stacking a batch's samples as rows makes them <span class="m">B\times N_l</span>.</p>
+      <div class="mx" id="back"></div>
+    </section>
+  </div>
+  <p class="note">Edge labels are written as vectors and matrices for short, as on page 1 of <code>dependency_graph.pdf</code>; entry by entry, <span class="m">\partial(\zeta_l)_m/\partial(W_l)_{i,j}=\delta_{m,i}(\mathbf h_{l-1})_j</span> and <span class="m">\partial(\zeta_l)_m/\partial(\mathbf h_{l-1})_i=(W_l)_{m,i}</span>. The backward-pass form gives the exact order and transposes.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+<script>
+{
+const R = String.raw, NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tex = (s, d) => window.katex ? katex.renderToString(s, {throwOnError: false, displayMode: !!d}) : esc(s);
+const mix = s => s.split('$').map((t, i) => i % 2 ? tex(t) : esc(t)).join('');
+document.querySelectorAll('.m').forEach(e => e.innerHTML = tex(e.textContent));
+
+// ---- layout, in diagram units (the viewBox is 27.6 x 13) ----
+const W = 27.6, H = 13, s = 4, ox = 1, CY = 7.4, ZY = 4.6, OY = 3, VY = 5.7, LY = 1, WY = 9.4, BY = 10.4, QY = 12, RX = 27;
+const zx = l => ox + s * l + s / 2, hx = l => ox + s * (l + 1), LX = (ox + hx(5)) / 2;
+const N = [9229, 1387, 1066, 447, 147, 26], NE = [27687, 15651, 1396, 1070, 447, 148], fmt = n => n.toLocaleString('en-US');
+
+const nodes = {}, edges = [];
+const node = (id, t, x, y, k, d, sh) => nodes[id] = {id, t, x, y, k, d, sh, out: []};
+const edge = (a, b, t, o = {}) => { const e = {a, b, t, i: edges.length, ...o}; edges.push(e); nodes[a].out.push(e); };
+
+node('x', R`\mathbf x`, ox, CY, 'dat', 'The input for one sample: mutation, deep deletion and amplification for each of 9,229 genes. Also written $\\mathbf h_{-1}$. Data, not trained.', '27,687 per sample');
+for (let l = 0; l < 6; l++) {
+  const k = l + 1;
+  node('ze' + l, R`\zeta_{${l}}`, zx(l), CY, 'var', `Layer ${l} before tanh: $\\zeta_{${l}}=W_{${l}}\\mathbf h_{${l - 1}}+\\mathbf b_{${l}}$.`, `${fmt(N[l])} per sample`);
+  node('h' + l, R`\mathbf h_{${l}}`, hx(l), CY, 'var', `Layer ${l}'s activations: $\\mathbf h_{${l}}=\\tanh(\\zeta_{${l}})$.`, `${fmt(N[l])} per sample`);
+  node('W' + l, R`W_{${l}}`, zx(l) - .5, WY, 'par', `Layer ${l}'s weights. Only the entries on edges are trained.`, `${fmt(N[l])} × ${fmt(l ? N[l - 1] : 27687)}, ${fmt(NE[l])} edges`);
+  node('b' + l, R`\mathbf b_{${l}}`, zx(l) + .5, WY, 'par', `Layer ${l}'s biases.`, `${fmt(N[l])}`);
+  node('v' + k, R`\mathbf v_{${k}}`, hx(l) - 1, VY, 'par', `Side head ${k}'s weights, reading $\\mathbf h_{${l}}$.`, `${fmt(N[l])}`);
+  node('c' + k, R`c_{${k}}`, hx(l) + 1, VY, 'par', `Side head ${k}'s bias.`, 'one number');
+  node('z' + k, R`z_{${k}}`, hx(l), ZY, 'var', `Side head ${k} before the sigmoid: $z_{${k}}=\\mathbf v_{${k}}^{\\top}\\mathbf h_{${l}}+c_{${k}}$.`, 'one per sample');
+  node('o' + k, R`o_{${k}}`, hx(l), OY, 'var', `Side head ${k}'s output: $o_{${k}}=\\sigma(z_{${k}})$.`, 'one per sample');
+}
+node('L', R`\mathcal L`, LX, LY, 'top', 'The loss: the six heads\' cross-entropies, weighted by $\\alpha_1,\\dots,\\alpha_6$ and averaged over the batch, plus $\\Omega$.', 'one number');
+node('y', 'y', LX - 2.8, LY, 'dat', 'The labels (1 = metastatic). Data, not trained.', 'one per sample');
+node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_l\\lVert W_l\\rVert^2+\\sum_k\\mu_k\\lVert\\mathbf v_k\\rVert^2$.', 'one number');
+
+for (let l = 0; l < 6; l++) {
+  const k = l + 1, prev = l ? 'h' + (l - 1) : 'x', hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`;
+  edge(prev, 'ze' + l, R`W_{${l}}`, {dy: -.5});
+  edge('W' + l, 'ze' + l, R`(${hp})_j`, {dx: -.34});
+  edge('b' + l, 'ze' + l, '1', {dx: .14});
+  edge('ze' + l, 'h' + l, R`1-\mathbf h_{${l}}^{2}`, {dy: -.5, c: 1});
+  edge('h' + l, 'z' + k, R`\mathbf v_{${k}}`);
+  edge('v' + k, 'z' + k, R`\mathbf h_{${l}}`);
+  edge('c' + k, 'z' + k, '1');
+  edge('z' + k, 'o' + k, R`(1-o_{${k}})\,o_{${k}}`, {dx: .78});
+  edge('o' + k, 'L', R`\frac{\alpha_{${k}}}{B}\,\frac{o_{${k}}-y}{(1-o_{${k}})\,o_{${k}}}`, {at: .3});
+  edge('W' + l, 'Om', R`2\lambda W_{${l}}`, {p: [[zx(l) - .5, BY]], reg: 1});
+  edge('v' + k, 'Om', R`2\mu_{${k}}\mathbf v_{${k}}`, {st: [hx(l) - .75, VY + .38], p: [[hx(l) - .75, BY]], reg: 1, seg: 0, at: .55});
+}
+edge('Om', 'L', '1', {p: [[RX, QY], [RX, LY]], reg: 1, seg: 1});
+edge('y', 'L', null, {dash: 1});
+
+// each node's gradient: \bar u = dL/du, and delta_l for zeta_l
+const G = n => ({x: R`\bar{\mathbf x}`, L: R`\bar{\mathcal L}`, Om: R`\bar\Omega`, y: 'y'})[n.id] ??
+  (n.id.startsWith('ze') ? R`\delta_{${n.id.slice(2)}}` : R`\bar{${n.t.replace(/_\{.*\}$/, '')}}${n.t.match(/_\{.*\}$/)[0]}`);
+// the backward pass, in the order the gradients can be computed
+const steps = [['L'], ['Om', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6'], ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'], ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6']];
+for (let l = 5; l >= 0; l--) steps.push(['h' + l], ['ze' + l], ['W' + l, 'b' + l]);
+steps.push(['x']);
+const stepOf = {}; steps.forEach((g, i) => g.forEach(id => stepOf[id] = i));
+
+// ---- geometry ----
+const size = n => n.k === 'par' ? [.42, .38] : n.k === 'dat' ? (n.id === 'x' ? [.5, .45] : [.38, .36]) : null;
+const rad = n => n.k === 'top' ? .6 : .55;
+function rim(n, [tx, ty]) {
+  const dx = tx - n.x, dy = ty - n.y, sz = size(n);
+  if (!sz) { const d = Math.hypot(dx, dy); return [n.x + rad(n) * dx / d, n.y + rad(n) * dy / d]; }
+  const t = Math.min(sz[0] / Math.abs(dx || 1e-9), sz[1] / Math.abs(dy || 1e-9));
+  return [n.x + t * dx, n.y + t * dy];
+}
+for (const e of edges) {
+  const A = nodes[e.a], B = nodes[e.b], mid = e.p || [];
+  const first = e.st || rim(A, mid[0] || [B.x, B.y]), last = rim(B, mid.length ? mid[mid.length - 1] : (e.st || [A.x, A.y]));
+  e.pts = [first, ...mid, last];
+  const g = e.seg ?? e.pts.length - 2, [p, q] = [e.pts[g], e.pts[g + 1]], t = e.at ?? .5;
+  e.lx = p[0] + (q[0] - p[0]) * t + (e.dx || 0); e.ly = p[1] + (q[1] - p[1]) * t + (e.dy || 0);
+}
+
+// ---- drawing ----
+const svg = document.getElementById('svg'), dg = document.getElementById('dg');
+const mk = (tag, at) => { const el = document.createElementNS(NS, tag); for (const k in at) el.setAttribute(k, at[k]); return el; };
+const defs = mk('defs', {});
+for (const [id, col] of [['m0', 'var(--muted)'], ['m1', 'var(--route)'], ['m2', 'var(--reg)']]) for (const rev of [0, 1]) {
+  const m = mk('marker', {id: id + (rev ? 'r' : ''), viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: .26, markerHeight: .26, markerUnits: 'userSpaceOnUse', orient: rev ? 'auto-start-reverse' : 'auto'});
+  m.append(mk('path', {d: 'M0,0 L10,5 L0,10 z', style: `fill:${col}`})); defs.append(m);
+}
+svg.append(defs);
+const eg = mk('g', {}), ng = mk('g', {}); svg.append(eg, ng);
+for (const e of edges) {
+  e.el = mk('polyline', {points: e.pts.map(p => p.join(',')).join(' '), class: 'e' + (e.reg ? ' reg' : '') + (e.dash ? ' dash' : ''), 'marker-end': 'url(#m0)'});
+  eg.append(e.el);
+  if (e.t) {
+    e.lab = document.createElement('div'); e.lab.className = 'el' + (e.reg ? ' reg' : '');
+    e.lab.style.left = e.lx / W * 100 + '%'; e.lab.style.top = e.ly / H * 100 + '%'; e.lab.innerHTML = tex(e.t); dg.append(e.lab);
+  }
+}
+for (const n of Object.values(nodes)) {
+  const g = mk('g', {class: 'n ' + n.k + (n.id === 'y' ? ' nohit' : ''), tabindex: 0, role: 'button', 'aria-label': n.id === 'y' ? 'y, the labels' : 'Select ' + n.id});
+  const sz = size(n);
+  g.append(sz ? mk('rect', {class: 's', x: n.x - sz[0], y: n.y - sz[1], width: 2 * sz[0], height: 2 * sz[1], rx: n.k === 'par' ? .1 : 0})
+              : mk('circle', {class: 's', cx: n.x, cy: n.y, r: rad(n)}));
+  ng.append(g); n.el = g;
+  n.lab = document.createElement('div'); n.lab.className = 'nl'; n.lab.style.left = n.x / W * 100 + '%'; n.lab.style.top = n.y / H * 100 + '%';
+  n.fwd = tex(n.t); n.bwd = tex(G(n)); n.lab.innerHTML = n.fwd; dg.append(n.lab);
+}
+
+// ---- routes from a node to L ----
+function routes(id) {
+  const out = [];
+  (function go(n, path) {
+    if (n === 'L') { out.push(path); return; }
+    for (const e of nodes[n].out) if (!e.dash) go(e.b, [...path, e]);
+  })(id, []);
+  return out;
+}
+function show(id, only) {
+  const rs = id ? routes(id) : [], use = only != null ? [rs[only]] : rs, on = new Set(), onN = new Set(id ? [id] : []);
+  for (const r of use) for (const e of r) { on.add(e); onN.add(e.a); onN.add(e.b); }
+  svg.classList.toggle('hl', !!id); dg.classList.toggle('hl', !!id);
+  for (const e of edges) {
+    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
+    e.el.setAttribute('marker-end', a ? (e.reg ? 'url(#m2)' : 'url(#m1)') : 'url(#m0)'); e.el.removeAttribute('marker-start'); e.el.classList.remove('dim');
+  }
+  for (const n of Object.values(nodes)) { n.el.classList.toggle('on', onN.has(n.id)); n.el.classList.toggle('src', n.id === id); n.lab.classList.toggle('off', !!id && !onN.has(n.id)); }
+}
+
+// ---- the expressions ----
+const P = e => e.c ? R`\bigl(${e.t}\bigr)` : e.t;
+const lhsOf = n => n.k === 'par' || n.k === 'top' ? R`\frac{\partial\mathcal L}{\partial ${n.t}}` : R`\frac{\partial\mathcal L}{\partial ${n.t}[k]}`;
+function product(r) {
+  const f = [...r].reverse().filter(e => e.t !== '1').map(P);
+  return f.length ? f.join(R`\,\cdot\,`) : '1';
+}
+const leib = r => [...r].reverse().map(e => R`\frac{\partial ${nodes[e.b].t}}{\partial ${nodes[e.a].t}}`).join('');
+const pathT = (id, r) => [nodes[id].t, ...r.map(e => nodes[e.b].t)].join(R`\to `);
+
+function chain(l, from) {  // the delta recursion from layer l up to the top
+  const L = [];
+  for (let j = l; j < 6; j++) {
+    if (j > l || from === 'ze') L.push(R`\delta_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`);
+    L.push(R`\bar{\mathbf h}_{${j}} &= \bar z_{${j + 1}}\,\mathbf v_{${j + 1}}` + (j < 5 ? R` + W_{${j + 1}}^{\top}\delta_{${j + 1}}` : ''));
+  }
+  L.push(R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y),\quad m=${l + 1},\dots,6`);
+  return L;
+}
+function backward(id) {
+  const n = nodes[id], k = +id.slice(1), l = +id.slice(-1), S = R`\sum_{k=1}^{B}`;
+  if (id === 'L') return [R`\frac{\partial\mathcal L}{\partial\mathcal L} &= 1`];
+  if (id === 'Om') return [R`\frac{\partial\mathcal L}{\partial\Omega} &= 1`];
+  if (id === 'x') return [R`\bar{\mathbf x} &= W_0^{\top}\delta_0`, ...chain(0, 'ze')];
+  if (id === 'y') return null;
+  const t = id.replace(/\d/g, '');
+  if (t === 'o') return [R`\bar o_{${k}} &= \frac{\alpha_{${k}}}{B}\,\frac{o_{${k}}-y}{(1-o_{${k}})\,o_{${k}}}`];
+  if (t === 'z') return [R`\bar z_{${k}} &= \frac{\alpha_{${k}}}{B}\,(o_{${k}}-y)`];
+  if (t === 'c') return [R`\bar c_{${k}} &= ${S}\bar z_{${k}}[k]`, R`\bar z_{${k}} &= \frac{\alpha_{${k}}}{B}\,(o_{${k}}-y)`];
+  if (t === 'v') return [R`\bar{\mathbf v}_{${k}} &= ${S}\bar z_{${k}}[k]\,\mathbf h_{${k - 1}}[k] + 2\mu_{${k}}\mathbf v_{${k}}`, R`\bar z_{${k}} &= \frac{\alpha_{${k}}}{B}\,(o_{${k}}-y)`];
+  if (t === 'h') return chain(l, 'h');
+  if (t === 'ze') return chain(l, 'ze');
+  const hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`;
+  if (t === 'W') return [R`\bar W_{${l}} &= ${S}\delta_{${l}}[k]\,${hp}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`, ...chain(l, 'ze')];
+  if (t === 'b') return [R`\bar{\mathbf b}_{${l}} &= ${S}\delta_{${l}}[k]`, ...chain(l, 'ze')];
+}
+
+const $ = id => document.getElementById(id);
+let pin = 'W2', cur = null, mode = 'routes', step = 0;
+
+// the second line of a step: the same terms with each factor's shape written under it (per sample),
+// or, for z, the simplification once o-bar is substituted
+const nf = n => fmt(n).replace(/,/g, '{,}'), U = (t, d) => R`\underbrace{${t}}_{${d}}`;
+function second(id) {
+  const t = id.replace(/\d/g, '');
+  if (t === 'x') return U(R`W_0^{\top}`, R`${nf(27687)}\times${nf(N[0])}`) + R`\,` + U(R`\delta_0`, nf(N[0]));
+  if (!['h', 'ze', 'W', 'b', 'v', 'z'].includes(t)) return null;
+  const l = +id.slice(-1), Nl = l < 6 ? nf(N[l]) : '', Np = l ? nf(N[l - 1]) : nf(27687), S = R`\sum_{k=1}^{B}`;
+  const hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`;
+  if (t === 'h') return U(R`\bar z_{${l + 1}}`, '1') + R`\,` + U(R`\mathbf v_{${l + 1}}`, Nl) +
+    (l < 5 ? ' + ' + U(R`W_{${l + 1}}^{\top}`, R`${Nl}\times${nf(N[l + 1])}`) + R`\,` + U(R`\delta_{${l + 1}}`, nf(N[l + 1])) : '');
+  if (t === 'ze') return U(R`\bar{\mathbf h}_{${l}}`, Nl) + R`\odot` + U(R`\bigl(1-\mathbf h_{${l}}^{2}\bigr)`, Nl);
+  if (t === 'W') return S + U(R`\delta_{${l}}[k]`, Nl) + R`\,` + U(R`${hp}[k]^{\top}`, R`1\times${Np}`) + ' + ' + U(R`\bar\Omega`, '1') + R`\,` + U(R`2\lambda W_{${l}}`, R`${Nl}\times${Np}`);
+  if (t === 'b') return S + U(R`\delta_{${l}}[k]`, Nl);
+  if (t === 'v') return S + U(R`\bar z_{${l}}[k]`, '1') + R`\,` + U(R`\mathbf h_{${l - 1}}[k]`, nf(N[l - 1])) + ' + ' + U(R`\bar\Omega`, '1') + R`\,` + U(R`2\mu_{${l}}\mathbf v_{${l}}`, nf(N[l - 1]));
+  if (t === 'z') return R`\frac{\alpha_{${l}}}{B}\,(o_{${l}}-y)`;
+  return null;
+}
+// one step: the node's gradient from its children's, one edge ahead
+function local(id) {
+  const n = nodes[id];
+  if (id === 'L') return R`\bar{\mathcal L} &= 1`;
+  const terms = n.out.filter(e => !e.dash).map(e => {
+    const c = nodes[e.b]; let t = G(c) + (e.t === '1' ? '' : R`\,` + P(e));
+    return n.k === 'par' && c.k === 'var' ? R`\sum_{k=1}^{B}` + t : t;
+  });
+  const two = second(id);
+  return R`${G(n)} &= ${terms.join(' + ')}` + (two ? R`\\[4pt] &= ${two}` : '');
+}
+const SHAPES = 'The second line is the same sum with each factor\'s shape written under it, for one sample. ';
+const PAR = 'Parameters are shared by the batch, so the terms from per-sample children are summed over samples ' + tex('k') + '. ';
+const notes = {
+  L: 'The backward pass starts at the loss, whose gradient with respect to itself is 1.',
+  Om: 'Each of these nodes has one outgoing edge, to ' + tex(R`\mathcal L`) + ', so its gradient is ' + tex(R`\bar{\mathcal L}=1`) + ' times that edge\'s derivative. Everything here is one number per sample (or one for the batch, for ' + tex(R`\Omega`) + ').',
+  z: 'Each second line substitutes ' + tex(R`\bar o_k`) + ' from the previous step: its denominator cancels the edge\'s ' + tex(R`(1-o_k)\,o_k`) + '. This is the form you\'d compute. Everything here is one number per sample.',
+  v: PAR + SHAPES + 'Each ' + tex(R`\bar c_k`) + ' is a sum of numbers, so it has no second line.',
+  h: SHAPES + 'Matching the shapes is what turns the edge label ' + tex(R`W_{l+1}`) + ' into ' + tex(R`W_{l+1}^{\top}\delta_{l+1}`) + ': each node of layer ' + tex('l') + ' collects from every node of layer ' + tex('l+1') + ' it feeds.',
+  ze: SHAPES + tex(R`\odot`) + ' multiplies element by element: each node\'s ' + tex(R`\delta`) + ' uses only its own ' + tex(R`\tanh'`) + '.',
+  W: PAR + SHAPES + 'Each sample contributes an outer product, column times row; only the entries on edges are kept, since the rest of ' + tex('W') + ' is fixed at 0.',
+  b: PAR + SHAPES,
+  x: SHAPES + 'The input is data, so its gradient isn\'t used for training.',
+};
+function showStep(i, only) {
+  const cur = only ? [only] : steps[i], at = only ? stepOf[only] : i, curS = new Set(cur), on = new Set();
+  for (const id of cur) for (const e of nodes[id].out) if (!e.dash) on.add(e);
+  svg.classList.remove('hl'); dg.classList.remove('hl');
+  const st = id => id === 'y' ? 'fut' : curS.has(id) ? 'cur' : stepOf[id] < at ? 'done' : 'fut';
+  for (const n of Object.values(nodes)) {
+    const k = st(n.id); for (const c of ['done', 'cur', 'fut']) { n.el.classList.toggle(c, c === k); n.lab.classList.toggle(c, c === k); }
+    n.el.classList.remove('on', 'src'); n.lab.classList.remove('off');
+  }
+  for (const e of edges) {
+    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
+    e.el.classList.toggle('dim', !a && st(e.b) === 'fut');
+    e.el.removeAttribute('marker-end'); if (e.dash) e.el.removeAttribute('marker-start'); else e.el.setAttribute('marker-start', a ? (e.reg ? 'url(#m2r)' : 'url(#m1r)') : 'url(#m0r)');
+  }
+  const one = cur.length === 1 ? nodes[cur[0]] : null;
+  $('nt').innerHTML = one ? tex(G(one)) : tex(cur.map(id => G(nodes[id])).join(R`,\;`));
+  $('nd').innerHTML = one ? 'The gradient of ' + tex(R`\mathcal L`) + ' with respect to ' + tex(one.t) + '. ' + mix(one.d) : 'These gradients don\'t depend on each other, so they can be computed together.';
+  $('bh').textContent = `Step ${at + 1} of ${steps.length}`;
+  $('eq').innerHTML = tex(R`\begin{aligned}` + cur.map(local).join(R`\\[6pt]`) + R`\end{aligned}`, 1);
+  const nk = ({o: 'Om', c: 'v'})[cur[0].replace(/\d/g, '')] ?? cur[0].replace(/\d/g, '');
+  $('eqn').innerHTML = notes[nk];
+  const b = cur[0] !== 'L' ? backward(cur[0]) : null;
+  $('back').innerHTML = b ? tex(R`\begin{aligned}` + b.join(R`\\[2pt]`) + R`\end{aligned}`, 1) : '';
+}
+function setStep(i) {
+  step = Math.max(0, Math.min(steps.length - 1, i)); $('step').value = step;
+  $('sn').textContent = `Step ${step + 1} of ${steps.length}`; $('prev').disabled = step === 0; $('next').disabled = step === steps.length - 1;
+  showStep(step);
+}
+function setMode(m) {
+  mode = m; document.body.dataset.mode = m; $('m-' + m).checked = true;
+  svg.classList.toggle('bw', m === 'back'); dg.classList.toggle('bw', m === 'back');
+  for (const n of Object.values(nodes)) { n.lab.innerHTML = m === 'back' ? n.bwd : n.fwd; n.el.classList.remove('done', 'cur', 'fut'); n.lab.classList.remove('done', 'cur', 'fut'); }
+  cur = null;
+  if (m === 'back') setStep(step); else render(pin);
+}
+function render(id) {
+  if (id === cur) return; cur = id; show(id);
+  if (!id) { $('nt').textContent = 'No node selected'; $('nd').textContent = ''; $('rn').textContent = 'Hover over a node, or click one to keep it selected.'; $('routes').innerHTML = ''; $('back').innerHTML = ''; return; }
+  const n = nodes[id];
+  $('nt').innerHTML = tex(n.t); $('nd').innerHTML = mix(n.d) + ' <span style="white-space:nowrap">(' + esc(n.sh) + ')</span>';
+  const box = $('routes');
+  if (id === 'y') { $('rn').textContent = 'The labels are data: no gradient is taken with respect to them.'; box.innerHTML = ''; $('back').innerHTML = ''; return; }
+  if (id === 'L') { $('rn').textContent = 'The loss itself: its derivative with respect to itself is 1, the starting point of every route.'; box.innerHTML = tex(R`\frac{\partial\mathcal L}{\partial\mathcal L}=1`, 1); $('back').innerHTML = ''; return; }
+  const rs = routes(id), data = rs.filter(r => !r.some(e => e.reg)), reg = rs.filter(r => r.some(e => e.reg));
+  const sum = n.k === 'par' && data.length;
+  $('rn').innerHTML = `${rs.length} route${rs.length > 1 ? 's' : ''}` + (data.length && reg.length ? ` (${data.length} through the data, ${reg.length} through ${tex(R`\Omega`)})` : '') +
+    '. Each term multiplies the derivatives along one route. Hover over a term to see its route.' +
+    (sum ? ` A parameter is shared by the batch, so the data routes are summed over samples ${tex('k')}.` : '') +
+    (data.some(r => r.some(e => e.b === 'L' && e.a[0] === 'o')) ? ` The two ${tex('o')} factors cancel to ${tex(R`\frac{\alpha}{B}(o-y)`)}.` : '');
+  let h = `<div class="mx">${tex(lhsOf(n) + ' = ' + (sum ? R`\sum_{k=1}^{B}\Bigl[` : ''))}</div>`;
+  const row = (r, i, first) => `<div class="rt${r.some(e => e.reg) ? ' reg' : ''}" tabindex="0" data-r="${rs.indexOf(r)}">
+      <span class="op">${first ? '' : '+'}</span>
+      <div class="path mx">${tex(pathT(id, r))}</div>
+      <div class="mx">${tex(product(r))}</div>
+      <div class="lb mx">${tex(leib(r))}</div></div>`;
+  data.forEach((r, i) => h += row(r, i, i === 0));
+  if (sum) h += `<div class="mx">${tex(R`\Bigr]`)}</div>`;
+  reg.forEach((r, i) => h += row(r, i, !data.length && i === 0));
+  box.innerHTML = h;
+  const b = backward(id);
+  $('back').innerHTML = b ? tex(R`\begin{aligned}` + b.join(R`\\[2pt]`) + R`\end{aligned}`, 1) : '';
+}
+$('routes').addEventListener('pointerover', e => { const r = e.target.closest('.rt'); if (r) show(cur, +r.dataset.r); });
+$('routes').addEventListener('pointerout', e => { const r = e.target.closest('.rt'); if (r && !r.contains(e.relatedTarget)) show(cur); });
+$('routes').addEventListener('focusin', e => { const r = e.target.closest('.rt'); if (r) show(cur, +r.dataset.r); });
+$('routes').addEventListener('focusout', () => show(cur));
+
+const hot = window.claude?.hot;
+function start(d) {
+  if (d && nodes[d.pin]) pin = d.pin;
+  if (d?.all) $('all').checked = true;
+  dg.classList.toggle('all', $('all').checked);
+  if (Number.isInteger(d?.step)) step = d.step;
+  hot?.snapshot?.(() => ({pin, all: $('all').checked, mode, step}));
+  for (const n of Object.values(nodes)) {
+    const g = n.el, hasStep = n.id in stepOf;
+    const go = () => mode === 'back' ? (hasStep && showStep(step, n.id)) : render(n.id);
+    const back = () => mode === 'back' ? showStep(step) : render(pin);
+    const pick = () => { if (mode === 'back') { if (hasStep) setStep(stepOf[n.id]); } else { pin = n.id; cur = null; render(pin); } };
+    g.addEventListener('pointerenter', go);
+    g.addEventListener('pointerleave', back);
+    g.addEventListener('focus', go);
+    g.addEventListener('blur', back);
+    g.addEventListener('click', pick);
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  }
+  addEventListener('keydown', e => { if (e.key === 'Escape' && mode === 'routes') { pin = null; render(pin); document.activeElement?.blur?.(); } });
+  $('all').addEventListener('change', () => dg.classList.toggle('all', $('all').checked));
+  for (const r of document.querySelectorAll('input[name=mode]')) r.addEventListener('change', () => setMode(r.value));
+  $('step').addEventListener('input', () => setStep(+$('step').value));
+  $('prev').addEventListener('click', () => setStep(step - 1));
+  $('next').addEventListener('click', () => setStep(step + 1));
+  $('step').max = steps.length - 1;
+  setMode(d?.mode === 'back' ? 'back' : 'routes');
+}
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
