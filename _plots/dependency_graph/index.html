@@ -21,18 +21,19 @@ h1,h2{font-family:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
 h1{font-size:clamp(32px,4vw,44px)}
 h2{font-size:1.2rem}
 p{margin:0}
-.lede{color:var(--muted);max-width:75ch}
+.lede{color:var(--muted)}
 .lede strong{color:var(--ink);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:.9rem;color:var(--muted)}
 .bar label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--ink)}
 .bar input{width:18px;height:18px;accent-color:var(--accent)}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:center;font-size:.9rem;color:var(--muted);padding:2px 16px 14px}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:14px;height:14px;border:1.6px solid var(--ink);background:var(--panel)}
 .sw.c{border-radius:50%}.sw.p{border-radius:3px;background:var(--par)}.sw.d{border-style:dashed}.sw.t{border-radius:50%;border-width:2.6px}
 .ln{display:inline-block;width:22px;height:3px;border-radius:2px}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.dg{position:relative;min-width:880px;container-type:inline-size}
+.plot{min-width:880px}
+.dg{position:relative;container-type:inline-size}
 .dg svg{display:block;width:100%;height:auto}
 .nl,.el{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;line-height:1}
 .nl{--u:calc(100cqw / 27.6);font-size:calc(var(--u) * .36)}
@@ -95,6 +96,18 @@ svg.bw .n.done .s{stroke:var(--route);fill:color-mix(in srgb,var(--route) 12%,va
 svg.bw .n.cur .s{stroke:var(--route);stroke-width:.085;fill:color-mix(in srgb,var(--route) 40%,var(--panel))}
 svg.bw .n.fut,.dg.bw .nl.fut{opacity:.32}
 svg.bw .e.dim{opacity:.14}
+details.card{gap:0}
+details.card[open]{gap:10px}
+details.card>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;cursor:pointer;list-style:none;min-height:28px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2::before{content:"";display:inline-block;width:0;height:0;margin-right:10px;vertical-align:.12em;border-left:7px solid currentColor;border-block:5px solid transparent;transition:transform .12s}
+details.card[open]>summary h2::before{transform:rotate(90deg)}
+details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.divider{border-top:2px solid var(--line);padding-top:22px;margin-top:10px}
+.divider h2{font-size:1.5rem}
+.hint{border-left:3px solid var(--accent);padding:4px 0 4px 12px}
+.lnk{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rule{border-left:3px solid var(--route);padding:4px 0 4px 12px}
 @media (prefers-reduced-motion:no-preference){svg .e,svg .n,.nl{transition:opacity .12s}}
 </style>
@@ -106,54 +119,8 @@ svg.bw .e.dim{opacity:.14}
     <p class="lede">Every quantity in P-NET's loss and what it is computed from, in the notation of <code>pnet_one_file_manual_pytorch.py</code>. <strong>Hover over a node</strong> to see how the loss <span class="m">\mathcal L</span> depends on it. <strong>Routes to the loss</strong> highlights every route from the node to <span class="m">\mathcal L</span> and adds them up with the chain rule. <strong>Backward pass</strong> relabels every node with its gradient and steps through backpropagation, where each node's gradient needs only the gradients one edge ahead. <strong>Click</strong> a node to keep it selected (Esc clears), or, in the backward pass, to jump to its step.</p>
     <p class="lede">The graph draws P-NET as trained, with <span class="m">n_\text{layers}=6</span>: layers <span class="m">l=0,\dots,n_\text{layers}-1</span>, and one side head per layer, head <span class="m">m=l+1</span> reading <span class="m">\mathbf h_l</span>. Equations written with <span class="m">l</span>, <span class="m">m</span> and <span class="m">n_\text{layers}</span> hold for any depth; those for a specific node use its numbers.</p>
   </header>
-  <div class="bar">
-    <div class="modes" role="radiogroup" aria-label="View">
-      <label for="m-routes"><input type="radio" name="mode" id="m-routes" value="routes" checked> Routes to the loss</label>
-      <label for="m-back"><input type="radio" name="mode" id="m-back" value="back"> Backward pass</label>
-    </div>
-    <label for="all"><input type="checkbox" id="all"> Show every edge's derivative</label>
-    <div class="key">
-      <span><i class="sw c"></i>differs for each sample</span>
-      <span><i class="sw p"></i>shared by the batch</span>
-      <span><i class="sw d"></i>data</span>
-      <span><i class="sw t"></i>one number for the batch</span>
-      <span class="rt-only"><i class="ln" style="background:var(--route)"></i>route through the data</span>
-      <span class="rt-only"><i class="ln" style="background:var(--reg)"></i>route through <span class="m">\Omega</span></span>
-      <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 40%,var(--panel));border-color:var(--route)"></i>computed in this step</span>
-      <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 12%,var(--panel));border-color:var(--route)"></i>computed earlier</span>
-    </div>
-  </div>
-  <div class="steps bw">
-    <button class="btn" id="prev" type="button">Previous</button>
-    <input type="range" id="step" min="0" max="22" value="0" aria-label="Backward-pass step">
-    <button class="btn" id="next" type="button">Next</button>
-    <span id="sn"></span>
-  </div>
-  <div class="scroll"><div class="dg" id="dg"><svg id="svg" viewBox="0 0 27.6 13" role="img" aria-label="Dependency graph: input x feeds six layers, each with weights W and biases b; each layer's activations feed the next layer and a side head with weights v and bias c; the six head outputs and the L2 penalty Omega feed the loss L."></svg></div></div>
-  <div class="out">
-    <section class="card" aria-live="polite">
-      <div class="head"><span class="big" id="nt"></span><span class="sub" id="nd"></span></div>
-      <div class="rt-only" style="display:flex;flex-direction:column;gap:10px">
-        <h2>Sum over routes</h2>
-        <p class="note" id="rn"></p>
-        <div id="routes"></div>
-      </div>
-      <div class="bw" style="display:flex;flex-direction:column;gap:10px">
-        <h2 id="bh">This step</h2>
-        <p class="note rule">A node's gradient is the sum, over its outgoing edges, of the child's gradient times that edge's label, summed over the child's index: <span class="m">(\bar u)_a=\sum_{u\to c}\sum_{b}(\bar c)_b\,\frac{\partial c_b}{\partial u_a}</span>, where <span class="m">a</span> is <span class="m">u</span>'s index and <span class="m">b</span> is <span class="m">c</span>'s. Every child was computed in an earlier step, so each step looks only one edge ahead. The arrows are reversed in this view: gradients flow from each child back into the node.</p>
-        <div class="mx" id="eq"></div>
-        <div class="shp" id="shp"></div>
-        <p class="note" id="eqn"></p>
-      </div>
-    </section>
-    <section class="card">
-      <h2>Backward-pass form</h2>
-      <p class="note">Writes the same sum by reusing each layer's <span class="m">\delta_l\equiv\partial\mathcal L/\partial\zeta_l</span>, as backpropagation does. A bar is the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, per sample. For one sample, <span class="m">\delta_l</span> and <span class="m">\bar{\mathbf h}_l</span> are column vectors of length <span class="m">N_l</span>; stacking a batch's samples as rows makes them <span class="m">B\times N_l</span>.</p>
-      <div class="mx" id="back"></div>
-    </section>
-  </div>
-  <section class="card" id="labels">
-    <h2>Reading the edge labels</h2>
+  <details class="card" id="labels">
+    <summary><h2>Reading the edge labels</h2><span class="sub">Jacobian layout, index letters, and the chain rule along a path</span></summary>
     <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\zeta_l</span> is <span class="m">\dfrac{\partial(\zeta_l)_{j_l}}{\partial(W_l)_{p_l\,q_l}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}</span>. Each node has its own index letters, so labels from different edges never share an index by accident:</p>
     <div class="shp"><table>
       <thead><tr><th scope="col">Node</th><th scope="col">Index</th><th scope="col">Runs over</th></tr></thead>
@@ -170,16 +137,63 @@ svg.bw .e.dim{opacity:.14}
     <p><strong>The chain rule along a path</strong> multiplies the labels from the end back to the start and sums over the indices of every node strictly between them. Neighboring factors share exactly one node's index: a factor's parent index is the next factor's child index, as in a matrix product. For <span class="m">W_l\to\zeta_l\to\mathbf h_l</span>:</p>
     <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\zeta_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}}_{W_l\to\zeta_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{q_l}</span></div>
     <p>Summing over <span class="m">j_l</span> sets <span class="m">j_l=p_l</span> in the other factor, which leaves one bracket: the entry is 0 unless the weight's row is the node being differentiated. The full derivative has three indices, shape <span class="m">N_l\times N_l\times N_{l-1}</span> in this layout, but backpropagation never builds it: it contracts it with <span class="m">\bar{\mathbf h}_l</span> right away, and the bracket collapses that sum too (see the <span class="m">\bar W_l</span> step of the backward pass). The labels on the two edges out of <span class="m">W_l</span> apply only to entries that are edges of the pathway mask; the rest of <span class="m">W_l</span> is fixed at 0.</p>
-  </section>
+  </details>
+  <div class="divider"><h2>Interactive graph</h2></div>
+  <div class="bar">
+    <div class="modes" role="radiogroup" aria-label="View">
+      <label for="m-routes"><input type="radio" name="mode" id="m-routes" value="routes" checked> Routes to the loss</label>
+      <label for="m-back"><input type="radio" name="mode" id="m-back" value="back"> Backward pass</label>
+    </div>
+    <label for="all"><input type="checkbox" id="all"> Show every edge's derivative</label>
+  </div>
+  <div class="steps bw">
+    <button class="btn" id="prev" type="button">Previous</button>
+    <input type="range" id="step" min="0" max="22" value="0" aria-label="Backward-pass step">
+    <button class="btn" id="next" type="button">Next</button>
+    <span id="sn"></span>
+  </div>
+  <div class="scroll"><div class="plot"><div class="dg" id="dg"><svg id="svg" viewBox="0 0 27.6 13" role="img" aria-label="Dependency graph: input x feeds six layers, each with weights W and biases b; each layer's activations feed the next layer and a side head with weights v and bias c; the six head outputs and the L2 penalty Omega feed the loss L."></svg></div>
+      <div class="key" role="group" aria-label="Legend">
+        <span><i class="sw c"></i>differs for each sample</span>
+        <span><i class="sw p"></i>shared by the batch</span>
+        <span><i class="sw d"></i>data</span>
+        <span><i class="sw t"></i>one number for the batch</span>
+        <span class="rt-only"><i class="ln" style="background:var(--route)"></i>route through the data</span>
+        <span class="rt-only"><i class="ln" style="background:var(--reg)"></i>route through <span class="m">\Omega</span></span>
+        <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 40%,var(--panel));border-color:var(--route)"></i>computed in this step</span>
+        <span class="bw"><i class="sw c" style="background:color-mix(in srgb,var(--route) 12%,var(--panel));border-color:var(--route)"></i>computed earlier</span>
+      </div>
+  </div></div>
+  <div class="out">
+    <section class="card" aria-live="polite">
+      <div class="head"><span class="big" id="nt"></span><span class="sub" id="nd"></span></div>
+      <div class="rt-only" style="display:flex;flex-direction:column;gap:10px">
+        <h2>Sum over routes</h2>
+        <p class="note" id="rn"></p>
+        <div id="routes"></div>
+      </div>
+      <div class="bw" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="bh">This step</h2>
+        <p class="note rule">A bar marks the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, and <span class="m">\delta_l\equiv\bar\zeta_l</span> is the one for <span class="m">\zeta_l</span>. A node's gradient is the sum, over its outgoing edges, of the child's gradient times that edge's label, summed over the child's index: <span class="m">(\bar u)_a=\sum_{u\to c}\sum_{b}(\bar c)_b\,\frac{\partial c_b}{\partial u_a}</span>, where <span class="m">a</span> is <span class="m">u</span>'s index and <span class="m">b</span> is <span class="m">c</span>'s. Every child was computed in an earlier step, so each step looks only one edge ahead. The arrows are reversed in this view: gradients flow from each child back into the node.</p>
+        <div class="mx" id="eq"></div>
+        <div class="shp" id="shp"></div>
+        <p class="note" id="eqn"></p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Backward-pass form</h2>
+      <p class="note rt-only hint">More detail is available in <button type="button" class="lnk" id="to-back">Backward pass</button> mode, which steps through backpropagation one node at a time and writes each step with its indices and shapes.</p>
+      <p class="note">Writes the same sum by reusing each layer's <span class="m">\delta_l\equiv\partial\mathcal L/\partial\zeta_l</span>, as backpropagation does. A bar is the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, per sample. For one sample, <span class="m">\delta_l</span> and <span class="m">\bar{\mathbf h}_l</span> are column vectors of length <span class="m">N_l</span>; stacking a batch's samples as rows makes them <span class="m">B\times N_l</span>.</p>
+      <div class="mx" id="back"></div>
+    </section>
+  </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
 <script>
 {
 const R = String.raw, NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// KaTeX has no \cancelto, so draw it as a strike-through with the value above
-const TM = {'\\cancelto': '\\kern.12em{\\overset{#1}{\\cancel{#2}}}\\kern.12em'};
-const tex = (s, d) => window.katex ? katex.renderToString(s, {throwOnError: false, displayMode: !!d, macros: {...TM}}) : esc(s);
+const tex = (s, d) => window.katex ? katex.renderToString(s, {throwOnError: false, displayMode: !!d}) : esc(s);
 const mix = s => s.split('$').map((t, i) => i % 2 ? tex(t) : esc(t)).join('');
 document.querySelectorAll('.m').forEach(e => e.innerHTML = tex(e.textContent, e.classList.contains('d')));
 
@@ -315,6 +329,11 @@ function IX(id) {
 // one entry of a node's quantity, e.g. (W_2)_{p_2 q_2}; with s, one sample's value
 const comp = (n, s) => { const ix = IX(n.id), b = n.t + (s ? '[k]' : ''); return ix.length ? R`(${b})_{${ix.join(R`\,`)}}` : b; };
 const lhsOf = n => R`\frac{\partial\mathcal L}{\partial ${comp(n, !(n.k === 'par' || n.k === 'top'))}}`;
+// the same entry of the gradient in bar notation, as the backward-pass panels write it (zeta_l's bar is delta_l)
+const barOf = n => {
+  const ix = IX(n.id), k = n.k === 'par' || n.k === 'top' ? '' : '[k]', e = b => ix.length ? R`(${b + k})_{${ix.join(R`\,`)}}` : b + k;
+  return n.id.startsWith('ze') ? e(G(n)) + R` \equiv ` + e(R`\bar\zeta_{${n.id.slice(2)}}`) : e(G(n));  // zeta_l's bar is named delta_l
+};
 // the sum over the indices of every node strictly between a route's ends
 const between = r => { const ix = r.slice(0, -1).reverse().flatMap(e => IX(e.b)); return ix.length ? R`\sum_{${ix.join(',')}}` : ''; };
 function product(r) {
@@ -324,13 +343,18 @@ function product(r) {
 const leib = r => between(r) + [...r].reverse().map(e => R`\frac{\partial ${comp(nodes[e.b])}}{\partial ${comp(nodes[e.a])}}`).join(R`\allowbreak `);
 const pathT = (id, r) => [nodes[id].t, ...r.map(e => nodes[e.b].t)].join(R`\to `);
 
-function chain(l, from) {  // the delta recursion from layer l up to the top
+function chain(l, from) {  // the delta recursion from layer l up to the top: the node's own layer, then layers above it in general form
+  const nl = R`n_\text{layers}`, D = j => R`\delta_{${j}} \equiv \bar\zeta_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`;
+  const Hb = (j, j1, w) => R`\bar{\mathbf h}_{${j}} &= \bar z_{${j1}}\,\mathbf v_{${j1}}` + (w ? R` + W_{${j1}}^{\top}\delta_{${j1}}` : '');
   const L = [];
-  for (let j = l; j < NL; j++) {
-    if (j > l || from === 'ze') L.push(R`\delta_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`);
-    L.push(R`\bar{\mathbf h}_{${j}} &= \bar z_{${j + 1}}\,\mathbf v_{${j + 1}}` + (j < NL - 1 ? R` + W_{${j + 1}}^{\top}\delta_{${j + 1}}` : ''));
+  if (from === 'ze') L.push(D(l));
+  L.push(Hb(l, l + 1, l < NL - 1));
+  if (l < NL - 1) {
+    const r = R`\qquad j=${l + 1},\dots,${nl}-1`;
+    L.push(D('j') + r, Hb('j', 'j+1', true) + r, R`&\qquad\text{(no }W_{j+1}^{\top}\delta_{j+1}\text{ term for }j=${nl}-1\text{)}`);
   }
-  L.push(R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y),\quad m=${l + 1},\dots,${NL}`);
+  L.push(l < NL - 1 ? R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y)\qquad m=${l + 1},\dots,${nl}`
+                    : R`\bar z_{${l + 1}} &= \frac{\alpha_{${l + 1}}}{B}\,(o_{${l + 1}}-y)`);
   return L;
 }
 const typ = id => id.replace(/\d/g, ''), idx = id => +id.replace(/\D/g, '');
@@ -353,6 +377,8 @@ function BK(t, i) {
   if (t === 'b') return [R`\bar{\mathbf b}_{${l}} &= ${S}\delta_{${l}}[k]`, ...chain(l, 'ze')];
   return null;
 }
+// the Backward-pass form card: every equation starts at the same left edge
+const leftAligned = b => R`\begin{aligned}` + b.map(q => q.startsWith('&') ? q : '&' + q.replace('&', '')).join(R`\\[2pt]`) + R`\end{aligned}`;
 const backward = id => id === 'y' ? null : BK(typ(id), idx(id));
 
 const $ = id => document.getElementById(id);
@@ -361,7 +387,7 @@ let pin = 'W2', cur = null, mode = 'routes', step = 0;
 // one step, for node type t and index i: first the sum over outgoing edges (child's gradient times the
 // edge's label, as on the graph); a second line only where the same thing is rewritten
 function EQ(t, i) {
-  const S = R`\sum_{k=1}^{B}`, l = i, C = q => R`\cancelto{1}{${q}}`;
+  const S = R`\sum_{k=1}^{B}`, l = i, C = q => R`\kern.15em\cancel{${q}}\kern.15em`;  // a factor equal to 1, struck out
   const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`q_{${l}}`, hp = hv(l - 1), r = R`r_{${i}}`;
   if (t === 'L') return [R`\bar{\mathcal L} &= 1`];
   if (t === 'Om') return [R`\bar\Omega &= \bar{\mathcal L} = 1`];
@@ -376,9 +402,9 @@ function EQ(t, i) {
                     R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}} + W_{${l + 1}}^{\top}\delta_{${l + 1}}`]
                  : [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}}`, R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}}`];
   }
-  if (t === 'ze') return [R`(\delta_{${l}})_{${jl}} &= \sum_{${il}}(\bar{\mathbf h}_{${l}})_{${il}}\,[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`,
+  if (t === 'ze') return [R`(\delta_{${l}})_{${jl}} \equiv (\bar\zeta_{${l}})_{${jl}} &= \sum_{${il}}(\bar{\mathbf h}_{${l}})_{${il}}\,[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`,
                           R`&= (\bar{\mathbf h}_{${l}})_{${jl}}\,\bigl(1-(\mathbf h_{${l}})_{${jl}}^{2}\bigr)`,
-                          R`\delta_{${l}} &= \bar{\mathbf h}_{${l}}\odot\bigl(1-\mathbf h_{${l}}^{2}\bigr)`];
+                          R`\delta_{${l}} \equiv \bar\zeta_{${l}} &= \bar{\mathbf h}_{${l}}\odot\bigl(1-\mathbf h_{${l}}^{2}\bigr)`];
   if (t === 'W') return [R`(\bar W_{${l}})_{${pl}\,${ql}} &= ${S}\sum_{${jl}}(\delta_{${l}}[k])_{${jl}}\,[${jl}{=}${pl}]\,(${hp}[k])_{${ql}} + ${C(R`\bar\Omega`)}\,2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
                          R`&= ${S}(\delta_{${l}}[k])_{${pl}}\,(${hp}[k])_{${ql}} + 2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
                          R`\bar W_{${l}} &= ${S}\delta_{${l}}[k]\,${hp}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`];
@@ -457,7 +483,7 @@ function showStep(i, only) {
   $('shp').innerHTML = shapeTable(gs);
   $('eqn').innerHTML = notes[gs[0].t];
   const bk = gs.map(g => BK(g.t, g.i)), b = cur[0] !== 'L' ? [...new Set([...bk.map(x => x[0]), ...bk.flatMap(x => x.slice(1))])] : null;  // each node's own line, then the shared ones
-  $('back').innerHTML = b ? tex(R`\begin{aligned}` + b.join(R`\\[2pt]`) + R`\end{aligned}`, 1) : '';
+  $('back').innerHTML = b ? tex(leftAligned(b), 1) : '';
 }
 function setStep(i) {
   step = Math.max(0, Math.min(steps.length - 1, i)); $('step').value = step;
@@ -485,7 +511,7 @@ function render(id) {
     '. Each term multiplies the edge labels along one route and sums over the indices of the nodes in between (see <a href="#labels">Reading the edge labels</a>). Hover over a term to see its route.' +
     (sum ? ` A parameter is shared by the batch, so the data routes are summed over samples ${tex('k')}.` : '') +
     (data.some(r => r.some(e => e.b === 'L' && e.a[0] === 'o')) ? ` The two ${tex('o')} factors cancel to ${tex(R`\frac{\alpha}{B}(o-y)`)}.` : '');
-  let h = `<div class="mx">${tex(lhsOf(n) + ' = ' + (sum ? R`\sum_{k=1}^{B}\Bigl[` : ''))}</div>`;
+  let h = `<div class="mx">${tex(barOf(n) + R` \equiv ` + lhsOf(n) + ' = ' + (sum ? R`\sum_{k=1}^{B}\Bigl[` : ''))}</div>`;
   const row = (r, i, first) => `<div class="rt${r.some(e => e.reg) ? ' reg' : ''}" tabindex="0" data-r="${rs.indexOf(r)}">
       <span class="op">${first ? '' : '+'}</span>
       <div class="path mx">${tex(pathT(id, r))}</div>
@@ -496,7 +522,7 @@ function render(id) {
   reg.forEach((r, i) => h += row(r, i, !data.length && i === 0));
   box.innerHTML = h;
   const b = backward(id);
-  $('back').innerHTML = b ? tex(R`\begin{aligned}` + b.join(R`\\[2pt]`) + R`\end{aligned}`, 1) : '';
+  $('back').innerHTML = b ? tex(leftAligned(b), 1) : '';
 }
 $('routes').addEventListener('pointerover', e => { const r = e.target.closest('.rt'); if (r) show(cur, +r.dataset.r); });
 $('routes').addEventListener('pointerout', e => { const r = e.target.closest('.rt'); if (r && !r.contains(e.relatedTarget)) show(cur); });
@@ -529,6 +555,8 @@ function start(d) {
   $('prev').addEventListener('click', () => setStep(step - 1));
   $('next').addEventListener('click', () => setStep(step + 1));
   $('step').max = steps.length - 1;
+  $('to-back').addEventListener('click', () => { setMode('back'); $('m-back').focus(); });
+  document.addEventListener('click', e => { if (e.target.closest?.('a[href="#labels"]')) $('labels').open = true; });
   setMode(d?.mode === 'back' ? 'back' : 'routes');
 }
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
