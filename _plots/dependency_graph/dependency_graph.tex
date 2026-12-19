@@ -1,0 +1,211 @@
+% Dependency graph of P-NET's loss, in the notation of pnet_one_file_manual_pytorch.py.
+% Build: pdflatex dependency_graph.tex   (one page per picture)
+% Page 1: one layer l, every edge labeled with its local derivative (the child's derivative with respect to the parent).
+% Page 2: the whole network; the routes from W_2 to L are highlighted.
+% Page 3: the backward pass, every layer's delta and the gradients made from it.
+% Pages 4-9: the same, one step at a time, from delta_5 down to delta_0.
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,fit}
+\definecolor{route}{HTML}{D95F02}   % routes through the data
+\definecolor{reg}{HTML}{5E5AB0}     % the L2 penalty's route
+\definecolor{param}{HTML}{EAF1FB}
+\tikzset{
+  var/.style={circle,draw,thick,minimum size=11mm,inner sep=1pt},          % different for every sample k
+  par/.style={rectangle,rounded corners=3pt,draw,thick,fill=param,minimum size=8.5mm,inner sep=2pt},  % shared by the whole batch
+  dat/.style={rectangle,draw,dashed,minimum size=8mm,inner sep=2pt,text=black!70},  % data, not trained
+  top/.style={circle,draw,very thick,minimum size=12mm,inner sep=1pt},
+  e/.style={-{Stealth[length=2.6mm]},thick,draw=black!65},
+  lab/.style={font=\scriptsize,fill=white,inner sep=1.2pt,text=black!85},
+  hot/.style={e,draw=route,line width=1.6pt},
+  hotreg/.style={e,draw=reg,line width=1.6pt},
+}
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Page 1: one layer, with local derivatives
+\begin{tikzpicture}
+  \node[var] (hm) at (0,0) {$\mathbf h_{l-1}$};
+  \node[var] (zeta) at (3.2,0) {$\zeta_l$};
+  \node[var] (h) at (6.4,0) {$\mathbf h_l$};
+  \node[var] (zeta2) at (9.6,0) {$\zeta_{l+1}$};
+  \node[var] (h2) at (12.8,0) {$\mathbf h_{l+1}$};
+  \node[par] (W) at (2.2,-2.3) {$W_l$};
+  \node[par] (b) at (4.2,-2.3) {$\mathbf b_l$};
+  \node[par] (W2) at (8.6,-2.3) {$W_{l+1}$};
+  \node[par] (b2) at (10.6,-2.3) {$\mathbf b_{l+1}$};
+  \node[par] (v) at (4.4,2.6) {$\mathbf v_{l+1}$};
+  \node[par] (c) at (8.4,2.6) {$c_{l+1}$};
+  \node[var] (z) at (6.4,2.6) {$z_{l+1}$};
+  \node[var] (o) at (6.4,4.6) {$o_{l+1}$};
+  \node[top] (L) at (9.6,6.6) {$\mathcal L$};
+  \node[dat] (y) at (7.2,7.4) {$y$};
+  \node[var] (Om) at (6.4,-4.6) {$\Omega$};
+  \node[font=\small,text=black!60] (below) at (-2.4,0) {$\cdots$};
+  \node[font=\small,text=black!60,align=center] (above) at (15.4,1.9) {later layers\\and heads};
+
+  \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\zeta_{l-1}$, \dots} (hm);
+  \draw[e] (hm) -- node[lab]{$W_l$} (zeta);
+  \draw[e] (W) -- node[lab,pos=.45]{$(\mathbf h_{l-1})_j$} (zeta);
+  \draw[e] (b) -- node[lab,pos=.45]{$1$} (zeta);
+  \draw[e] (zeta) -- node[lab]{$1-\mathbf h_l^{2}$} (h);
+  \draw[e] (h) -- node[lab]{$W_{l+1}$} (zeta2);
+  \draw[e] (W2) -- node[lab,pos=.45]{$(\mathbf h_l)_j$} (zeta2);
+  \draw[e] (b2) -- node[lab,pos=.45]{$1$} (zeta2);
+  \draw[e] (zeta2) -- node[lab]{$1-\mathbf h_{l+1}^{2}$} (h2);
+  \draw[e,draw=black!40] (h2) -- (above);
+  \draw[e,draw=black!40] (above) |- node[lab,pos=.75,fill=none,text=black!55]{\dots} (L);
+  \draw[e] (h) -- node[lab]{$\mathbf v_{l+1}$} (z);
+  \draw[e] (v) -- node[lab]{$\mathbf h_l$} (z);
+  \draw[e] (c) -- node[lab]{$1$} (z);
+  \draw[e] (z) -- node[lab]{$(1-o_{l+1})\,o_{l+1}$} (o);
+  \draw[e] (o) -- node[lab,above left=-1pt,pos=.5]{$\dfrac{\alpha_{l+1}}{B}\,\dfrac{o_{l+1}-y}{(1-o_{l+1})\,o_{l+1}}$} (L);
+  \draw[e,draw=black!35,dashed] (y) -- (L);
+  \draw[e] (W.south) -- node[lab,pos=.5]{$2\lambda W_l$} (Om);
+  \draw[e] (W2.south) -- node[lab,pos=.5]{$2\lambda W_{l+1}$} (Om);
+  \draw[e] (v.west) -- ++(-7.6,0) |- node[lab,pos=.75]{$2\mu_{l+1}\mathbf v_{l+1}$} (Om.west);
+  \draw[e] (Om.east) -- (17,-4.6) -- node[lab,pos=.5]{$1$} (17,-4.6) |- (17,8.4) -| (L.north);
+
+  % key
+  \node[align=left,anchor=north west,font=\small,text width=17.6cm] at (-2.8,-5.9) {%
+    \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$.
+    $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
+    \tikz\node[var,minimum size=4mm]{}; differs for each sample $k$ (write $\zeta_l[k]$, \dots) \quad
+    \tikz\node[par,minimum size=4mm]{}; shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
+    \tikz\node[dat,minimum size=4mm]{}; data\\[2pt]
+    Labels are written as vectors and matrices for short; entry by entry,
+    $\dfrac{\partial(\zeta_l)_m}{\partial(\mathbf h_{l-1})_i}=(W_l)_{m,i}$,\;
+    $\dfrac{\partial(\zeta_l)_m}{\partial(W_l)_{i,j}}=\delta_{m,i}(\mathbf h_{l-1})_j$ (Kronecker $\delta$),\;
+    $\dfrac{\partial(\mathbf h_l)_i}{\partial(\zeta_l)_i}=1-(\mathbf h_l)_i^{2}$,\;
+    $\dfrac{\partial z_{l+1}}{\partial(\mathbf h_l)_i}=(\mathbf v_{l+1})_i$.\\[4pt]
+    \textbf{Why $\delta_l$ works.} Every route from $W_l$ or $\mathbf b_l$ to $\mathcal L$ (other than through $\Omega$) passes through $\zeta_l$, and
+    $\mathbf h_l$ has exactly two children. So
+    $(\delta_l)_i\equiv\dfrac{\partial\mathcal L}{\partial(\zeta_l)_i}
+     =\Bigl(\dfrac{\partial\mathcal L}{\partial z_{l+1}}(\mathbf v_{l+1})_i+\sum_m(\delta_{l+1})_m(W_{l+1})_{m,i}\Bigr)\bigl(1-(\mathbf h_l)_i^{2}\bigr)$,
+    where $\delta_{l+1}$ already contains every route through the later layers and heads.};
+\end{tikzpicture}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Page 2: the whole network. Layer l: zeta_l = W_l h_{l-1} + b_l, h_l = tanh(zeta_l), h_{-1} = x.
+% Head k = 1..6 reads h_{k-1}: z_k = v_k^T h_{k-1} + c_k, o_k = sigma(z_k).
+\begin{tikzpicture}
+  \def\s{3.4}  % width of one layer
+  \def\hl{2}   % highlighted layer
+  \node[dat,minimum size=11mm] (h-1) at (0,0) {$\mathbf x=\mathbf h_{-1}$};
+  \foreach \l in {0,...,5} {
+    \pgfmathsetmacro\xz{\s*\l+\s/2} \pgfmathsetmacro\xh{\s*(\l+1)}
+    \pgfmathtruncatemacro\k{\l+1}
+    \node[var] (zeta\l) at (\xz,0) {$\zeta_{\l}$};
+    \node[var] (h\l) at (\xh,0) {$\mathbf h_{\l}$};
+    \node[par] (W\l) at (\xz-.6,-1.9) {$W_{\l}$};
+    \node[par] (b\l) at (\xz+.6,-1.9) {$\mathbf b_{\l}$};
+    \node[par] (v\k) at (\xh-1,1.75) {$\mathbf v_{\k}$};
+    \node[par] (c\k) at (\xh+1,1.75) {$c_{\k}$};
+    \node[var] (z\k) at (\xh,2.75) {$z_{\k}$};
+    \node[var] (o\k) at (\xh,4.4) {$o_{\k}$};
+  }
+  \node[top] (L) at (\s*3.5,7) {$\mathcal L$};
+  \node[dat] (y) at (\s*3.5-2.6,7) {$y$};
+  \node[var] (Om) at (\s*3.5,-5) {$\Omega$};
+  \foreach \l in {0,...,5} {
+    \pgfmathtruncatemacro\k{\l+1} \pgfmathtruncatemacro\m{\l-1}
+    % edges into zeta_l: highlighted only from W_hl (and onward from h_hl)
+    \ifnum\l>\hl\relax \draw[hot] (h\m) -- (zeta\l); \else \draw[e] (h\m) -- (zeta\l); \fi
+    \ifnum\l=\hl\relax \draw[hot] (W\l) -- (zeta\l); \else \draw[e] (W\l) -- (zeta\l); \fi
+    \draw[e] (b\l) -- (zeta\l);
+    \ifnum\l<\hl\relax \draw[e] (zeta\l) -- (h\l); \draw[e] (h\l) -- (z\k); \draw[e] (z\k) -- (o\k); \draw[e] (o\k) -- (L);
+    \else \draw[hot] (zeta\l) -- (h\l); \draw[hot] (h\l) -- (z\k); \draw[hot] (z\k) -- (o\k); \draw[hot] (o\k) -- (L); \fi
+    \draw[e] (v\k) -- (z\k); \draw[e] (c\k) -- (z\k);
+    % W_l -> Omega: straight down, then to Omega, so no line passes a b box
+    \ifnum\l=\hl\relax \draw[hotreg] (W\l.south) -- ++(0,-.75) -- (Om); \else \draw[e,draw=black!30] (W\l.south) -- ++(0,-.75) -- (Om); \fi
+  }
+  \draw[e,draw=black!35,dashed] (y) -- (L);
+  \draw[hotreg] (Om.east) -- (\s*6+1.4,-5) |- (L.east);
+
+  \node[align=left,anchor=north west,font=\small,text width=20.5cm] at (-.8,-6) {%
+    \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\zeta_2$.
+    They reach four heads (outputs $o_3,\dots,o_6$), so $\partial\mathcal L/\partial W_2$ has a term for each. Only $W_5$ has a single such route.
+    \textcolor{reg}{\textbf{Purple}}: through the L2 penalty $\Omega$, giving the $2\lambda W_2$ term.\\[2pt]
+    $\Omega$ also depends on every head weight $\mathbf v_1,\dots,\mathbf v_6$ (page 1); those six arrows are left out here. Shapes as on page 1:
+    circles differ for each sample, filled boxes are shared by the batch, dashed boxes are data.};
+\end{tikzpicture}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Pages 3-9: the backward pass. A bar means the loss's derivative: \bar u = dL/du, and delta_l = \bar zeta_l.
+% Same positions as page 2, but arrows point the way the derivatives flow: from L back toward the input.
+% \backward{s}: s = -1 draws the overview (page 3); s = 5..0 draws the step that computes delta_s.
+\tikzset{
+  b-plain/.style={var,minimum size=10mm}, bp-plain/.style={par},
+  b-done/.style={var,minimum size=10mm,draw=route,fill=route!12}, bp-done/.style={par,draw=route,fill=route!12},
+  b-cur/.style={var,minimum size=10mm,draw=route,fill=route!38,very thick}, bp-cur/.style={par,draw=route,fill=route!38,very thick},
+  b-fut/.style={var,minimum size=10mm,draw=black!22,text=black!30}, bp-fut/.style={par,draw=black!22,fill=white,text=black!30},
+  be-plain/.style={e}, be-done/.style={e,draw=route!60}, be-cur/.style={e,draw=route,line width=1.8pt}, be-fut/.style={e,draw=black!13},
+}
+\newcommand\backward[1]{%
+\begin{tikzpicture}
+  \def\s{4}
+  \foreach \l/\n/\ne in {0/9229/27687,1/1387/15651,2/1066/1396,3/447/1070,4/147/447,5/26/148} {
+    \pgfmathsetmacro\xz{\s*\l+\s/2} \pgfmathsetmacro\xh{\s*(\l+1)} \pgfmathtruncatemacro\k{\l+1}
+    \ifnum#1<0 \def\ns{b-plain}\def\ps{bp-plain}\def\es{be-plain}%
+    \else\ifnum\l>#1 \def\ns{b-done}\def\ps{bp-done}\def\es{be-done}%
+    \else\ifnum\l=#1 \def\ns{b-cur}\def\ps{bp-cur}\def\es{be-cur}%
+    \else \def\ns{b-fut}\def\ps{bp-fut}\def\es{be-fut}\fi\fi\fi
+    % known as soon as the forward pass is done
+    \node[var,minimum size=10mm] (zb\k) at (\xh,2.75) {$\bar z_{\k}$};
+    \node[font=\scriptsize,text=black!70] at (\xh,3.75) {$\tfrac{\alpha_{\k}}{B}(o_{\k}-y)$};
+    \node[par] (vb\k) at (\xh-1,1.75) {$\bar{\mathbf v}_{\k}$};
+    \node[par] (cb\k) at (\xh+1,1.75) {$\bar c_{\k}$};
+    \draw[e] (zb\k) -- (vb\k); \draw[e] (zb\k) -- (cb\k);
+    % computed layer by layer, from the top down
+    \node[\ns] (hb\l) at (\xh,0) {$\bar{\mathbf h}_{\l}$};
+    \node[\ns] (d\l) at (\xz,0) {$\delta_{\l}$};
+    \node[font=\tiny,text=black!55] at (\xz,.88) {$B\times\n$};
+    \node[\ps] (Wb\l) at (\xz-.6,-1.9) {$\bar W_{\l}$};
+    \node[\ps] (bb\l) at (\xz+.6,-1.9) {$\bar{\mathbf b}_{\l}$};
+    \node[font=\tiny,text=black!55,align=center] at (\xz-.6,-2.75) {\ne\\edges};
+    \draw[\es] (zb\k) -- (hb\l);
+    \draw[\es] (hb\l) -- (d\l);
+    \draw[\es] (d\l) -- (Wb\l); \draw[\es] (d\l) -- (bb\l);
+  }
+  \foreach \l in {0,...,4} {  % from the layer above: drawn once every node exists
+    \pgfmathtruncatemacro\u{\l+1}
+    \ifnum#1<0 \def\es{be-plain}\else\ifnum\l>#1 \def\es{be-done}\else\ifnum\l=#1 \def\es{be-cur}\else\def\es{be-fut}\fi\fi\fi
+    \draw[\es] (d\u) -- (hb\l);
+  }
+  \node[dat,minimum size=11mm,text=black!45,draw=black!35] (x) at (0,0) {$\mathbf x$};
+  \ifnum#1<0
+    % the local factors, written once, on layer 3; every layer has the same pattern
+    \path (zb4) -- node[lab]{$\mathbf v_4$} (hb3);
+    \path (d4) -- node[lab,above=1pt,fill=none]{$W_4^{\top}$} (hb3);
+    \path (hb3) -- node[lab,above=1pt,fill=none]{$\odot\tanh'_3$} (d3);
+    \node[font=\bfseries,anchor=west] at (-.6,4.7) {The backward pass: each layer's $\delta$, and the gradients made from it};
+    \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
+      A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\delta_l=\bar\zeta_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward $\mathbf x$, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
+      $\bar z_{l+1}=\dfrac{\alpha_{l+1}}{B}(o_{l+1}-y)$ is known once the forward pass is done.
+      Then, from $l=5$ down to $0$:\quad
+      $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\delta_{l+1}$ \;(no second term for $l=5$),\qquad
+      $\delta_l=\bar{\mathbf h}_l\odot(1-\mathbf h_l^{2})$.\\[3pt]
+      Gradients, summed over the batch: $(\bar W_l)_{i,j}=\sum_k(\delta_l[k])_i(\mathbf h_{l-1}[k])_j+2\lambda(W_l)_{i,j}$ for each edge,\;
+      $\bar{\mathbf b}_l=\sum_k\delta_l[k]$,\;
+      $\bar{\mathbf v}_{l+1}=\sum_k\bar z_{l+1}[k]\,\mathbf h_l[k]+2\mu_{l+1}\mathbf v_{l+1}$,\;
+      $\bar c_{l+1}=\sum_k\bar z_{l+1}[k]$.\\[3pt]
+      Shapes, with samples as rows (as in your arrays): $\delta_l$ and $\bar{\mathbf h}_l$ are $B\times N_l$ (gray, above each $\delta$); $W_{l+1}$ is $N_{l+1}\times N_l$;
+      $W_{l+1}^{\top}\delta_{l+1}$ for one sample is a row of $\delta_{l+1}$ times $W_{l+1}$, which is $1\times N_l$. Each $\bar W_l$ has one entry per edge (gray, below).};
+  \else
+    \pgfmathtruncatemacro\n{6-#1} \pgfmathtruncatemacro\u{#1+1} \pgfmathtruncatemacro\v{#1+2}
+    \ifnum#1=5
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\delta_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$.};
+    \else
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\delta_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\delta_{\u}$: its own head, plus everything above it, already collected in $\delta_{\u}$.};
+    \fi
+    \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
+      \tikz\node[b-cur,minimum size=4mm]{}; computed in this step\quad
+      \tikz\node[b-done,minimum size=4mm]{}; computed in earlier steps\quad
+      \tikz\node[b-fut,minimum size=4mm]{}; not yet computed\quad
+      \tikz\node[var,minimum size=4mm]{}; known after the forward pass.\quad
+      Then $\delta_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
+  \fi
+\end{tikzpicture}}
+\backward{-1}
+\foreach \st in {5,4,...,0} {\backward{\st}}
+\end{document}

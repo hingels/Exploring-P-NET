@@ -6,6 +6,7 @@
 !*.py
 !*/
 !*.ipynb
+!_plots/dependency_graph/*
 _testing/
 _test/
 logs/
