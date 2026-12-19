@@ -152,7 +152,7 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
     <button class="btn" id="next" type="button">Next</button>
     <span id="sn"></span>
   </div>
-  <div class="scroll"><div class="plot"><div class="dg" id="dg"><svg id="svg" viewBox="0 0 27.6 13" role="img" aria-label="Dependency graph: input x feeds six layers, each with weights W and biases b; each layer's activations feed the next layer and a side head with weights v and bias c; the six head outputs and the L2 penalty Omega feed the loss L."></svg></div>
+  <div class="scroll"><div class="plot"><div class="dg" id="dg"><svg id="svg" viewBox="0 0 27.6 13.8" role="img" aria-label="Dependency graph: input x feeds six layers, each with weights W and biases b; each layer's activations feed the next layer and a side head with weights v and bias c; the six head outputs and the L2 penalty Omega feed the loss L."></svg></div>
       <div class="key" role="group" aria-label="Legend">
         <span><i class="sw c"></i>differs for each sample</span>
         <span><i class="sw p"></i>shared by the batch</span>
@@ -197,10 +197,10 @@ const tex = (s, d) => window.katex ? katex.renderToString(s, {throwOnError: fals
 const mix = s => s.split('$').map((t, i) => i % 2 ? tex(t) : esc(t)).join('');
 document.querySelectorAll('.m').forEach(e => e.innerHTML = tex(e.textContent, e.classList.contains('d')));
 
-// ---- layout, in diagram units (the viewBox is 27.6 x 13) ----
+// ---- layout, in diagram units (the viewBox is 27.6 x 13.8) ----
 const N = [9229, 1387, 1066, 447, 147, 26], NE = [27687, 15651, 1396, 1070, 447, 148], fmt = n => n.toLocaleString('en-US');
 const NL = N.length;  // n_layers; one side head per layer
-const W = 27.6, H = 13, s = 4, ox = 1, CY = 7.4, ZY = 4.6, OY = 3, VY = 5.7, LY = 1, WY = 9.4, BY = 10.4, QY = 12, RX = 27;
+const W = 27.6, H = 13.8, s = 4, ox = 1, CY = 8.2, ZY = 4.6, OY = 3, VY = 6.5, LY = 1, WY = 10.2, BY = 11.2, QY = 12.8, RX = 27;
 const zx = l => ox + s * l + s / 2, hx = l => ox + s * (l + 1), LX = (ox + hx(NL - 1)) / 2;
 
 const nodes = {}, edges = [];
