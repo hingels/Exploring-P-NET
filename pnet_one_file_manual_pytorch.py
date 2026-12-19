@@ -133,26 +133,25 @@ loss = (alpha_values*losses).sum() + L2_penalty
 print(f'{loss=};\t{r['loss_total']=}')
 
 # %% [markdown]
-# $$\mathcal L = \sum_{m=1}^6 \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr) + \Omega$$
+# $$\mathcal L = \sum_{m=1}^6 \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
 #
-# $$\Omega = \lambda\sum_{l=0}^5 ||W_l||^2 + \sum_{m=1}^6 \mu_m ||\mathbf{v}_m||^2 = \lambda\sum_{l=0}^5 \sum_{p_l,q_l} {(W_l)_{p_l,q_l}}^2 + \sum_{m=1}^6 \mu_m \sum_{r_m} {(\mathbf{v}_m)_{r_m}}^2$$
+# $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,q_l} {(W_l)_{p_l,q_l}}^2 + \sum_{m=1}^6 \mu_m \sum_{r_m} {(\mathbf{v}_m)_{r_m}}^2\end{align}$$
 #
-# Here, $||\cdots||$ is the Frobenius norm.
+# Here, $\|\cdots\|$ is the Frobenius norm.
 
 # %% [markdown]
-# $$o_m = \sigma(z_m),\text{ where }z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{r_m}(\mathbf{v}_m)_{r_m}(\mathbf{h}_{m-1})_{r_m} + c_m.$$
+# $$z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{r_m}\Bigl((\mathbf{v}_m)_{r_m}(\mathbf{h}_{m-1})_{r_m}\Bigr) + c_m$$
+#
+# $$o_m = \sigma(z_m)$$
 
 # %% [markdown]
 # <!-- $$\mathbf{h}_l = \tanh(\zeta_l) = \sum_{i_l} \underbrace{\tanh\bigl((\zeta_l)_{i_l}\bigr)}_{(\mathbf{h}_l)_{i_l}}\hat e_{i_l},\text{ where }\zeta_l = W_l\mathbf{h}_{l-1} + \mathbf{b}_l = \sum_{j_l,i_{l-1}}\Bigl((W_l)_{j_l,i_{l-1}}(\mathbf{h}_{l-1})_{i_{l-1}} + (\mathbf{b}_l)_{j_l}\Bigr)\hat e_{j_l}$$
 #
 # ($\hat e_i$ is the $i^\text{th}$ unit basis vector, having a single $1$ entry with all other entries being $0$.) -->
 #
-# $$(\mathbf{h}_l)_{i_l} = \tanh\bigl((\zeta_l)_{i_l}\bigr),\text{ where }(\zeta_l)_{j_l} = (W_l\mathbf{h}_{l-1} + \mathbf{b}_l)_{j_l} = \sum_{i_{l-1}}\Bigl((W_l)_{j_l,i_{l-1}}(\mathbf{h}_{l-1})_{i_{l-1}} + (\mathbf{b}_l)_{j_l}\Bigr)$$
-
-# %% [markdown]
-# $$\frac{\partial \Omega}{\partial (W_l)_{p_l,q_l}} = 2\lambda(W_l)_{p_l,q_l}$$
+# $$(\zeta_l)_{j_l} = (W_l\mathbf{h}_{l-1} + \mathbf{b}_l)_{j_l} = \sum_{i_{l-1}}\Bigl((W_l)_{j_l,i_{l-1}}(\mathbf{h}_{l-1})_{i_{l-1}}\Bigr) + (\mathbf{b}_l)_{j_l}$$
 #
-# $$\frac{\partial \Omega}{\partial (\mathbf{v}_m)_{r_m}} = 2\mu_m(\mathbf{v}_m)_{r_m}$$
+# $$(\mathbf{h}_l)_{i_l} = \tanh\bigl((\zeta_l)_{i_l}\bigr)$$
 
 # %% [markdown]
 # $$\sigma'(z_m) = \frac{e^{-z_m}}{(1+e^{-z_m})^2} = \bigl(1-\sigma(z_m)\bigr)\sigma(z_m) = (1-o_m)o_m$$
@@ -161,10 +160,10 @@ print(f'{loss=};\t{r['loss_total']=}')
 # $$\tanh'\bigl((\zeta_l)_{j_l}\bigr) = 1 - \Bigl(\tanh\bigl((\zeta_l)_{j_l}\bigr)\Bigr)^2 = 1 - {(\mathbf{h}_l)_{j_l}}^2$$
 
 # %% [markdown]
-# $$\frac{\partial\mathcal L}{\partial o_{m}[k]} = \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])o_{m}[k]}\right)$$
+# $$\begin{aligned} \frac{\partial\mathcal L}{\partial o_{m}[k]} &= \sum_{m'=1}^6 \left[ \alpha_{m'}\cdot\frac{1}{B} \sum_{k'=1}^B\Bigl(\frac{-y[k']}{o_{m'}[k']}[m'=m][k'=k]+\frac{1-y[k']}{1-o_{m'}[k']}[m'=m][k'=k]\Bigr)\right] \\ &= \frac{\alpha_m}{B}\cdot\frac{-y[k](1-o_{m}[k]) + o_{m}[k](1-y[k])}{(1-o_{m}[k])\ o_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])\ o_{m}[k]}\right) \end{aligned}$$
 
 # %% [markdown]
-# <!-- $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_m\bigl(z_m(\mathbf{h}_{m-1}(\cdots), \mathbf{v}_m, \mathbf{c}_m)\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_m\}\bigr)\Bigr)$$ -->
+# <!-- $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_m\bigl(z_m(\mathbf{h}_{m-1}(\cdots), \mathbf{v}_m, c_m)\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_m\}\bigr)\Bigr)$$ -->
 #
 # $$\frac{\partial\mathcal L}{\partial z_{m}[k]} = \frac{\partial\mathcal L}{\partial o_{m}[k]} \cdot \frac{\partial o_{m}[k]}{\partial z_{m}[k]} = \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])o_{m}[k]}\right)\cdot\sigma'(z_m[k]) = \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{\cancel{(1-o_{m}[k])o_{m}[k]}}\right)\cancel{(1-o_m[k])o_m[k]} = \frac{\alpha_m}{B}(o_{m}[k]-y[k])$$
 #
