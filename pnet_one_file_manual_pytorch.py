@@ -133,11 +133,13 @@ loss = (alpha_values*losses).sum() + L2_penalty
 print(f'{loss=};\t{r['loss_total']=}')
 
 # %% [markdown]
-# $$\mathcal L = \sum_{m=1}^6 \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
+# $$\mathcal L = \sum_{m=1}^{n_\text{layers}} \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
 #
-# $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,q_l} {(W_l)_{p_l,q_l}}^2 + \sum_{m=1}^6 \mu_m \sum_{r_m} {(\mathbf{v}_m)_{r_m}}^2\end{align}$$
+# $$\begin{align}\Omega &= \lambda\sum_{l=0}^{n_\text{layers}-1} \|W_l\|^2 + \sum_{m=1}^{n_\text{layers}} \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^{n_\text{layers}-1} \sum_{p_l,q_l} {(W_l)_{p_l,q_l}}^2 + \sum_{m=1}^{n_\text{layers}} \mu_m \sum_{r_m} {(\mathbf{v}_m)_{r_m}}^2\end{align}$$
 #
 # Here, $\|\cdots\|$ is the Frobenius norm.
+#
+# The layers are $l = 0, \dots, n_\text{layers}-1$, and there is one head per layer: head $m$ reads $\mathbf{h}_{m-1}$, so the heads are $m = 1, \dots, n_\text{layers}$.
 
 # %% [markdown]
 # $$z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{r_m}\Bigl((\mathbf{v}_m)_{r_m}(\mathbf{h}_{m-1})_{r_m}\Bigr) + c_m$$
@@ -160,7 +162,7 @@ print(f'{loss=};\t{r['loss_total']=}')
 # $$\tanh'\bigl((\zeta_l)_{j_l}\bigr) = 1 - \Bigl(\tanh\bigl((\zeta_l)_{j_l}\bigr)\Bigr)^2 = 1 - {(\mathbf{h}_l)_{j_l}}^2$$
 
 # %% [markdown]
-# $$\begin{aligned} \frac{\partial\mathcal L}{\partial o_{m}[k]} &= \sum_{m'=1}^6 \left[ \alpha_{m'}\cdot\frac{1}{B} \sum_{k'=1}^B\Bigl(\frac{-y[k']}{o_{m'}[k']}[m'=m][k'=k]+\frac{1-y[k']}{1-o_{m'}[k']}[m'=m][k'=k]\Bigr)\right] \\ &= \frac{\alpha_m}{B}\cdot\frac{-y[k](1-o_{m}[k]) + o_{m}[k](1-y[k])}{(1-o_{m}[k])\ o_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])\ o_{m}[k]}\right) \end{aligned}$$
+# $$\begin{aligned} \frac{\partial\mathcal L}{\partial o_{m}[k]} &= \sum_{m'=1}^{n_\text{layers}} \left[ \alpha_{m'}\cdot\frac{1}{B} \sum_{k'=1}^B\Bigl(\frac{-y[k']}{o_{m'}[k']}[m'=m][k'=k]+\frac{1-y[k']}{1-o_{m'}[k']}[m'=m][k'=k]\Bigr)\right] \\ &= \frac{\alpha_m}{B}\cdot\frac{-y[k](1-o_{m}[k]) + o_{m}[k](1-y[k])}{(1-o_{m}[k])\ o_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])\ o_{m}[k]}\right) \end{aligned}$$
 
 # %% [markdown]
 # <!-- $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_m\bigl(z_m(\mathbf{h}_{m-1}(\cdots), \mathbf{v}_m, c_m)\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_m\}\bigr)\Bigr)$$ -->
@@ -175,6 +177,8 @@ print(f'{loss=};\t{r['loss_total']=}')
 # $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_{j_{l+1}}}\overbrace{\frac{\partial(\zeta_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}}^{\text{layer }l+1\text{ dependence on layer }l}$$
 #
 # $$(\delta_l)_{j_l} \equiv \frac{\partial\mathcal L}{\partial(\zeta_l)_{j_l}} = \sum_{i_l}\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}} \cdot \frac{\partial(\mathbf{h}_l)_{i_l}}{\partial(\zeta_l)_{j_l}} = \sum_{i_l}\left(\frac{\partial\mathcal L}{\partial z_{l+1}} \cdot \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\zeta_{l+1})_{j_{l+1}}} \frac{\partial(\zeta_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}\right) \cdot \underbrace{[i_l{=}j_l]\,\tanh'\bigl((\zeta_l)_{j_l}\bigr)}_{[i_l{=}j_l]\,(1 - {(\mathbf{h}_l)_{i_l}}^2)} = \left(\frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{j_l} + \sum_{j_{l+1}}(\delta_{l+1})_{j_{l+1}} (W_{l+1})_{j_{l+1},j_l}\right) \cdot (1 - {(\mathbf{h}_l)_{j_l}}^2)$$
+#
+# For the last layer, $l = n_\text{layers}-1$, there is no layer $l+1$, so the sums over $j_{l+1}$ drop out.
 #
 # <!-- $$\frac{\partial\mathcal L}{\partial (W_{l})_{p_l,q_l}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial (\zeta_l[k])_{p_l}}}_{(\delta_l[k])_{p_l}}\frac{\partial (\zeta_l[k])_{p_l}}{\partial (W_{l})_{p_l,q_l}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{p_l,q_l}}}_{2\lambda(W_{l})_{p_l,q_l}} = \sum_{k=1}^B \underbrace{\frac{\partial\mathcal L}{\partial z_{l+1}[k]}}_{\frac{\alpha_{l+1}}{B}(o_{l+1}[k]-y[k])} \cdot (\mathbf{v}_{l+1})_{p_l} \cdot (1 - {(\mathbf{h}_l[k])_{p_l}}^2) \cdot (\mathbf{h}_{l-1}[k])_{q_l} + 2\lambda(W_{l})_{p_l,q_l}$$ -->
 #
