@@ -104,6 +104,7 @@ svg.bw .e.dim{opacity:.14}
   <header style="display:flex;flex-direction:column;gap:10px">
     <h1>P-NET dependency graph</h1>
     <p class="lede">Every quantity in P-NET's loss and what it is computed from, in the notation of <code>pnet_one_file_manual_pytorch.py</code>. <strong>Hover over a node</strong> to see how the loss <span class="m">\mathcal L</span> depends on it. <strong>Routes to the loss</strong> highlights every route from the node to <span class="m">\mathcal L</span> and adds them up with the chain rule. <strong>Backward pass</strong> relabels every node with its gradient and steps through backpropagation, where each node's gradient needs only the gradients one edge ahead. <strong>Click</strong> a node to keep it selected (Esc clears), or, in the backward pass, to jump to its step.</p>
+    <p class="lede">The graph draws P-NET as trained, with <span class="m">n_\text{layers}=6</span>: layers <span class="m">l=0,\dots,n_\text{layers}-1</span>, and one side head per layer, head <span class="m">m=l+1</span> reading <span class="m">\mathbf h_l</span>. Equations written with <span class="m">l</span>, <span class="m">m</span> and <span class="m">n_\text{layers}</span> hold for any depth; those for a specific node use its numbers.</p>
   </header>
   <div class="bar">
     <div class="modes" role="radiogroup" aria-label="View">
@@ -183,16 +184,17 @@ const mix = s => s.split('$').map((t, i) => i % 2 ? tex(t) : esc(t)).join('');
 document.querySelectorAll('.m').forEach(e => e.innerHTML = tex(e.textContent, e.classList.contains('d')));
 
 // ---- layout, in diagram units (the viewBox is 27.6 x 13) ----
-const W = 27.6, H = 13, s = 4, ox = 1, CY = 7.4, ZY = 4.6, OY = 3, VY = 5.7, LY = 1, WY = 9.4, BY = 10.4, QY = 12, RX = 27;
-const zx = l => ox + s * l + s / 2, hx = l => ox + s * (l + 1), LX = (ox + hx(5)) / 2;
 const N = [9229, 1387, 1066, 447, 147, 26], NE = [27687, 15651, 1396, 1070, 447, 148], fmt = n => n.toLocaleString('en-US');
+const NL = N.length;  // n_layers; one side head per layer
+const W = 27.6, H = 13, s = 4, ox = 1, CY = 7.4, ZY = 4.6, OY = 3, VY = 5.7, LY = 1, WY = 9.4, BY = 10.4, QY = 12, RX = 27;
+const zx = l => ox + s * l + s / 2, hx = l => ox + s * (l + 1), LX = (ox + hx(NL - 1)) / 2;
 
 const nodes = {}, edges = [];
 const node = (id, t, x, y, k, d, sh) => nodes[id] = {id, t, x, y, k, d, sh, out: []};
 const edge = (a, b, t, o = {}) => { const e = {a, b, t, i: edges.length, ...o}; edges.push(e); nodes[a].out.push(e); };
 
 node('x', R`\mathbf x`, ox, CY, 'dat', 'The input for one sample: mutation, deep deletion and amplification for each of 9,229 genes. Also written $\\mathbf h_{-1}$. Data, not trained.', '27,687 per sample');
-for (let l = 0; l < 6; l++) {
+for (let l = 0; l < NL; l++) {
   const k = l + 1;
   node('ze' + l, R`\zeta_{${l}}`, zx(l), CY, 'var', `Layer ${l} before tanh: $\\zeta_{${l}}=W_{${l}}\\mathbf h_{${l - 1}}+\\mathbf b_{${l}}$.`, `${fmt(N[l])} per sample`);
   node('h' + l, R`\mathbf h_{${l}}`, hx(l), CY, 'var', `Layer ${l}'s activations: $\\mathbf h_{${l}}=\\tanh(\\zeta_{${l}})$.`, `${fmt(N[l])} per sample`);
@@ -203,13 +205,13 @@ for (let l = 0; l < 6; l++) {
   node('z' + k, R`z_{${k}}`, hx(l), ZY, 'var', `Side head ${k} before the sigmoid: $z_{${k}}=\\mathbf v_{${k}}^{\\top}\\mathbf h_{${l}}+c_{${k}}$.`, 'one per sample');
   node('o' + k, R`o_{${k}}`, hx(l), OY, 'var', `Side head ${k}'s output: $o_{${k}}=\\sigma(z_{${k}})$.`, 'one per sample');
 }
-node('L', R`\mathcal L`, LX, LY, 'top', 'The loss: the six heads\' cross-entropies, weighted by $\\alpha_1,\\dots,\\alpha_6$ and averaged over the batch, plus $\\Omega$.', 'one number');
+node('L', R`\mathcal L`, LX, LY, 'top', 'The loss: the $n_\\text{layers}$ heads\' cross-entropies, weighted by $\\alpha_1,\\dots,\\alpha_{n_\\text{layers}}$ and averaged over the batch, plus $\\Omega$.', 'one number');
 node('y', 'y', LX - 2.8, LY, 'dat', 'The labels (1 = metastatic). Data, not trained.', 'one per sample');
-node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_l\\lVert W_l\\rVert^2+\\sum_k\\mu_k\\lVert\\mathbf v_k\\rVert^2$.', 'one number');
+node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_{l=0}^{n_\\text{layers}-1}\\lVert W_l\\rVert^2+\\sum_{m=1}^{n_\\text{layers}}\\mu_m\\lVert\\mathbf v_m\\rVert^2$.', 'one number');
 
 // Edge labels use the Jacobian layout: the label on u -> c is dc/du entry by entry, child's index first, then the parent's.
 // Each node has its own index letters (see IX), and [a=b] is the Kronecker delta (1 if a = b, else 0).
-for (let l = 0; l < 6; l++) {
+for (let l = 0; l < NL; l++) {
   const k = l + 1, prev = l ? 'h' + (l - 1) : 'x', hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`, ip = R`i_{${l - 1}}`;
   const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`q_{${l}}`, rk = R`r_{${k}}`;
   edge(prev, 'ze' + l, R`(W_{${l}})_{${jl}\,${ip}}`, {dy: -.5});
@@ -231,8 +233,9 @@ edge('y', 'L', null, {dash: 1});
 const G = n => ({x: R`\bar{\mathbf x}`, L: R`\bar{\mathcal L}`, Om: R`\bar\Omega`, y: 'y'})[n.id] ??
   (n.id.startsWith('ze') ? R`\delta_{${n.id.slice(2)}}` : R`\bar{${n.t.replace(/_\{.*\}$/, '')}}${n.t.match(/_\{.*\}$/)[0]}`);
 // the backward pass, in the order the gradients can be computed
-const steps = [['L'], ['Om', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6'], ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'], ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6']];
-for (let l = 5; l >= 0; l--) steps.push(['h' + l], ['ze' + l], ['W' + l, 'b' + l]);
+const hs = p => Array.from({length: NL}, (_, i) => p + (i + 1));
+const steps = [['L'], ['Om', ...hs('o')], hs('z'), [...hs('v'), ...hs('c')]];
+for (let l = NL - 1; l >= 0; l--) steps.push(['h' + l], ['ze' + l], ['W' + l, 'b' + l]);
 steps.push(['x']);
 const stepOf = {}; steps.forEach((g, i) => g.forEach(id => stepOf[id] = i));
 
@@ -323,15 +326,15 @@ const pathT = (id, r) => [nodes[id].t, ...r.map(e => nodes[e.b].t)].join(R`\to `
 
 function chain(l, from) {  // the delta recursion from layer l up to the top
   const L = [];
-  for (let j = l; j < 6; j++) {
+  for (let j = l; j < NL; j++) {
     if (j > l || from === 'ze') L.push(R`\delta_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`);
-    L.push(R`\bar{\mathbf h}_{${j}} &= \bar z_{${j + 1}}\,\mathbf v_{${j + 1}}` + (j < 5 ? R` + W_{${j + 1}}^{\top}\delta_{${j + 1}}` : ''));
+    L.push(R`\bar{\mathbf h}_{${j}} &= \bar z_{${j + 1}}\,\mathbf v_{${j + 1}}` + (j < NL - 1 ? R` + W_{${j + 1}}^{\top}\delta_{${j + 1}}` : ''));
   }
-  L.push(R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y),\quad m=${l + 1},\dots,6`);
+  L.push(R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y),\quad m=${l + 1},\dots,${NL}`);
   return L;
 }
 const typ = id => id.replace(/\d/g, ''), idx = id => +id.replace(/\D/g, '');
-const rg = i => typeof i === 'string' ? R`\qquad m=1,\dots,6` : '';
+const rg = i => typeof i === 'string' ? R`\qquad m=1,\dots,n_\text{layers}` : '';
 const hv = j => j === -1 ? R`\mathbf x` : R`\mathbf h_{${j}}`;
 const hS = (i, d) => typeof i === 'string' ? R`\mathbf h_{${i}${d < 0 ? '-' : '+'}${Math.abs(d)}}` : hv(i + d);
 // the closed forms backpropagation uses, for node type t with index i (a number, or the symbol m for all six heads)
@@ -369,9 +372,9 @@ function EQ(t, i) {
   if (t === 'c') return [R`\bar c_{${i}} &= ${S}\bar z_{${i}}[k]` + rg(i)];
   if (t === 'h') {
     const jn = R`j_{${l + 1}}`;
-    return l < 5 ? [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}} + \sum_{${jn}}(\delta_{${l + 1}})_{${jn}}\,(W_{${l + 1}})_{${jn}\,${il}}`,
+    return l < NL - 1 ? [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}} + \sum_{${jn}}(\delta_{${l + 1}})_{${jn}}\,(W_{${l + 1}})_{${jn}\,${il}}`,
                     R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}} + W_{${l + 1}}^{\top}\delta_{${l + 1}}`]
-                 : [R`(\bar{\mathbf h}_{5})_{i_5} &= \bar z_{6}\,(\mathbf v_{6})_{i_5}`, R`\bar{\mathbf h}_{5} &= \bar z_{6}\,\mathbf v_{6}`];
+                 : [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}}`, R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}}`];
   }
   if (t === 'ze') return [R`(\delta_{${l}})_{${jl}} &= \sum_{${il}}(\bar{\mathbf h}_{${l}})_{${il}}\,[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`,
                           R`&= (\bar{\mathbf h}_{${l}})_{${jl}}\,\bigl(1-(\mathbf h_{${l}})_{${jl}}^{2}\bigr)`,
@@ -394,7 +397,7 @@ function SH(t, i) {
   if (t === 'v') return [[R`\bar{\mathbf v}_{${i}},\ \mathbf v_{${i}}`, j => [Nn(j - 1)], 0], [R`${hS(i, -1)}[k]`, j => [Nn(j - 1)], 1], [R`\bar z_{${i}}[k]`, sc, 1], [R`\bar\Omega,\ \mu_{${i}}`, sc, 0]];
   if (t === 'c') return [[R`\bar c_{${i}}`, sc, 0], [R`\bar z_{${i}}[k]`, sc, 1]];
   if (t === 'h') return [[R`\bar{\mathbf h}_{${l}}`, () => [N[l]], 1], [R`\mathbf v_{${l + 1}}`, () => [N[l]], 0], [R`\bar z_{${l + 1}}`, sc, 1],
-    ...(l < 5 ? [[R`\delta_{${l + 1}}`, () => [N[l + 1]], 1], [R`W_{${l + 1}}`, () => [N[l + 1], N[l]], 0]] : [])];
+    ...(l < NL - 1 ? [[R`\delta_{${l + 1}}`, () => [N[l + 1]], 1], [R`W_{${l + 1}}`, () => [N[l + 1], N[l]], 0]] : [])];
   if (t === 'ze') return [[R`\delta_{${l}},\ \bar{\mathbf h}_{${l}},\ \mathbf h_{${l}}`, () => [N[l]], 1]];
   if (t === 'W') return [[R`\bar W_{${l}},\ W_{${l}}`, () => [N[l], Nn(l - 1)], 0], [R`\delta_{${l}}[k]`, () => [N[l]], 1], [R`${hv(l - 1)}[k]`, () => [Nn(l - 1)], 1], [R`\bar\Omega,\ \lambda`, sc, 0]];
   if (t === 'b') return [[R`\bar{\mathbf b}_{${l}}`, () => [N[l]], 0], [R`\delta_{${l}}[k]`, () => [N[l]], 1]];
@@ -406,7 +409,7 @@ function groups(cur) {
   return [...new Set(cur.map(typ))].map(t => { const ids = cur.filter(id => typ(id) === t); return {t, i: ids.length > 1 ? 'm' : idx(ids[0])}; });
 }
 function shapeTable(gs) {
-  const many = gs.some(g => typeof g.i === 'string'), vals = many ? [1, 2, 3, 4, 5, 6] : [0], seen = new Set();
+  const many = gs.some(g => typeof g.i === 'string'), vals = many ? hs('').map(Number) : [0], seen = new Set();
   let body = '';
   for (const {t, i} of gs) for (const [q, f, ps] of SH(t, i)) {
     if (seen.has(q)) continue; seen.add(q);
@@ -448,7 +451,7 @@ function showStep(i, only) {
   $('nd').innerHTML = one ? 'The gradient of ' + tex(R`\mathcal L`) + ' with respect to ' + tex(one.t) + '. ' + mix(one.d) : 'These gradients don\'t depend on each other, so they can be computed together.';
   $('bh').textContent = `Step ${at + 1} of ${steps.length}`;
   const gs = groups(cur), gn = g => { const t = G(nodes[cur.find(id => typ(id) === g.t)]); return typeof g.i === 'string' ? t.replace(/_\{\d\}$/, '_{m}') : t; };
-  $('nt').innerHTML = tex(gs.map(gn).join(R`,\;`) + (gs.some(g => typeof g.i === 'string') ? R`\qquad m=1,\dots,6` : ''));
+  $('nt').innerHTML = tex(gs.map(gn).join(R`,\;`) + (gs.some(g => typeof g.i === 'string') ? R`\qquad m=1,\dots,n_\text{layers}` : ''));
   const al = L => tex(R`\begin{aligned}` + L + R`\end{aligned}`, 1);
   $('eq').innerHTML = al(gs.map(g => EQ(g.t, g.i).join(R`\\[2pt]`)).join(R`\\[8pt]`));
   $('shp').innerHTML = shapeTable(gs);

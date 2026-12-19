@@ -71,7 +71,7 @@
     \tikz\node[var,minimum size=4mm]{}; differs for each sample $k$ (write $\zeta_l[k]$, \dots) \quad
     \tikz\node[par,minimum size=4mm]{}; shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
     \tikz\node[dat,minimum size=4mm]{}; data\\[4pt]
-    \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$.
+    \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
     e.g.\ $\partial(\zeta_l)_{j_l}/\partial(W_l)_{p_l\,q_l}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$.
@@ -83,7 +83,7 @@
     $\mathbf h_l$ has exactly two children. So\\[2pt]
     \hspace*{1.5cm}$\displaystyle(\delta_l)_{j_l}\equiv\dfrac{\partial\mathcal L}{\partial(\zeta_l)_{j_l}}
      =\sum_{i_l}\Bigl(\dfrac{\partial\mathcal L}{\partial z_{l+1}}(\mathbf v_{l+1})_{i_l}+\sum_{j_{l+1}}(\delta_{l+1})_{j_{l+1}}(W_{l+1})_{j_{l+1}\,i_l}\Bigr)[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)$,\\[2pt]
-    where $\delta_{l+1}$ already contains every route through the later layers and heads.};
+    where $\delta_{l+1}$ already contains every route through the later layers and heads. For the last layer, $l=n_\text{layers}-1$, there is no layer $l+1$, so the sum over $j_{l+1}$ drops out.};
 \end{tikzpicture}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -124,7 +124,7 @@
   \draw[hotreg] (Om.east) -- (\s*6+1.4,-5) |- (L.east);
 
   \node[align=left,anchor=north west,font=\small,text width=20.5cm] at (-.8,-6) {%
-    \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\zeta_2$.
+    \textbf{P-NET as trained, with $n_\text{layers}=6$.} \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\zeta_2$.
     They reach four heads (outputs $o_3,\dots,o_6$), so $\partial\mathcal L/\partial W_2$ has a term for each. Only $W_5$ has a single such route.
     \textcolor{reg}{\textbf{Purple}}: through the L2 penalty $\Omega$, giving the $2\lambda W_2$ term.\\[2pt]
     $\Omega$ also depends on every head weight $\mathbf v_1,\dots,\mathbf v_6$ (page 1); those six arrows are left out here. Edge labels, indices and shapes as on page 1:
@@ -183,8 +183,8 @@
     \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
       A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\delta_l=\bar\zeta_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward $\mathbf x$, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
       $\bar z_{l+1}=\dfrac{\alpha_{l+1}}{B}(o_{l+1}-y)$ is known once the forward pass is done.
-      Then, from $l=5$ down to $0$:\quad
-      $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\delta_{l+1}$ \;(no second term for $l=5$),\qquad
+      Then, from $l=n_\text{layers}-1$ down to $0$:\quad
+      $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\delta_{l+1}$ \;(no second term for $l=n_\text{layers}-1$),\qquad
       $\delta_l=\bar{\mathbf h}_l\odot(1-\mathbf h_l^{2})$.\\[3pt]
       Gradients, summed over the batch: $(\bar W_l)_{p_l\,q_l}=\sum_k(\delta_l[k])_{p_l}(\mathbf h_{l-1}[k])_{q_l}+2\lambda(W_l)_{p_l\,q_l}$ for each edge,\;
       $\bar{\mathbf b}_l=\sum_k\delta_l[k]$,\;
