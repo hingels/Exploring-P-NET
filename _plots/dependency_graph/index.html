@@ -121,21 +121,21 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
   </header>
   <details class="card" id="labels">
     <summary><h2>Reading the edge labels</h2><span class="sub">Jacobian layout, index letters, and the chain rule along a path</span></summary>
-    <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\zeta_l</span> is <span class="m">\dfrac{\partial(\zeta_l)_{j_l}}{\partial(W_l)_{p_l\,q_l}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}</span>. Each node has its own index letters, so labels from different edges never share an index by accident:</p>
+    <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\pmb{\zeta}_l</span> is <span class="m">\dfrac{\partial(\pmb{\zeta}_l)_{j_l}}{\partial(W_l)_{p_l\,q_l}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}</span>. Each node has its own index letters, so labels from different edges never share an index by accident:</p>
     <div class="shp"><table>
       <thead><tr><th scope="col">Node</th><th scope="col">Index</th><th scope="col">Runs over</th></tr></thead>
       <tbody>
         <tr><th scope="row"><span class="m">\mathbf x=\mathbf h_{-1}</span></th><td><span class="m">i_{-1}</span></td><td>the 27,687 inputs</td></tr>
-        <tr><th scope="row"><span class="m">\zeta_l</span></th><td><span class="m">j_l</span></td><td>the <span class="m">N_l</span> nodes of layer <span class="m">l</span></td></tr>
+        <tr><th scope="row"><span class="m">\pmb{\zeta}_l</span></th><td><span class="m">j_l</span></td><td>the <span class="m">N_l</span> nodes of layer <span class="m">l</span></td></tr>
         <tr><th scope="row"><span class="m">\mathbf h_l</span></th><td><span class="m">i_l</span></td><td>the same <span class="m">N_l</span> nodes</td></tr>
-        <tr><th scope="row"><span class="m">W_l</span></th><td><span class="m">p_l,\ q_l</span></td><td>row: a node of <span class="m">\zeta_l</span>; column: a node of <span class="m">\mathbf h_{l-1}</span></td></tr>
-        <tr><th scope="row"><span class="m">\mathbf b_l</span></th><td><span class="m">p_l</span></td><td>a node of <span class="m">\zeta_l</span></td></tr>
+        <tr><th scope="row"><span class="m">W_l</span></th><td><span class="m">p_l,\ q_l</span></td><td>row: a node of <span class="m">\pmb{\zeta}_l</span>; column: a node of <span class="m">\mathbf h_{l-1}</span></td></tr>
+        <tr><th scope="row"><span class="m">\mathbf b_l</span></th><td><span class="m">p_l</span></td><td>a node of <span class="m">\pmb{\zeta}_l</span></td></tr>
         <tr><th scope="row"><span class="m">\mathbf v_m</span></th><td><span class="m">r_m</span></td><td>a node of <span class="m">\mathbf h_{m-1}</span></td></tr>
         <tr><th scope="row"><span class="m">z_m,\ o_m,\ c_m,\ \Omega,\ \mathcal L</span></th><td>none</td><td>scalars</td></tr>
       </tbody></table></div>
-    <p><span class="m">[a{=}b]</span> is 1 if <span class="m">a=b</span> and 0 otherwise: the Kronecker delta, written as a bracket so it isn't confused with <span class="m">\delta_l=\partial\mathcal L/\partial\zeta_l</span>. The sample index <span class="m">k</span> appears only in sums over the batch.</p>
-    <p><strong>The chain rule along a path</strong> multiplies the labels from the end back to the start and sums over the indices of every node strictly between them. Neighboring factors share exactly one node's index: a factor's parent index is the next factor's child index, as in a matrix product. For <span class="m">W_l\to\zeta_l\to\mathbf h_l</span>:</p>
-    <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\zeta_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}}_{W_l\to\zeta_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{q_l}</span></div>
+    <p><span class="m">[a{=}b]</span> is 1 if <span class="m">a=b</span> and 0 otherwise: the Kronecker delta, written as a bracket so it isn't confused with <span class="m">\pmb{\delta}_l=\partial\mathcal L/\partial\pmb{\zeta}_l</span>. The sample index <span class="m">k</span> appears only in sums over the batch.</p>
+    <p><strong>The chain rule along a path</strong> multiplies the labels from the end back to the start and sums over the indices of every node strictly between them. Neighboring factors share exactly one node's index: a factor's parent index is the next factor's child index, as in a matrix product. For <span class="m">W_l\to\pmb{\zeta}_l\to\mathbf h_l</span>:</p>
+    <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\pmb{\zeta}_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}}_{W_l\to\pmb{\zeta}_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{q_l}</span></div>
     <p>Summing over <span class="m">j_l</span> sets <span class="m">j_l=p_l</span> in the other factor, which leaves one bracket: the entry is 0 unless the weight's row is the node being differentiated. The full derivative has three indices, shape <span class="m">N_l\times N_l\times N_{l-1}</span> in this layout, but backpropagation never builds it: it contracts it with <span class="m">\bar{\mathbf h}_l</span> right away, and the bracket collapses that sum too (see the <span class="m">\bar W_l</span> step of the backward pass). The labels on the two edges out of <span class="m">W_l</span> apply only to entries that are edges of the pathway mask; the rest of <span class="m">W_l</span> is fixed at 0.</p>
   </details>
   <div class="divider"><h2>Interactive graph</h2></div>
@@ -174,7 +174,7 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
       </div>
       <div class="bw" style="display:flex;flex-direction:column;gap:10px">
         <h2 id="bh">This step</h2>
-        <p class="note rule">A bar marks the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, and <span class="m">\delta_l\equiv\bar\zeta_l</span> is the one for <span class="m">\zeta_l</span>. A node's gradient is the sum, over its outgoing edges, of the child's gradient times that edge's label, summed over the child's index: <span class="m">(\bar u)_a=\sum_{u\to c}\sum_{b}(\bar c)_b\,\frac{\partial c_b}{\partial u_a}</span>, where <span class="m">a</span> is <span class="m">u</span>'s index and <span class="m">b</span> is <span class="m">c</span>'s. Every child was computed in an earlier step, so each step looks only one edge ahead. The arrows are reversed in this view: gradients flow from each child back into the node.</p>
+        <p class="note rule">A bar marks the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, and <span class="m">\pmb{\delta}_l\equiv\bar{\pmb{\zeta}}_l</span> is the one for <span class="m">\pmb{\zeta}_l</span>. A node's gradient is the sum, over its outgoing edges, of the child's gradient times that edge's label, summed over the child's index: <span class="m">(\bar u)_a=\sum_{u\to c}\sum_{b}(\bar c)_b\,\frac{\partial c_b}{\partial u_a}</span>, where <span class="m">a</span> is <span class="m">u</span>'s index and <span class="m">b</span> is <span class="m">c</span>'s. Every child was computed in an earlier step, so each step looks only one edge ahead. The arrows are reversed in this view: gradients flow from each child back into the node.</p>
         <div class="mx" id="eq"></div>
         <div class="shp" id="shp"></div>
         <p class="note" id="eqn"></p>
@@ -183,7 +183,7 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
     <section class="card">
       <h2>Backward-pass form</h2>
       <p class="note rt-only hint">More detail is available in <button type="button" class="lnk" id="to-back">Backward pass</button> mode, which steps through backpropagation one node at a time and writes each step with its indices and shapes.</p>
-      <p class="note">Writes the same sum by reusing each layer's <span class="m">\delta_l\equiv\partial\mathcal L/\partial\zeta_l</span>, as backpropagation does. A bar is the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, per sample. For one sample, <span class="m">\delta_l</span> and <span class="m">\bar{\mathbf h}_l</span> are column vectors of length <span class="m">N_l</span>; stacking a batch's samples as rows makes them <span class="m">B\times N_l</span>.</p>
+      <p class="note">Writes the same sum by reusing each layer's <span class="m">\pmb{\delta}_l\equiv\partial\mathcal L/\partial\pmb{\zeta}_l</span>, as backpropagation does. A bar is the loss's derivative, <span class="m">\bar u\equiv\partial\mathcal L/\partial u</span>, per sample. For one sample, <span class="m">\pmb{\delta}_l</span> and <span class="m">\bar{\mathbf h}_l</span> are column vectors of length <span class="m">N_l</span>; stacking a batch's samples as rows makes them <span class="m">B\times N_l</span>.</p>
       <div class="mx" id="back"></div>
     </section>
   </div>
@@ -210,8 +210,8 @@ const edge = (a, b, t, o = {}) => { const e = {a, b, t, i: edges.length, ...o}; 
 node('x', R`\mathbf x`, ox, CY, 'dat', 'The input for one sample: mutation, deep deletion and amplification for each of 9,229 genes. Also written $\\mathbf h_{-1}$. Data, not trained.', '27,687 per sample');
 for (let l = 0; l < NL; l++) {
   const k = l + 1;
-  node('ze' + l, R`\zeta_{${l}}`, zx(l), CY, 'var', `Layer ${l} before tanh: $\\zeta_{${l}}=W_{${l}}\\mathbf h_{${l - 1}}+\\mathbf b_{${l}}$.`, `${fmt(N[l])} per sample`);
-  node('h' + l, R`\mathbf h_{${l}}`, hx(l), CY, 'var', `Layer ${l}'s activations: $\\mathbf h_{${l}}=\\tanh(\\zeta_{${l}})$.`, `${fmt(N[l])} per sample`);
+  node('ze' + l, R`\pmb{\zeta}_{${l}}`, zx(l), CY, 'var', `Layer ${l} before tanh: $\\pmb{\\zeta}_{${l}}=W_{${l}}\\mathbf h_{${l - 1}}+\\mathbf b_{${l}}$.`, `${fmt(N[l])} per sample`);
+  node('h' + l, R`\mathbf h_{${l}}`, hx(l), CY, 'var', `Layer ${l}'s activations: $\\mathbf h_{${l}}=\\tanh(\\pmb{\\zeta}_{${l}})$.`, `${fmt(N[l])} per sample`);
   node('W' + l, R`W_{${l}}`, zx(l) - .5, WY, 'par', `Layer ${l}'s weights. Only the entries on edges are trained.`, `${fmt(N[l])} × ${fmt(l ? N[l - 1] : 27687)}, ${fmt(NE[l])} edges`);
   node('b' + l, R`\mathbf b_{${l}}`, zx(l) + .5, WY, 'par', `Layer ${l}'s biases.`, `${fmt(N[l])}`);
   node('v' + k, R`\mathbf v_{${k}}`, hx(l) - 1, VY, 'par', `Side head ${k}'s weights, reading $\\mathbf h_{${l}}$.`, `${fmt(N[l])}`);
@@ -245,7 +245,7 @@ edge('y', 'L', null, {dash: 1});
 
 // each node's gradient: \bar u = dL/du, and delta_l for zeta_l
 const G = n => ({x: R`\bar{\mathbf x}`, L: R`\bar{\mathcal L}`, Om: R`\bar\Omega`, y: 'y'})[n.id] ??
-  (n.id.startsWith('ze') ? R`\delta_{${n.id.slice(2)}}` : R`\bar{${n.t.replace(/_\{.*\}$/, '')}}${n.t.match(/_\{.*\}$/)[0]}`);
+  (n.id.startsWith('ze') ? R`\pmb{\delta}_{${n.id.slice(2)}}` : R`\bar{${n.t.replace(/_\{.*\}$/, '')}}${n.t.match(/_\{.*\}$/)[0]}`);
 // the backward pass, in the order the gradients can be computed
 const hs = p => Array.from({length: NL}, (_, i) => p + (i + 1));
 const steps = [['L'], ['Om', ...hs('o')], hs('z'), [...hs('v'), ...hs('c')]];
@@ -332,7 +332,7 @@ const lhsOf = n => R`\frac{\partial\mathcal L}{\partial ${comp(n, !(n.k === 'par
 // the same entry of the gradient in bar notation, as the backward-pass panels write it (zeta_l's bar is delta_l)
 const barOf = n => {
   const ix = IX(n.id), k = n.k === 'par' || n.k === 'top' ? '' : '[k]', e = b => ix.length ? R`(${b + k})_{${ix.join(R`\,`)}}` : b + k;
-  return n.id.startsWith('ze') ? e(G(n)) + R` \equiv ` + e(R`\bar\zeta_{${n.id.slice(2)}}`) : e(G(n));  // zeta_l's bar is named delta_l
+  return n.id.startsWith('ze') ? e(G(n)) + R` \equiv ` + e(R`\bar{\pmb{\zeta}}_{${n.id.slice(2)}}`) : e(G(n));  // zeta_l's bar is named delta_l
 };
 // the sum over the indices of every node strictly between a route's ends
 const between = r => { const ix = r.slice(0, -1).reverse().flatMap(e => IX(e.b)); return ix.length ? R`\sum_{${ix.join(',')}}` : ''; };
@@ -344,14 +344,14 @@ const leib = r => between(r) + [...r].reverse().map(e => R`\frac{\partial ${comp
 const pathT = (id, r) => [nodes[id].t, ...r.map(e => nodes[e.b].t)].join(R`\to `);
 
 function chain(l, from) {  // the delta recursion from layer l up to the top: the node's own layer, then layers above it in general form
-  const nl = R`n_\text{layers}`, D = j => R`\delta_{${j}} \equiv \bar\zeta_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`;
-  const Hb = (j, j1, w) => R`\bar{\mathbf h}_{${j}} &= \bar z_{${j1}}\,\mathbf v_{${j1}}` + (w ? R` + W_{${j1}}^{\top}\delta_{${j1}}` : '');
+  const nl = R`n_\text{layers}`, D = j => R`\pmb{\delta}_{${j}} \equiv \bar{\pmb{\zeta}}_{${j}} &= \bar{\mathbf h}_{${j}}\odot\bigl(1-\mathbf h_{${j}}^{2}\bigr)`;
+  const Hb = (j, j1, w) => R`\bar{\mathbf h}_{${j}} &= \bar z_{${j1}}\,\mathbf v_{${j1}}` + (w ? R` + W_{${j1}}^{\top}\pmb{\delta}_{${j1}}` : '');
   const L = [];
   if (from === 'ze') L.push(D(l));
   L.push(Hb(l, l + 1, l < NL - 1));
   if (l < NL - 1) {
     const r = R`\qquad j=${l + 1},\dots,${nl}-1`;
-    L.push(D('j') + r, Hb('j', 'j+1', true) + r, R`&\qquad\text{(no }W_{j+1}^{\top}\delta_{j+1}\text{ term for }j=${nl}-1\text{)}`);
+    L.push(D('j') + r, Hb('j', 'j+1', true) + r, R`&\qquad\text{(no }W_{j+1}^{\top}\pmb{\delta}_{j+1}\text{ term for }j=${nl}-1\text{)}`);
   }
   L.push(l < NL - 1 ? R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y)\qquad m=${l + 1},\dots,${nl}`
                     : R`\bar z_{${l + 1}} &= \frac{\alpha_{${l + 1}}}{B}\,(o_{${l + 1}}-y)`);
@@ -366,15 +366,15 @@ function BK(t, i) {
   const S = R`\sum_{k=1}^{B}`, l = i, zb = R`\bar z_{${i}} &= \frac{\alpha_{${i}}}{B}\,(o_{${i}}-y)` + rg(i);
   if (t === 'L') return [R`\bar{\mathcal L} &= 1`];
   if (t === 'Om') return [R`\bar\Omega &= 1`];
-  if (t === 'x') return [R`\bar{\mathbf x} &= W_0^{\top}\delta_0`, ...chain(0, 'ze')];
+  if (t === 'x') return [R`\bar{\mathbf x} &= W_0^{\top}\pmb{\delta}_0`, ...chain(0, 'ze')];
   if (t === 'o') return [R`\bar o_{${i}} &= \frac{\alpha_{${i}}}{B}\,\frac{o_{${i}}-y}{(1-o_{${i}})\,o_{${i}}}` + rg(i)];
   if (t === 'z') return [zb];
   if (t === 'c') return [R`\bar c_{${i}} &= ${S}\bar z_{${i}}[k]` + rg(i), zb];
   if (t === 'v') return [R`\bar{\mathbf v}_{${i}} &= ${S}\bar z_{${i}}[k]\,${hS(i, -1)}[k] + 2\mu_{${i}}\mathbf v_{${i}}` + rg(i), zb];
   if (t === 'h') return chain(l, 'h');
   if (t === 'ze') return chain(l, 'ze');
-  if (t === 'W') return [R`\bar W_{${l}} &= ${S}\delta_{${l}}[k]\,${hv(l - 1)}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`, ...chain(l, 'ze')];
-  if (t === 'b') return [R`\bar{\mathbf b}_{${l}} &= ${S}\delta_{${l}}[k]`, ...chain(l, 'ze')];
+  if (t === 'W') return [R`\bar W_{${l}} &= ${S}\pmb{\delta}_{${l}}[k]\,${hv(l - 1)}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`, ...chain(l, 'ze')];
+  if (t === 'b') return [R`\bar{\mathbf b}_{${l}} &= ${S}\pmb{\delta}_{${l}}[k]`, ...chain(l, 'ze')];
   return null;
 }
 // the Backward-pass form card: every equation starts at the same left edge
@@ -398,19 +398,19 @@ function EQ(t, i) {
   if (t === 'c') return [R`\bar c_{${i}} &= ${S}\bar z_{${i}}[k]` + rg(i)];
   if (t === 'h') {
     const jn = R`j_{${l + 1}}`;
-    return l < NL - 1 ? [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}} + \sum_{${jn}}(\delta_{${l + 1}})_{${jn}}\,(W_{${l + 1}})_{${jn}\,${il}}`,
-                    R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}} + W_{${l + 1}}^{\top}\delta_{${l + 1}}`]
+    return l < NL - 1 ? [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}} + \sum_{${jn}}(\pmb{\delta}_{${l + 1}})_{${jn}}\,(W_{${l + 1}})_{${jn}\,${il}}`,
+                    R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}} + W_{${l + 1}}^{\top}\pmb{\delta}_{${l + 1}}`]
                  : [R`(\bar{\mathbf h}_{${l}})_{${il}} &= \bar z_{${l + 1}}\,(\mathbf v_{${l + 1}})_{${il}}`, R`\bar{\mathbf h}_{${l}} &= \bar z_{${l + 1}}\,\mathbf v_{${l + 1}}`];
   }
-  if (t === 'ze') return [R`(\delta_{${l}})_{${jl}} \equiv (\bar\zeta_{${l}})_{${jl}} &= \sum_{${il}}(\bar{\mathbf h}_{${l}})_{${il}}\,[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`,
+  if (t === 'ze') return [R`(\pmb{\delta}_{${l}})_{${jl}} \equiv (\bar{\pmb{\zeta}}_{${l}})_{${jl}} &= \sum_{${il}}(\bar{\mathbf h}_{${l}})_{${il}}\,[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`,
                           R`&= (\bar{\mathbf h}_{${l}})_{${jl}}\,\bigl(1-(\mathbf h_{${l}})_{${jl}}^{2}\bigr)`,
-                          R`\delta_{${l}} \equiv \bar\zeta_{${l}} &= \bar{\mathbf h}_{${l}}\odot\bigl(1-\mathbf h_{${l}}^{2}\bigr)`];
-  if (t === 'W') return [R`(\bar W_{${l}})_{${pl}\,${ql}} &= ${S}\sum_{${jl}}(\delta_{${l}}[k])_{${jl}}\,[${jl}{=}${pl}]\,(${hp}[k])_{${ql}} + ${C(R`\bar\Omega`)}\,2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
-                         R`&= ${S}(\delta_{${l}}[k])_{${pl}}\,(${hp}[k])_{${ql}} + 2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
-                         R`\bar W_{${l}} &= ${S}\delta_{${l}}[k]\,${hp}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`];
-  if (t === 'b') return [R`(\bar{\mathbf b}_{${l}})_{${pl}} &= ${S}\sum_{${jl}}(\delta_{${l}}[k])_{${jl}}\,[${jl}{=}${pl}]`,
-                         R`&= ${S}(\delta_{${l}}[k])_{${pl}}`, R`\bar{\mathbf b}_{${l}} &= ${S}\delta_{${l}}[k]`];
-  if (t === 'x') return [R`(\bar{\mathbf x})_{i_{-1}} &= \sum_{j_0}(\delta_0)_{j_0}\,(W_0)_{j_0\,i_{-1}}`, R`\bar{\mathbf x} &= W_0^{\top}\delta_0`];
+                          R`\pmb{\delta}_{${l}} \equiv \bar{\pmb{\zeta}}_{${l}} &= \bar{\mathbf h}_{${l}}\odot\bigl(1-\mathbf h_{${l}}^{2}\bigr)`];
+  if (t === 'W') return [R`(\bar W_{${l}})_{${pl}\,${ql}} &= ${S}\sum_{${jl}}(\pmb{\delta}_{${l}}[k])_{${jl}}\,[${jl}{=}${pl}]\,(${hp}[k])_{${ql}} + ${C(R`\bar\Omega`)}\,2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
+                         R`&= ${S}(\pmb{\delta}_{${l}}[k])_{${pl}}\,(${hp}[k])_{${ql}} + 2\lambda\,(W_{${l}})_{${pl}\,${ql}}`,
+                         R`\bar W_{${l}} &= ${S}\pmb{\delta}_{${l}}[k]\,${hp}[k]^{\top} + 2\lambda W_{${l}}\quad\text{(entries on edges only)}`];
+  if (t === 'b') return [R`(\bar{\mathbf b}_{${l}})_{${pl}} &= ${S}\sum_{${jl}}(\pmb{\delta}_{${l}}[k])_{${jl}}\,[${jl}{=}${pl}]`,
+                         R`&= ${S}(\pmb{\delta}_{${l}}[k])_{${pl}}`, R`\bar{\mathbf b}_{${l}} &= ${S}\pmb{\delta}_{${l}}[k]`];
+  if (t === 'x') return [R`(\bar{\mathbf x})_{i_{-1}} &= \sum_{j_0}(\pmb{\delta}_0)_{j_0}\,(W_0)_{j_0\,i_{-1}}`, R`\bar{\mathbf x} &= W_0^{\top}\pmb{\delta}_0`];
 }
 // shapes of every quantity in EQ(t, i): [quantities, shape as a function of the numeric index, one per sample?]
 const Nn = j => j === -1 ? 27687 : N[j], sc = () => [];
@@ -423,11 +423,11 @@ function SH(t, i) {
   if (t === 'v') return [[R`\bar{\mathbf v}_{${i}},\ \mathbf v_{${i}}`, j => [Nn(j - 1)], 0], [R`${hS(i, -1)}[k]`, j => [Nn(j - 1)], 1], [R`\bar z_{${i}}[k]`, sc, 1], [R`\bar\Omega,\ \mu_{${i}}`, sc, 0]];
   if (t === 'c') return [[R`\bar c_{${i}}`, sc, 0], [R`\bar z_{${i}}[k]`, sc, 1]];
   if (t === 'h') return [[R`\bar{\mathbf h}_{${l}}`, () => [N[l]], 1], [R`\mathbf v_{${l + 1}}`, () => [N[l]], 0], [R`\bar z_{${l + 1}}`, sc, 1],
-    ...(l < NL - 1 ? [[R`\delta_{${l + 1}}`, () => [N[l + 1]], 1], [R`W_{${l + 1}}`, () => [N[l + 1], N[l]], 0]] : [])];
-  if (t === 'ze') return [[R`\delta_{${l}},\ \bar{\mathbf h}_{${l}},\ \mathbf h_{${l}}`, () => [N[l]], 1]];
-  if (t === 'W') return [[R`\bar W_{${l}},\ W_{${l}}`, () => [N[l], Nn(l - 1)], 0], [R`\delta_{${l}}[k]`, () => [N[l]], 1], [R`${hv(l - 1)}[k]`, () => [Nn(l - 1)], 1], [R`\bar\Omega,\ \lambda`, sc, 0]];
-  if (t === 'b') return [[R`\bar{\mathbf b}_{${l}}`, () => [N[l]], 0], [R`\delta_{${l}}[k]`, () => [N[l]], 1]];
-  if (t === 'x') return [[R`\bar{\mathbf x}`, () => [27687], 1], [R`\delta_0`, () => [N[0]], 1], [R`W_0`, () => [N[0], 27687], 0]];
+    ...(l < NL - 1 ? [[R`\pmb{\delta}_{${l + 1}}`, () => [N[l + 1]], 1], [R`W_{${l + 1}}`, () => [N[l + 1], N[l]], 0]] : [])];
+  if (t === 'ze') return [[R`\pmb{\delta}_{${l}},\ \bar{\mathbf h}_{${l}},\ \mathbf h_{${l}}`, () => [N[l]], 1]];
+  if (t === 'W') return [[R`\bar W_{${l}},\ W_{${l}}`, () => [N[l], Nn(l - 1)], 0], [R`\pmb{\delta}_{${l}}[k]`, () => [N[l]], 1], [R`${hv(l - 1)}[k]`, () => [Nn(l - 1)], 1], [R`\bar\Omega,\ \lambda`, sc, 0]];
+  if (t === 'b') return [[R`\bar{\mathbf b}_{${l}}`, () => [N[l]], 0], [R`\pmb{\delta}_{${l}}[k]`, () => [N[l]], 1]];
+  if (t === 'x') return [[R`\bar{\mathbf x}`, () => [27687], 1], [R`\pmb{\delta}_0`, () => [N[0]], 1], [R`W_0`, () => [N[0], 27687], 0]];
 }
 const dimT = d => d.length === 0 ? 'scalar' : d.length === 1 ? `${fmt(d[0])} × 1` : `${fmt(d[0])} × ${fmt(d[1])}`;
 // the node types in a selection; a type with several nodes (the six heads) gets the index m
@@ -452,11 +452,11 @@ const notes = {
   Om: 'Each of these nodes has one outgoing edge, to ' + tex(R`\mathcal L`) + ', so its gradient is ' + tex(R`\bar{\mathcal L}=1`) + ' times that edge\'s derivative.',
   z: 'The second line substitutes ' + tex(R`\bar o_m`) + ' from the previous step: its denominator cancels the edge\'s ' + tex(R`(1-o_m)\,o_m`) + '. This is the form you\'d compute.',
   v: PAR + 'The first line is one entry, read off the edge labels; the second is the whole vector.',
-  h: 'The first line is one entry, read off the edge labels. The sum over ' + tex(R`j_{l+1}`) + ' contracts ' + tex(R`\delta_{l+1}`) + ' with the label\'s first index, the output index, which is exactly the matrix product ' + tex(R`W_{l+1}^{\top}\delta_{l+1}`) + ' in the second line.',
-  ze: 'The bracket ' + tex(R`[i_l{=}j_l]`) + ' is 0 unless ' + tex(R`i_l=j_l`) + ', so the sum over ' + tex(R`i_l`) + ' collapses (second line): each node\'s ' + tex(R`\delta`) + ' uses only its own ' + tex(R`\tanh'`) + '. The last line writes every entry at once with ' + tex(R`\odot`) + '.',
+  h: 'The first line is one entry, read off the edge labels. The sum over ' + tex(R`j_{l+1}`) + ' contracts ' + tex(R`\pmb{\delta}_{l+1}`) + ' with the label\'s first index, the output index, which is exactly the matrix product ' + tex(R`W_{l+1}^{\top}\pmb{\delta}_{l+1}`) + ' in the second line.',
+  ze: 'The bracket ' + tex(R`[i_l{=}j_l]`) + ' is 0 unless ' + tex(R`i_l=j_l`) + ', so the sum over ' + tex(R`i_l`) + ' collapses (second line): each node\'s ' + tex(R`\pmb{\delta}`) + ' uses only its own ' + tex(R`\tanh'`) + '. The last line writes every entry at once with ' + tex(R`\odot`) + '.',
   W: PAR + 'The bracket ' + tex(R`[j_l{=}p_l]`) + ' collapses the sum over ' + tex(R`j_l`) + ' (second line). The last line writes every entry at once: each sample contributes an outer product, column times row. Only the entries on edges are kept, since the rest of ' + tex('W') + ' is fixed at 0.',
   b: PAR + 'The bracket ' + tex(R`[j_l{=}p_l]`) + ' collapses the sum over ' + tex(R`j_l`) + ' (second line).',
-  x: 'The sum over ' + tex(R`j_0`) + ' contracts ' + tex(R`\delta_0`) + ' with the label\'s output index: the matrix product ' + tex(R`W_0^{\top}\delta_0`) + '. The input is data, so its gradient isn\'t used for training.',
+  x: 'The sum over ' + tex(R`j_0`) + ' contracts ' + tex(R`\pmb{\delta}_0`) + ' with the label\'s output index: the matrix product ' + tex(R`W_0^{\top}\pmb{\delta}_0`) + '. The input is data, so its gradient isn\'t used for training.',
 };
 notes.o = notes.Om; notes.c = PAR;
 function showStep(i, only) {

@@ -26,9 +26,9 @@
 % Page 1: one layer, with local derivatives
 \begin{tikzpicture}
   \node[var] (hm) at (0,0) {$\mathbf h_{l-1}$};
-  \node[var] (zeta) at (3.2,0) {$\zeta_l$};
+  \node[var] (zeta) at (3.2,0) {$\pmb{\zeta}_l$};
   \node[var] (h) at (6.4,0) {$\mathbf h_l$};
-  \node[var] (zeta2) at (9.6,0) {$\zeta_{l+1}$};
+  \node[var] (zeta2) at (9.6,0) {$\pmb{\zeta}_{l+1}$};
   \node[var] (h2) at (12.8,0) {$\mathbf h_{l+1}$};
   \node[par] (W) at (2.2,-2.3) {$W_l$};
   \node[par] (b) at (4.2,-2.3) {$\mathbf b_l$};
@@ -44,7 +44,7 @@
   \node[font=\small,text=black!60] (below) at (-2.4,0) {$\cdots$};
   \node[font=\small,text=black!60,align=center] (above) at (15.4,1.9) {later layers\\and heads};
 
-  \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\zeta_{l-1}$, \dots} (hm);
+  \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\pmb{\zeta}_{l-1}$, \dots} (hm);
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
   \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$} (zeta);
   \draw[e] (b) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_l{=}p_l]$} (zeta);
@@ -68,22 +68,22 @@
 
   % key
   \node[align=left,anchor=north west,font=\small,text width=20.6cm] at (-2.8,-5.9) {%
-    \tikz\node[var,minimum size=4mm]{}; differs for each sample $k$ (write $\zeta_l[k]$, \dots) \quad
+    \tikz\node[var,minimum size=4mm]{}; differs for each sample $k$ (write $\pmb{\zeta}_l[k]$, \dots) \quad
     \tikz\node[par,minimum size=4mm]{}; shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
     \tikz\node[dat,minimum size=4mm]{}; data\\[4pt]
     \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
-    e.g.\ $\partial(\zeta_l)_{j_l}/\partial(W_l)_{p_l\,q_l}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$.
-    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x=\mathbf h_{-1}$), $j_l$ for $\zeta_l$, $p_l,q_l$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $r_m$ for $\mathbf v_m$;
-    $z,o,c,\Omega,\mathcal L$ are scalars. $[a{=}b]$ is 1 if $a=b$, else 0: the Kronecker delta, written so it isn't confused with $\delta_l$.\\[2pt]
+    e.g.\ $\partial(\pmb{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,q_l}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$.
+    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x=\mathbf h_{-1}$), $j_l$ for $\pmb{\zeta}_l$, $p_l,q_l$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $r_m$ for $\mathbf v_m$;
+    $z,o,c,\Omega,\mathcal L$ are scalars. $[a{=}b]$ is 1 if $a=b$, else 0: the Kronecker delta, written so it isn't confused with $\pmb{\delta}_l$.\\[2pt]
     \textbf{Chain rule along a path:} multiply the labels from the end back to the start, and sum over the indices of every node strictly between them; neighboring factors share one index, as in a matrix product:\\[2pt]
     \hspace*{1.5cm}$\displaystyle\dfrac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,[j_l{=}p_l](\mathbf h_{l-1})_{q_l}=[i_l{=}p_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)(\mathbf h_{l-1})_{q_l}$.\\[4pt]
-    \textbf{Why $\delta_l$ works.} Every route from $W_l$ or $\mathbf b_l$ to $\mathcal L$ (other than through $\Omega$) passes through $\zeta_l$, and
+    \textbf{Why $\pmb{\delta}_l$ works.} Every route from $W_l$ or $\mathbf b_l$ to $\mathcal L$ (other than through $\Omega$) passes through $\pmb{\zeta}_l$, and
     $\mathbf h_l$ has exactly two children. So\\[2pt]
-    \hspace*{1.5cm}$\displaystyle(\delta_l)_{j_l}\equiv\dfrac{\partial\mathcal L}{\partial(\zeta_l)_{j_l}}
-     =\sum_{i_l}\Bigl(\dfrac{\partial\mathcal L}{\partial z_{l+1}}(\mathbf v_{l+1})_{i_l}+\sum_{j_{l+1}}(\delta_{l+1})_{j_{l+1}}(W_{l+1})_{j_{l+1}\,i_l}\Bigr)[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)$,\\[2pt]
-    where $\delta_{l+1}$ already contains every route through the later layers and heads. For the last layer, $l=n_\text{layers}-1$, there is no layer $l+1$, so the sum over $j_{l+1}$ drops out.};
+    \hspace*{1.5cm}$\displaystyle(\pmb{\delta}_l)_{j_l}\equiv\dfrac{\partial\mathcal L}{\partial(\pmb{\zeta}_l)_{j_l}}
+     =\sum_{i_l}\Bigl(\dfrac{\partial\mathcal L}{\partial z_{l+1}}(\mathbf v_{l+1})_{i_l}+\sum_{j_{l+1}}(\pmb{\delta}_{l+1})_{j_{l+1}}(W_{l+1})_{j_{l+1}\,i_l}\Bigr)[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)$,\\[2pt]
+    where $\pmb{\delta}_{l+1}$ already contains every route through the later layers and heads. For the last layer, $l=n_\text{layers}-1$, there is no layer $l+1$, so the sum over $j_{l+1}$ drops out.};
 \end{tikzpicture}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -96,7 +96,7 @@
   \foreach \l in {0,...,5} {
     \pgfmathsetmacro\xz{\s*\l+\s/2} \pgfmathsetmacro\xh{\s*(\l+1)}
     \pgfmathtruncatemacro\k{\l+1}
-    \node[var] (zeta\l) at (\xz,0) {$\zeta_{\l}$};
+    \node[var] (zeta\l) at (\xz,0) {$\pmb{\zeta}_{\l}$};
     \node[var] (h\l) at (\xh,0) {$\mathbf h_{\l}$};
     \node[par] (W\l) at (\xz-.6,-1.9) {$W_{\l}$};
     \node[par] (b\l) at (\xz+.6,-1.9) {$\mathbf b_{\l}$};
@@ -124,7 +124,7 @@
   \draw[hotreg] (Om.east) -- (\s*6+1.4,-5) |- (L.east);
 
   \node[align=left,anchor=north west,font=\small,text width=20.5cm] at (-.8,-6) {%
-    \textbf{P-NET as trained, with $n_\text{layers}=6$.} \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\zeta_2$.
+    \textbf{P-NET as trained, with $n_\text{layers}=6$.} \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\pmb{\zeta}_2$.
     They reach four heads (outputs $o_3,\dots,o_6$), so $\partial\mathcal L/\partial W_2$ has a term for each. Only $W_5$ has a single such route.
     \textcolor{reg}{\textbf{Purple}}: through the L2 penalty $\Omega$, giving the $2\lambda W_2$ term.\\[2pt]
     $\Omega$ also depends on every head weight $\mathbf v_1,\dots,\mathbf v_6$ (page 1); those six arrows are left out here. Edge labels, indices and shapes as on page 1:
@@ -159,7 +159,7 @@
     \draw[e] (zb\k) -- (vb\k); \draw[e] (zb\k) -- (cb\k);
     % computed layer by layer, from the top down
     \node[\ns] (hb\l) at (\xh,0) {$\bar{\mathbf h}_{\l}$};
-    \node[\ns] (d\l) at (\xz,0) {$\delta_{\l}$};
+    \node[\ns] (d\l) at (\xz,0) {$\pmb{\delta}_{\l}$};
     \node[font=\tiny,text=black!55] at (\xz,.88) {$B\times\n$};
     \node[\ps] (Wb\l) at (\xz-.6,-1.9) {$\bar W_{\l}$};
     \node[\ps] (bb\l) at (\xz+.6,-1.9) {$\bar{\mathbf b}_{\l}$};
@@ -179,34 +179,34 @@
     \path (zb4) -- node[lab]{$\mathbf v_4$} (hb3);
     \path (d4) -- node[lab,above=1pt,fill=none]{$W_4^{\top}$} (hb3);
     \path (hb3) -- node[lab,above=1pt,fill=none]{$\odot\tanh'_3$} (d3);
-    \node[font=\bfseries,anchor=west] at (-.6,4.7) {The backward pass: each layer's $\delta$, and the gradients made from it};
+    \node[font=\bfseries,anchor=west] at (-.6,4.7) {The backward pass: each layer's $\pmb{\delta}$, and the gradients made from it};
     \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
-      A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\delta_l=\bar\zeta_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward $\mathbf x$, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
+      A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\pmb{\delta}_l=\bar{\pmb{\zeta}}_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward $\mathbf x$, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
       $\bar z_{l+1}=\dfrac{\alpha_{l+1}}{B}(o_{l+1}-y)$ is known once the forward pass is done.
       Then, from $l=n_\text{layers}-1$ down to $0$:\quad
-      $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\delta_{l+1}$ \;(no second term for $l=n_\text{layers}-1$),\qquad
-      $\delta_l=\bar{\mathbf h}_l\odot(1-\mathbf h_l^{2})$.\\[3pt]
-      Gradients, summed over the batch: $(\bar W_l)_{p_l\,q_l}=\sum_k(\delta_l[k])_{p_l}(\mathbf h_{l-1}[k])_{q_l}+2\lambda(W_l)_{p_l\,q_l}$ for each edge,\;
-      $\bar{\mathbf b}_l=\sum_k\delta_l[k]$,\;
+      $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\pmb{\delta}_{l+1}$ \;(no second term for $l=n_\text{layers}-1$),\qquad
+      $\pmb{\delta}_l=\bar{\mathbf h}_l\odot(1-\mathbf h_l^{2})$.\\[3pt]
+      Gradients, summed over the batch: $(\bar W_l)_{p_l\,q_l}=\sum_k(\pmb{\delta}_l[k])_{p_l}(\mathbf h_{l-1}[k])_{q_l}+2\lambda(W_l)_{p_l\,q_l}$ for each edge,\;
+      $\bar{\mathbf b}_l=\sum_k\pmb{\delta}_l[k]$,\;
       $\bar{\mathbf v}_{l+1}=\sum_k\bar z_{l+1}[k]\,\mathbf h_l[k]+2\mu_{l+1}\mathbf v_{l+1}$,\;
       $\bar c_{l+1}=\sum_k\bar z_{l+1}[k]$.\\[3pt]
-      Shapes, with samples as rows (as in your arrays): $\delta_l$ and $\bar{\mathbf h}_l$ are $B\times N_l$ (gray, above each $\delta$); $W_{l+1}$ is $N_{l+1}\times N_l$;
-      $W_{l+1}^{\top}\delta_{l+1}$ for one sample is a row of $\delta_{l+1}$ times $W_{l+1}$, which is $1\times N_l$. Each $\bar W_l$ has one entry per edge (gray, below).\\[3pt]
-      These pages use vector form, with the indices of page 1 summed out. For example, the $W_4^{\top}$ arrow is $\sum_{j_4}(\delta_4)_{j_4}(W_4)_{j_4\,i_3}$, the $\mathbf h_3\to\zeta_4$ label contracted over $\zeta_4$'s index $j_4$,
+      Shapes, with samples as rows (as in your arrays): $\pmb{\delta}_l$ and $\bar{\mathbf h}_l$ are $B\times N_l$ (gray, above each $\pmb{\delta}$); $W_{l+1}$ is $N_{l+1}\times N_l$;
+      $W_{l+1}^{\top}\pmb{\delta}_{l+1}$ for one sample is a row of $\pmb{\delta}_{l+1}$ times $W_{l+1}$, which is $1\times N_l$. Each $\bar W_l$ has one entry per edge (gray, below).\\[3pt]
+      These pages use vector form, with the indices of page 1 summed out. For example, the $W_4^{\top}$ arrow is $\sum_{j_4}(\pmb{\delta}_4)_{j_4}(W_4)_{j_4\,i_3}$, the $\mathbf h_3\to\pmb{\zeta}_4$ label contracted over $\pmb{\zeta}_4$'s index $j_4$,
       and the $\odot\tanh'_3$ arrow is the sum over $i_3$ that the bracket $[i_3{=}j_3]$ collapses.};
   \else
     \pgfmathtruncatemacro\n{6-#1} \pgfmathtruncatemacro\u{#1+1} \pgfmathtruncatemacro\v{#1+2}
     \ifnum#1=5
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\delta_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$.};
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\pmb{\delta}_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$.};
     \else
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\delta_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\delta_{\u}$: its own head, plus everything above it, already collected in $\delta_{\u}$.};
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\pmb{\delta}_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\pmb{\delta}_{\u}$: its own head, plus everything above it, already collected in $\pmb{\delta}_{\u}$.};
     \fi
     \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
       \tikz\node[b-cur,minimum size=4mm]{}; computed in this step\quad
       \tikz\node[b-done,minimum size=4mm]{}; computed in earlier steps\quad
       \tikz\node[b-fut,minimum size=4mm]{}; not yet computed\quad
       \tikz\node[var,minimum size=4mm]{}; known after the forward pass.\quad
-      Then $\delta_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
+      Then $\pmb{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
   \fi
 \end{tikzpicture}}
 \backward{-1}
