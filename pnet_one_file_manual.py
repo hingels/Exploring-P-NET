@@ -184,6 +184,7 @@ print(f'{loss=};\t{r['loss_total']=}')
 
 # %%
 B = r['batch'].size
+num_layers = len(h_list)
 
 def get_delta_values():
     delta_vals = [None]*num_layers
@@ -213,7 +214,7 @@ def dLdW(l):
     j, i = r[f'edges{l}'].T if l != 0 else edges0.T
     h_l_minus_1 = h_list[l-1] if l != 0 else x_batch
     δ_l = delta_vals[l]
-    return np.sum(δ_l[:, i] * h_l_minus_1[:, j] + 2*layers_L2_coeff*r[f'w{l}'], axis=0)
+    return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*layers_L2_coeff*r[f'w{l}']
 def dLdb(l):
     δ_l = delta_vals[l]
     return np.sum(δ_l, axis=0)
@@ -221,8 +222,6 @@ def dLdb(l):
 
 # %%
 from scipy import stats
-
-num_layers = len(h_list)
 
 fig, axs = plt.subplots(num_layers,2)
 fig.set_figwidth(fig.get_figheight()*2)
