@@ -240,8 +240,8 @@
       $\bar{\mathbf v}_{l+1}=\sum_k\bar z_{l+1}[k]\,\mathbf h_l[k]+2\mu_{l+1}\mathbf v_{l+1}$,\;
       $\bar c_{l+1}=\sum_k\bar z_{l+1}[k]$.\\[3pt]
       Shapes, with samples as rows (as in your arrays): $\boldsymbol{\delta}_l$ and $\bar{\mathbf h}_l$ are $B\times N_l$ (gray, above each $\boldsymbol{\delta}$); $W_{l+1}$ is $N_{l+1}\times N_l$;
-      $W_{l+1}^{\top}\boldsymbol{\delta}_{l+1}$ for one sample is a row of $\boldsymbol{\delta}_{l+1}$ times $W_{l+1}$, which is $1\times N_l$. Each $\bar W_l$ has one entry per edge (gray, below).\\[3pt]
-      These pages use vector form, with the indices of page 1 summed out. For example, the $W_4^{\top}$ arrow is $\sum_{j_4}(\boldsymbol{\delta}_4)_{j_4}(W_4)_{j_4\,i_3}$, the $\mathbf h_3\to\boldsymbol{\zeta}_4$ label contracted over $\boldsymbol{\zeta}_4$'s index $j_4$,
+      $W_{l+1}^{\top}\boldsymbol{\delta}_{l+1}$ for one sample is a row of $\boldsymbol{\delta}_{l+1}$ times $W_{l+1}$, which is $1\times N_l$. Each $\bar W_l$ has one entry per edge (gray, below): in vector form it is the outer product $\sum_k\boldsymbol{\delta}_l[k]\,\mathbf h_{l-1}[k]^{\top}$, kept only on the mask's edges, since the masked-out entries of $W_l$ are not parameters.\\[3pt]
+      These pages use vector form: each label is the operation that turns the derivative at an arrow's tail into its contribution at its head, with the indices of page 1 summed out. For example, the $W_4^{\top}$ arrow applies the Jacobian $W_4$ backward, which is why it is a transpose: it is $\sum_{j_4}(\boldsymbol{\delta}_4)_{j_4}(W_4)_{j_4\,i_3}$, the $\mathbf h_3\to\boldsymbol{\zeta}_4$ label contracted over $\boldsymbol{\zeta}_4$'s index $j_4$,
       and the $\odot\tanh'_3$ arrow is the sum over $i_3$ that the bracket $[i_3{=}j_3]$ collapses.};
   \else
     \pgfmathtruncatemacro\n{6-#1} \pgfmathtruncatemacro\u{#1+1} \pgfmathtruncatemacro\v{#1+2}
