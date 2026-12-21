@@ -46,24 +46,24 @@
 
   \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\boldsymbol{\zeta}_{l-1}$, \dots} (hm);
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
-  \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$} (zeta);
+  \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$} (zeta);
   \draw[e] (b) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_l{=}p_l]$} (zeta);
   \draw[e] (zeta) -- node[lab,above=1pt,fill=none,align=center]{$[i_l{=}j_l]$\\$1-(\mathbf h_l)_{i_l}^{2}$} (h);
   \draw[e] (h) -- node[lab,above=1pt,fill=none]{$(W_{l+1})_{j_{l+1}\,i_l}$} (zeta2);
-  \draw[e] (W2) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_{l+1}{=}p_{l+1}]\,(\mathbf h_l)_{q_{l+1}}$} (zeta2);
+  \draw[e] (W2) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_{l+1}{=}p_{l+1}]\,(\mathbf h_l)_{i_l}$} (zeta2);
   \draw[e] (b2) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_{l+1}{=}p_{l+1}]$} (zeta2);
   \draw[e] (zeta2) -- node[lab,above=1pt,fill=none,align=center]{$[i_{l+1}{=}j_{l+1}]$\\$1-(\mathbf h_{l+1})_{i_{l+1}}^{2}$} (h2);
   \draw[e,draw=black!40] (h2) -- (above);
   \draw[e,draw=black!40] (above) |- node[lab,pos=.75,fill=none,text=black!55]{\dots} (L);
   \draw[e] (h) -- node[lab]{$(\mathbf v_{l+1})_{i_l}$} (z);
-  \draw[e] (v) -- node[lab]{$(\mathbf h_l)_{r_{l+1}}$} (z);
+  \draw[e] (v) -- node[lab]{$(\mathbf h_l)_{i_l}$} (z);
   \draw[e] (c) -- node[lab]{$1$} (z);
   \draw[e] (z) -- node[lab]{$(1-o_{l+1})\,o_{l+1}$} (o);
   \draw[e] (o) -- node[lab,above left=-1pt,pos=.5]{$\dfrac{\alpha_{l+1}}{B}\,\dfrac{o_{l+1}-y}{(1-o_{l+1})\,o_{l+1}}$} (L);
   \draw[e,draw=black!35,dashed] (y) -- (L);
-  \draw[e] (W.south) -- node[lab,pos=.5]{$2\lambda\,(W_l)_{p_l\,q_l}$} (Om);
-  \draw[e] (W2.south) -- node[lab,pos=.5]{$2\lambda\,(W_{l+1})_{p_{l+1}\,q_{l+1}}$} (Om);
-  \draw[e] (v.west) -- ++(-6.8,0) |- node[lab,pos=.75]{$2\mu_{l+1}(\mathbf v_{l+1})_{r_{l+1}}$} (Om.west);
+  \draw[e] (W.south) -- node[lab,pos=.5]{$2\lambda\,(W_l)_{p_l\,i_{l-1}}$} (Om);
+  \draw[e] (W2.south) -- node[lab,pos=.5]{$2\lambda\,(W_{l+1})_{p_{l+1}\,i_l}$} (Om);
+  \draw[e] (v.west) -- ++(-6.8,0) |- node[lab,pos=.75]{$2\mu_{l+1}(\mathbf v_{l+1})_{i_l}$} (Om.west);
   \draw[e] (Om.east) -- (17,-4.6) -- node[lab,pos=.5]{$1$} (17,-4.6) |- (17,8.4) -| (L.north);
 
   % key
@@ -74,11 +74,11 @@
     \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
-    e.g.\ $\partial(\boldsymbol{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,q_l}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$.
-    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x\equiv\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l,q_l$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $r_m$ for $\mathbf v_m$;
+    e.g.\ $\partial(\boldsymbol{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,i_{l-1}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$.
+    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x\equiv\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l$ for $W_l$'s row and $\mathbf b_l$; a weight's column ($W_l$) or entry ($\mathbf v_m$) takes the index of the layer node it multiplies, $i_{l-1}$ or $i_{m-1}$, as no route passes through both;
     $z,o,c,\Omega,\mathcal L$ are scalars. $[a{=}b]$ is 1 if $a=b$, else 0: the Kronecker delta, written so it isn't confused with $\boldsymbol{\delta}_l$.\\[2pt]
     \textbf{Chain rule along a path:} multiply the labels from the end back to the start, and sum over the indices of every node strictly between them; neighboring factors share one index, as in a matrix product:\\[2pt]
-    \hspace*{1.5cm}$\displaystyle\dfrac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,[j_l{=}p_l](\mathbf h_{l-1})_{q_l}=[i_l{=}p_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)(\mathbf h_{l-1})_{q_l}$.\\[4pt]
+    \hspace*{1.5cm}$\displaystyle\dfrac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,i_{l-1}}}=\sum_{j_l}[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,[j_l{=}p_l](\mathbf h_{l-1})_{i_{l-1}}=[i_l{=}p_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)(\mathbf h_{l-1})_{i_{l-1}}$.\\[4pt]
     \textbf{Why $\boldsymbol{\delta}_l$ works.} Every route from $W_l$ or $\mathbf b_l$ to $\mathcal L$ (other than through $\Omega$) passes through $\boldsymbol{\zeta}_l$, and
     $\mathbf h_l$ has exactly two children. So\\[2pt]
     \hspace*{1.5cm}$\displaystyle(\boldsymbol{\delta}_l)_{j_l}\equiv\dfrac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_l)_{j_l}}
@@ -186,7 +186,7 @@
       Then, from $l=n_\text{layers}-1$ down to $0$:\quad
       $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\boldsymbol{\delta}_{l+1}$ \;(no second term for $l=n_\text{layers}-1$),\qquad
       $\boldsymbol{\delta}_l=\bar{\mathbf h}_l\odot(1-\mathbf h_l^{2})$.\\[3pt]
-      Gradients, summed over the batch: $(\bar W_l)_{p_l\,q_l}=\sum_k(\boldsymbol{\delta}_l[k])_{p_l}(\mathbf h_{l-1}[k])_{q_l}+2\lambda(W_l)_{p_l\,q_l}$ for each edge,\;
+      Gradients, summed over the batch: $(\bar W_l)_{p_l\,i_{l-1}}=\sum_k(\boldsymbol{\delta}_l[k])_{p_l}(\mathbf h_{l-1}[k])_{i_{l-1}}+2\lambda(W_l)_{p_l\,i_{l-1}}$ for each edge,\;
       $\bar{\mathbf b}_l=\sum_k\boldsymbol{\delta}_l[k]$,\;
       $\bar{\mathbf v}_{l+1}=\sum_k\bar z_{l+1}[k]\,\mathbf h_l[k]+2\mu_{l+1}\mathbf v_{l+1}$,\;
       $\bar c_{l+1}=\sum_k\bar z_{l+1}[k]$.\\[3pt]

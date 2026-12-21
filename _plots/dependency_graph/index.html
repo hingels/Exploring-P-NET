@@ -121,11 +121,11 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
   </header>
   <details class="card" id="labels">
     <summary><h2>Reading the edge labels</h2><span class="sub">Jacobian layout, index letters, and the chain rule along a path</span></summary>
-    <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\boldsymbol{\zeta}_l</span> is <span class="m">\dfrac{\partial(\boldsymbol{\zeta}_l)_{j_l}}{\partial(W_l)_{p_l\,q_l}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}</span>. Each node has its own index letters, so labels from different edges never share an index by accident:</p>
+    <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\boldsymbol{\zeta}_l</span> is <span class="m">\dfrac{\partial(\boldsymbol{\zeta}_l)_{j_l}}{\partial(W_l)_{p_l\,i_{l-1}}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}</span>. Each node has its own index letters, except that a weight takes the index of the layer node it multiplies: column <span class="m">i_{l-1}</span> of <span class="m">W_l</span> and entry <span class="m">i_{m-1}</span> of <span class="m">\mathbf v_m</span> belong to node <span class="m">i_{l-1}</span> or <span class="m">i_{m-1}</span> of the layer they read. No route passes through both a weight and the layer it reads, so labels on one route never share an index by accident:</p>
     <div class="shp" id="index-table"></div>
     <p><span class="m">[a{=}b]</span> is 1 if <span class="m">a=b</span> and 0 otherwise: the Kronecker delta, written as a bracket so it isn't confused with <span class="m">\boldsymbol{\delta}_l=\partial\mathcal L/\partial\boldsymbol{\zeta}_l</span>. The sample index <span class="m">k</span> appears only in sums over the batch.</p>
     <p><strong>The chain rule along a path</strong> multiplies the labels from the end back to the start and sums over the indices of every node strictly between them. Neighboring factors share exactly one node's index: a factor's parent index is the next factor's child index, as in a matrix product. For <span class="m">W_l\to\boldsymbol{\zeta}_l\to\mathbf h_l</span>:</p>
-    <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\boldsymbol{\zeta}_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}}_{W_l\to\boldsymbol{\zeta}_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{q_l}</span></div>
+    <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,i_{l-1}}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\boldsymbol{\zeta}_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}}_{W_l\to\boldsymbol{\zeta}_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{i_{l-1}}</span></div>
     <p>Summing over <span class="m">j_l</span> sets <span class="m">j_l=p_l</span> in the other factor, which leaves one bracket: the entry is 0 unless the weight's row is the node being differentiated. The full derivative has three indices, shape <span class="m">N_l\times N_l\times N_{l-1}</span> in this layout, but backpropagation never builds it: it contracts it with <span class="m">\bar{\mathbf h}_l</span> right away, and the bracket collapses that sum too (see the <span class="m">\bar W_l</span> step of the backward pass). The labels on the two edges out of <span class="m">W_l</span> apply only to entries that are edges of the pathway mask; the rest of <span class="m">W_l</span> is fixed at 0.</p>
   </details>
   <div class="divider"><h2>Interactive graph</h2></div>
@@ -224,7 +224,7 @@ node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_{l=0}^{n_\\
 // Each node has its own index letters (see IX), and [a=b] is the Kronecker delta (1 if a = b, else 0).
 for (let l = 0; l < NL; l++) {
   const k = l + 1, prev = l ? 'h' + (l - 1) : 'x', hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`, ip = R`i_{${l - 1}}`;
-  const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`q_{${l}}`, rk = R`r_{${k}}`;
+  const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`i_{${l - 1}}`, rk = il;  // W_l's column and v_k's entry take the index of the layer node they multiply
   edge(prev, 'ze' + l, R`(W_{${l}})_{${jl}\,${ip}}`, {dy: l ? -.5 : -.66, dx: l ? 0 : .1});  // clear of the wider x box
   edge('W' + l, 'ze' + l, R`[${jl}{=}${pl}]\,(${hp})_{${ql}}`, {dx: -.62});
   edge('b' + l, 'ze' + l, R`[${jl}{=}${pl}]`, {dx: .5});
@@ -320,10 +320,10 @@ const P = e => e.c ? R`\bigl(${e.t}\bigr)` : e.t;
 // each node's own index letters: one per axis of the quantity, none for a scalar
 function IX(id) {
   const t = id.replace(/\d/g, ''), l = +id.replace(/\D/g, '');
-  return id === 'x' ? [R`i_{-1}`] : t === 'h' ? [R`i_{${l}}`] : t === 'ze' ? [R`j_{${l}}`] : t === 'W' ? [R`p_{${l}}`, R`q_{${l}}`] :
-    t === 'b' ? [R`p_{${l}}`] : t === 'v' ? [R`r_{${l}}`] : [];
+  return id === 'x' ? [R`i_{-1}`] : t === 'h' ? [R`i_{${l}}`] : t === 'ze' ? [R`j_{${l}}`] : t === 'W' ? [R`p_{${l}}`, R`i_{${l - 1}}`] :
+    t === 'b' ? [R`p_{${l}}`] : t === 'v' ? [R`i_{${l - 1}}`] : [];
 }
-// one entry of a node's quantity, e.g. (W_2)_{p_2 q_2}; with s, one sample's value
+// one entry of a node's quantity, e.g. (W_2)_{p_2 i_1}; with s, one sample's value
 const comp = (n, s) => { const ix = IX(n.id), b = n.t + (s ? '[k]' : ''); return ix.length ? R`(${b})_{${ix.join(R`\,`)}}` : b; };
 const lhsOf = n => R`\frac{\partial\mathcal L}{\partial ${comp(n, !(n.k === 'par' || n.k === 'top'))}}`;
 // the same entry of the gradient in bar notation, as the backward-pass panels write it (zeta_l's bar is delta_l)
@@ -385,7 +385,7 @@ let pin = 'W2', cur = null, mode = 'routes', step = 0;
 // edge's label, as on the graph); a second line only where the same thing is rewritten
 function EQ(t, i) {
   const S = R`\sum_{k=1}^{B}`, l = i, C = q => R`\kern.15em\cancel{${q}}\kern.15em`;  // a factor equal to 1, struck out
-  const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`q_{${l}}`, hp = hv(l - 1), r = R`r_{${i}}`;
+  const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`i_{${l - 1}}`, hp = hv(l - 1), r = typeof i === 'string' ? R`i_{${i}-1}` : R`i_{${i - 1}}`;
   if (t === 'L') return [R`\bar{\mathcal L} &= 1`];
   if (t === 'Om') return [R`\bar\Omega &= \bar{\mathcal L} = 1`];
   if (t === 'o') return [R`\bar o_{${i}} &= ${C(R`\bar{\mathcal L}`)}\,\frac{\alpha_{${i}}}{B}\,\frac{o_{${i}}-y}{(1-o_{${i}})\,o_{${i}}}` + rg(i)];

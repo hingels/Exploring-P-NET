@@ -186,7 +186,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
 
   <section id="indices">
     <h2>Indices</h2>
-    <p class="note">The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Each quantity has its own index letters, so two quantities never share an index by accident:</p>
+    <p class="note">The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Each quantity has its own index letters, except that a weight takes the index of the layer node it multiplies: column \(i_{l-1}\) of \(W_l\) and entry \(i_{m-1}\) of \(\mathbf{v}_m\) belong to node \(i_{l-1}\) or \(i_{m-1}\) of the layer they read.</p>
     <div class="scroll idx" id="index-table"></div>
     <script src="index_table.js"></script>
     <script>document.getElementById('index-table').innerHTML = indexTable(t => '\\(' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '\\)');</script>
@@ -254,8 +254,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     <h3 class="sub-h" id="side-heads">Side heads</h3>
     <p class="note">Each side head is <strong>one neuron</strong>. It reads every node of one layer, with one weight per node and a bias, and squashes the sum with a sigmoid into a probability that the tumor is metastatic. The \(m^{\text{th}}\) head, \(o_m\), reads layer \(\mathbf{h}_{m-1}\):</p>
     <div class="eqs">
-      \[ o_m \;=\; \sigma(z_m), \qquad z_m \;=\; \mathbf{v}_m^{\top}\mathbf{h}_{m-1} + c_m \;=\; \sum_{r_m=1}^{N_{m-1}} (\mathbf{v}_m)_{r_m}\,(\mathbf{h}_{m-1})_{r_m} \;+\; c_m, \qquad \sigma(z_m) = \frac{1}{1+e^{-z_m}}, \qquad \mathbf{v}_m \in \mathbb{R}^{N_{m-1}},\; c_m \in \mathbb{R} \]
-      <p class="where">Input: all \(N_{m-1}\) activations of layer \(m-1\) (a vector). Output: one number in (0, 1). The connection is dense, not masked and not one-to-one: every node \(r_m\) of the layer has its own weight \((\mathbf{v}_m)_{r_m}\) into the head. There is no hidden layer inside a head and no batch normalization. In Keras it is <span class="mono">Dense(1, activation='linear')</span> followed by <span class="mono">Activation('sigmoid')</span>.</p>
+      \[ o_m \;=\; \sigma(z_m), \qquad z_m \;=\; \mathbf{v}_m^{\top}\mathbf{h}_{m-1} + c_m \;=\; \sum_{i_{m-1}=1}^{N_{m-1}} (\mathbf{v}_m)_{i_{m-1}}\,(\mathbf{h}_{m-1})_{i_{m-1}} \;+\; c_m, \qquad \sigma(z_m) = \frac{1}{1+e^{-z_m}}, \qquad \mathbf{v}_m \in \mathbb{R}^{N_{m-1}},\; c_m \in \mathbb{R} \]
+      <p class="where">Input: all \(N_{m-1}\) activations of layer \(m-1\) (a vector). Output: one number in (0, 1). The connection is dense, not masked and not one-to-one: every node \(i_{m-1}\) of the layer has its own weight \((\mathbf{v}_m)_{i_{m-1}}\) into the head. There is no hidden layer inside a head and no batch normalization. In Keras it is <span class="mono">Dense(1, activation='linear')</span> followed by <span class="mono">Activation('sigmoid')</span>.</p>
     </div>
     <div class="scroll">
     <table>

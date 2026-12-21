@@ -135,12 +135,12 @@ print(f'{loss=};\t{r['loss_total']=}')
 # %% [markdown]
 # $$\mathcal L = \sum_{m=1}^6 \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
 #
-# $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,q_l} {(W_l)_{p_l,q_l}}^2 + \sum_{m=1}^6 \mu_m \sum_{r_m} {(\mathbf{v}_m)_{r_m}}^2\end{align}$$
+# $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,i_{l-1}} {(W_l)_{p_l,i_{l-1}}}^2 + \sum_{m=1}^6 \mu_m \sum_{i_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2\end{align}$$
 #
 # Here, $\|\cdots\|$ is the Frobenius norm.
 
 # %% [markdown]
-# $$z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{r_m}\Bigl((\mathbf{v}_m)_{r_m}(\mathbf{h}_{m-1})_{r_m}\Bigr) + c_m$$
+# $$z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{i_{m-1}}\Bigl((\mathbf{v}_m)_{i_{m-1}}(\mathbf{h}_{m-1})_{i_{m-1}}\Bigr) + c_m$$
 #
 # $$o_m = \sigma(z_m)$$
 
@@ -172,12 +172,12 @@ print(f'{loss=};\t{r['loss_total']=}')
 #
 # $$\begin{aligned} (\boldsymbol{\delta}_l)_{j_l} \equiv \frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_l)_{j_l}} &= \sum_{i_l}\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}} \cdot \frac{\partial(\mathbf{h}_l)_{i_l}}{\partial(\boldsymbol{\zeta}_l)_{j_l}}\\ &= \sum_{i_l}\left(\frac{\partial\mathcal L}{\partial z_{l+1}} \cdot \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} \frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}\right) \cdot \underbrace{[i_l{=}j_l]\,\tanh'\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr)}_{[i_l{=}j_l]\,(1 - {(\mathbf{h}_l)_{i_l}}^2)}\\ &= \left(\frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{j_l} + \sum_{j_{l+1}}(\boldsymbol{\delta}_{l+1})_{j_{l+1}} (W_{l+1})_{j_{l+1},j_l}\right) \cdot (1 - {(\mathbf{h}_l)_{j_l}}^2) \end{aligned}$$
 #
-# $$(\mathbf{h}_{0-1}[k])_{q_0} = (\mathbf{h}_{-1}[k])_{q_0} \equiv (\mathbf x[k])_{q_0}$$
+# $$(\mathbf{h}_{0-1}[k])_{i_{0-1}} = (\mathbf{h}_{-1}[k])_{i_{-1}} \equiv (\mathbf x[k])_{i_{-1}}$$
 
 # %% [markdown]
-# $$\begin{aligned} \frac{\partial\mathcal L}{\partial (\mathbf{v}_m)_{r_m}} &= \sum_{k=1}^B \frac{\partial\mathcal L}{\partial z_{m}[k]}\underbrace{\frac{\partial z_{m}[k]}{\partial (\mathbf{v}_m)_{r_m}}}_{(\mathbf{h}_{m-1}[k])_{r_m}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (\mathbf{v}_m)_{r_m}}}_{2\mu_m(\mathbf{v}_m)_{r_m}}\\ &= \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B (o_{m}[k]-y[k])(\mathbf{h}_{m-1}[k])_{r_m} + 2\mu_m(\mathbf{v}_m)_{r_m}
+# $$\begin{aligned} \frac{\partial\mathcal L}{\partial (\mathbf{v}_m)_{i_{m-1}}} &= \sum_{k=1}^B \frac{\partial\mathcal L}{\partial z_{m}[k]}\underbrace{\frac{\partial z_{m}[k]}{\partial (\mathbf{v}_m)_{i_{m-1}}}}_{(\mathbf{h}_{m-1}[k])_{i_{m-1}}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (\mathbf{v}_m)_{i_{m-1}}}}_{2\mu_m(\mathbf{v}_m)_{i_{m-1}}}\\ &= \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B (o_{m}[k]-y[k])(\mathbf{h}_{m-1}[k])_{i_{m-1}} + 2\mu_m(\mathbf{v}_m)_{i_{m-1}}
 # \\ \frac{\partial\mathcal L}{\partial c_m} &= \sum_{k=1}^B \frac{\partial\mathcal L}{\partial z_{m}[k]}\underbrace{\frac{\partial z_{m}[k]}{\partial c_m}}_{1} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial c_m}}_{0}\\ &= \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B (o_{m}[k]-y[k])
-# \\ \frac{\partial\mathcal L}{\partial (W_{l})_{p_l,q_l}} &= \sum_{k=1}^B \sum_{j_l}\underbrace{\frac{\partial\mathcal L}{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}}_{(\boldsymbol{\delta}_l[k])_{j_l}}\underbrace{\frac{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}{\partial (W_{l})_{p_l,q_l}}}_{[j_l{=}p_l]\,(\mathbf{h}_{l-1}[k])_{q_l}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{p_l,q_l}}}_{2\lambda(W_{l})_{p_l,q_l}}\\ &= \sum_{k=1}^B (\boldsymbol{\delta}_l[k])_{p_l} (\mathbf{h}_{l-1}[k])_{q_l} + 2\lambda(W_{l})_{p_l,q_l}
+# \\ \frac{\partial\mathcal L}{\partial (W_{l})_{p_l,i_{l-1}}} &= \sum_{k=1}^B \sum_{j_l}\underbrace{\frac{\partial\mathcal L}{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}}_{(\boldsymbol{\delta}_l[k])_{j_l}}\underbrace{\frac{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}{\partial (W_{l})_{p_l,i_{l-1}}}}_{[j_l{=}p_l]\,(\mathbf{h}_{l-1}[k])_{i_{l-1}}} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (W_{l})_{p_l,i_{l-1}}}}_{2\lambda(W_{l})_{p_l,i_{l-1}}}\\ &= \sum_{k=1}^B (\boldsymbol{\delta}_l[k])_{p_l} (\mathbf{h}_{l-1}[k])_{i_{l-1}} + 2\lambda(W_{l})_{p_l,i_{l-1}}
 # \\ \frac{\partial\mathcal L}{\partial (\mathbf{b}_{l})_{p_l}} &= \sum_{k=1}^B \sum_{j_l}\underbrace{\frac{\partial\mathcal L}{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}}_{(\boldsymbol{\delta}_l[k])_{j_l}}\underbrace{\frac{\partial (\boldsymbol{\zeta}_l[k])_{j_l}}{\partial (\mathbf{b}_{l})_{p_l}}}_{[j_l{=}p_l]} + \underbrace{\frac{\partial\mathcal L}{\partial \Omega}\frac{\partial \Omega}{\partial (\mathbf{b}_{l})_{p_l}}}_{0}\\ &= \sum_{k=1}^B (\boldsymbol{\delta}_l[k])_{p_l} \end{aligned}$$
 #
 # (Here, $p_l$ indexes nodes, not edges. $[a{=}b]$ is $1$ if $a=b$ and $0$ otherwise: the Kronecker delta, written as a bracket so it isn't confused with $\boldsymbol{\delta}_l$.)

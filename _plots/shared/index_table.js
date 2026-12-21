@@ -7,9 +7,9 @@ window.indexTable = m => {
     ['$\\mathbf x\\equiv\\mathbf h_{-1}$', '$i_{-1}$', 'the 27,687 inputs'],
     ['$\\boldsymbol{\\zeta}_l$', '$j_l$', 'the $N_l$ nodes of layer $l$'],
     ['$\\mathbf h_l$', '$i_l$', 'the same $N_l$ nodes'],
-    ['$W_l$', '$p_l,\\ q_l$', 'row: a node of $\\boldsymbol{\\zeta}_l$; column: a node of $\\mathbf h_{l-1}$'],
+    ['$W_l$', '$p_l,\\ i_{l-1}$', 'row: a node of $\\boldsymbol{\\zeta}_l$; column: a node of $\\mathbf h_{l-1}$'],
     ['$\\mathbf b_l$', '$p_l$', 'a node of $\\boldsymbol{\\zeta}_l$'],
-    ['$\\mathbf v_m$', '$r_m$', 'a node of $\\mathbf h_{m-1}$'],
+    ['$\\mathbf v_m$', '$i_{m-1}$', 'a node of $\\mathbf h_{m-1}$'],
     ['$z_m,\\ o_m,\\ c_m,\\ \\Omega,\\ \\mathcal L$', 'none', 'scalars'],
   ];
   const esc = s => s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
