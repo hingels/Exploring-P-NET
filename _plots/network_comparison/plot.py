@@ -6,13 +6,16 @@ plt.rcParams.update({'font.family': ['Helvetica Neue', 'Arial', 'DejaVu Sans'], 
     'axes.labelcolor': '#666666', 'xtick.color': '#666666', 'ytick.color': '#666666', 'axes.grid': True, 'grid.color': '#e7e7e7', 'grid.linewidth': .8, 'axes.axisbelow': True, 'xtick.major.size': 0, 'ytick.major.size': 0,
     'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left', 'lines.solid_capstyle': 'round', 'savefig.dpi': 170})
 BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
-NAME = {'original': 'Original P-NET', 'class_weights': 'Class weights applied', 'initial_weights': 'Initial weights scaled by each node\u2019s inputs', 'both': 'Class weights and per-node initial weights', 'dropout': 'Dropout applied in training',
-        'carry': 'Repeats pass values on; heads read every node', 'skip': 'Repeats pass values on; heads read each pathway once',
-        'signed_copy': 'Deletion weights \u2264 0, amplification weights \u2265 0',
-        'levels': 'Activity levels: signed weights, no biases', 'levels_bias': 'Activity levels: signed weights, with biases', 'no_bias': 'Original P-NET without biases',
-        'single_head': 'Single head reading every layer', 'single_head_low': 'Single head reading every layer', 'single_head_high': 'Single head reading every layer',
-        'single_first': 'Single head; reads each pathway once', 'single_skip': 'Single head; repeats pass values on, read once',
-        'longest': 'Longest-route layering (12 pathway layers)', 'longest_bottom': 'Longest-route layering (12 pathway layers)', 'longest_top': 'Longest-route layering (12 pathway layers)'}
+NAME = {'original': 'Original P-NET', 'class_weights': 'Erratum 2 fixed: class weights applied', 'initial_weights': 'Erratum 3 fixed: initial weights scaled by each node\u2019s inputs',
+        'both': 'Errata 2 and 3 fixed', 'dropout': 'Erratum 4 fixed: dropout applied in training',
+        'carry': 'Idea 3: repeats pass values on', 'skip': 'Ideas 3 + 4: repeats pass values on; heads read each pathway once',
+        'signed_copy': 'Idea 5: deletion weights \u2264 0, amplification weights \u2265 0',
+        'levels': 'Ideas 5\u20137: activity levels (signed weights, no biases)', 'levels_bias': 'Ideas 5 + 6: activity levels, with biases', 'no_bias': 'Idea 7: original P-NET without biases',
+        'single_head': 'Idea 2: single head reading every layer', 'single_head_low': 'Idea 2: single head reading every layer', 'single_head_high': 'Idea 2: single head reading every layer',
+        'single_first': 'Ideas 2 + 4: single head; reads each pathway once', 'single_skip': 'Ideas 2\u20134: single head; repeats pass values on, read once',
+        'longest': 'Idea 1: longest-route layering (12 pathway layers)', 'longest_bottom': 'Idea 1: longest-route layering (12 pathway layers)', 'longest_top': 'Idea 1: longest-route layering (12 pathway layers)'}
+# Errata and ideas are numbered as in the README. Setups that differ only in something the erratum or idea doesn't
+# specify (such as the loss coefficients) share a name; their α line tells them apart.
 NAME = {c: n for c, n in NAME.items() if c in P}
 # each setup's loss coefficients, one per head, as train_networks.py sets them (ALPHAS)
 K13 = np.arange(13); g3 = lambda v: '[%s]' % ','.join(('%d' % float('%.3g' % a)) if a >= 100 else '%.3g' % a for a in v)  # 3 significant figures, never in e-notation
@@ -55,10 +58,10 @@ order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' els
 low = lambda D, k: min(D[c][:, k].min() for c in order if c != 'longest_top') - .006
 cells = [('Test AUC', S, 0, (low(S, 0), .97)), ('Validation AUC', V, 0, (low(V, 0), .97)), ('Test AUPRC', S, 1, (low(S, 1), .94)), ('Test accuracy', S, 2, (low(S, 2), .92))]
 import schematics as SC
-ROW, LABEL_W = .66, 4.1  # inches per setup, and for the names
+ROW, LABEL_W = .66, 4.9  # inches per setup, and for the names
 def scores(rows, file, title, caption, diagram=None, row=ROW):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py)."""
-    diagram_w = 4.6 if diagram else 0; n = len(rows); hgt = row * n + 1.05; plot_w = 8.9; w = LABEL_W + plot_w + (diagram_w + .3 if diagram else 0) + .2
+    diagram_w = 4.1 if diagram else 0; legend_w = 3.0 if diagram else 0; n = len(rows); hgt = row * n + 1.05; plot_w = 8.9; w = LABEL_W + plot_w + (diagram_w + legend_w + .5 if diagram else 0) + .2
     fig = plt.figure(figsize=(w, hgt)); r = np.random.RandomState(0); top = 1 - .5 / hgt; bot = .55 / hgt
     ax = [fig.add_axes([(LABEL_W + i * plot_w / 4 + .17) / w, bot, (plot_w / 4 - .34) / w, top - bot], sharey=None) for i in range(4)]
     for i in range(4): fig.add_artist(matplotlib.lines.Line2D([(LABEL_W + i * plot_w / 4) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))  # separators between the panels
@@ -75,28 +78,28 @@ def scores(rows, file, title, caption, diagram=None, row=ROW):
         fig.text((LABEL_W - .05) / w, y0 + .02 / hgt, NAME[c], ha='right', va='bottom', size=10.5, color=INK)
         fig.text((LABEL_W - .05) / w, y0 - .01 / hgt, wrap(ALPHA[c]), ha='right', va='top', size=8, color=MUTE, linespacing=1.25)
     if diagram:  # one drawing per row, centred on it, as tall as the row allows
-        step = abs(ax[0].transData.transform((0, 1))[1] - ax[0].transData.transform((0, 0))[1]) / fig.dpi; dh = step * .9; dw = dh * SC.W / SC.H
+        step = abs(ax[0].transData.transform((0, 1))[1] - ax[0].transData.transform((0, 0))[1]) / fig.dpi; dh = min(step * .9, diagram_w * SC.H / SC.W); dw = dh * SC.W / SC.H
         for i, c in enumerate(rows):
             y0 = ax[0].transData.transform((0, i))[1] / fig.dpi
-            SC.draw(fig.add_axes([(w - .15 - diagram_w + (diagram_w - dw) / 2) / w, (y0 - dh / 2) / hgt, dw / w, dh / hgt]), c, diagram[1], diagram[0])
+            SC.draw(fig.add_axes([(w - .15 - legend_w - diagram_w + (diagram_w - dw) / 2) / w, (y0 - dh / 2) / hgt, dw / w, dh / hgt]), c, diagram[1], diagram[0])
+        fig.add_artist(matplotlib.lines.Line2D([(w - legend_w - .1) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))
+        SC.legend(fig.add_axes([(w - legend_w) / w, bot, (legend_w - .05) / w, 1 - .12 / hgt - bot]), diagram[0], diagram[1])
     save(fig, file, title, caption)
-dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up.'
+dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; rows that share a name differ only in α.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
-GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes', 'The network is unchanged; three settings the original code asks for but never applies are applied.'),
-          ('carry skip', PINK, 'repeats', 'No repeated pathways', 'P-NET copies a pathway into every layer between its genes and its parent, and each copy has its own weight, bias and tanh. Here a copy passes its pathway\u2019s value on unchanged.'),
-          ('signed_copy levels levels_bias no_bias', BROWN, 'signs', 'Forced signs and no biases', 'Attempts to make each activation readable as an activity level, and the original without biases for comparison.'),
-          ('single_head single_head_low single_head_high single_first single_skip', AQUA, 'single', 'A single output head', 'One head reads every gene and pathway node together, instead of one head per layer and the mean of their outputs.'),
-          ('longest longest_bottom longest_top', ORANGE, 'longest', 'Longest-route layering', 'Every pathway at the depth of its longest route to a top-level pathway: 12 pathway layers instead of 5, so 13 heads, whose loss coefficients have no rule to follow.')]
-KEY = {g: 'Right: each setup\u2019s change to a small example network, with two genes (three inputs each), two pathway layers and a top pathway; a pathway and its repeat share a gray fill. Each layer\u2019s head (gray dot) feeds the prediction \u0177, their mean. Gray: unchanged. Color: changed. \u00d7: removed.' for g in ('fixes', 'repeats', 'signs', 'single')}
-KEY['fixes'] += ' Class weights: the filled dot (metastatic) and the open dot (primary) show the weight of each kind of sample in the loss. Dropout: dashed rings, with two nodes shown dropped.'
-KEY['repeats'] += ' The repeated pathway becomes a small dot that passes its value on.'
-KEY['signs'] += ' Each gene\u2019s inputs, from the top: mutation, deletion (\u2212: weight forced \u2264 0), amplification (+: \u2265 0). +/\u2212 on pathway edges: forced signs. Short stubs with a dot: biases.'
-KEY['single'] += ' \u00d70.1 and \u00d710: the single head\u2019s loss coefficient relative to 631.'
-KEY['longest'] = 'Right: each layer of the network as a bar (height: log of its node count) and its head below as a dot (size: log of its loss coefficient \u03b1). Gray: the original\u2019s 6 layers.'
+GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes',
+           'Errata 2\u20134 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 2) act only on the training loss: '
+           'in every training step, each sample\u2019s term in every head\u2019s loss is multiplied by its class\u2019s weight (1.52 for metastatic, 0.75 for primary). The factor is the same for '
+           'every head, so it doesn\u2019t weight the heads against each other; the heads\u2019 loss coefficients \u03b1 are unchanged, the prediction is still the plain mean of the heads, '
+           'and the validation and test scores and the decision threshold are unweighted. Dropout (Erratum 4) also acts in training only.'),
+          ('carry skip', PINK, 'repeats', 'No repeated pathways', 'Idea 3: P-NET copies a pathway into every layer between its genes and its parent, and each copy has its own weight, bias and tanh. Here a copy passes its pathway\u2019s value on unchanged. Idea 4: the heads read each pathway once, at its first (lowest) node.'),
+          ('signed_copy levels levels_bias no_bias', BROWN, 'signs', 'Forced signs and no biases', 'Idea 5: deletion weights forced \u2264 0 and amplification weights \u2265 0. Idea 6: pathway-to-pathway weights forced positive, or negative where the child pathway\u2019s name says it works against its parent. Idea 7: no biases in the gene and pathway layers. Together, Ideas 5\u20137 try to make each activation readable as an activity level.'),
+          ('single_head single_head_low single_head_high single_first single_skip', AQUA, 'single', 'A single output head', 'Idea 2: one head reads every gene and pathway node together, instead of one head per layer and the mean of their outputs. Its loss coefficient \u03b1 scales its term in the training loss; the three Idea 2 rows differ only in \u03b1.'),
+          ('longest longest_bottom longest_top', ORANGE, 'longest', 'Longest-route layering', 'Idea 1: every pathway at the depth of its longest route to a top-level pathway, giving 12 pathway layers instead of 5, and so 13 heads. Nothing says what their loss coefficients should be, so three schedules were tried.')]
 for i, (cs, gc, g, t, about) in enumerate(GROUPS):
     rows = ['original'] + [c for c in cs.split() if c in NAME]
     scores(rows, '2%s_scores_%s.png' % ('abcde'[i], t.lower().replace(' ', '_').replace('-', '_')), 'Scores of every training: ' + t.lower(),
-           about + ' The original P-NET (blue) is repeated at the top for comparison; the axes match the figure with every setup. ' + dots + ' ' + KEY[g], (g, gc), row=1.35)
+           about + ' The original P-NET (blue) is repeated at the top for comparison; the axes match the figure with every setup. ' + dots + ' Right: each setup\u2019s change to a small example network (legend at the far right).', (g, gc), row=1.35)
 # 3 and 4. ROC and precision-recall curves of each setup, against the original
 panels = [c for c in NAME if c not in ('original', 'longest_top', 'single_head_low', 'single_head_high')]; cols = 4; rows = -(-len(panels) // cols); high = 3.5 * rows + .8
 for k in (0, 1):
@@ -109,7 +112,7 @@ for k in (0, 1):
     save(fig, ['3_roc_all_setups.png', '4_precision_recall_all_setups.png'][k], ['ROC', 'Precision-recall'][k] + ' curves: each setup against the original', 'Blue line in every panel: the original P-NET’s average. Other thick line: that setup’s average; thin lines: its 20 trainings. Dashed line: random guessing%s. 102 test samples, 34 metastatic.' % ['', ' (precision %.2f)' % y.mean()][k])
 # 5. AUC of each head
 fig, ax = plt.subplots(figsize=(9, 4.3)); fig.subplots_adjust(left=.085, right=.97, bottom=.14, top=.96)
-for c, cc, mk, n in (('original', BLUE, 'o', 'Original P-NET'), ('longest', ORANGE, 'o', 'Longest-route layering, α geometric from 2 to 400'), ('longest_bottom', ORANGE, 's', 'Longest-route layering, α ×e per head from 2')):
+for c, cc, mk, n in (('original', BLUE, 'o', 'Original P-NET'), ('longest', ORANGE, 'o', 'Idea 1: longest-route layering, α geometric from 2 to 400'), ('longest_bottom', ORANGE, 's', 'Idea 1: longest-route layering, α ×e per head from 2')):
     h = np.array([[A.auc(y, q[k][TE]) for k in range(q.shape[0])] for q in P[c]]); x = np.arange(h.shape[1]); ax.fill_between(x, h.min(0), h.max(0), color=cc, alpha=.1, lw=0); ax.plot(x, h.mean(0), color=cc, lw=2, marker=mk, ms=7, mec='white', mew=1.5, ls='-' if mk == 'o' else (0, (4, 2)), label=n)
 ax.set_xticks(range(13), ['genes'] + ['h%d' % i for i in range(1, 13)]); ax.set(xlabel='Layer the head reads (h5 is the top of the original network, h12 of the longest-route network)', ylabel='Test AUC of that head alone', ylim=(.86, .97)); ax.grid(axis='x', visible=False); ax.legend(frameon=False, loc='lower left')
 save(fig, '5_auc_by_head.png', 'Score of each output head by depth', 'Average of 20 trainings; shading: lowest to highest. P-NET’s prediction is the plain average of its heads.')
