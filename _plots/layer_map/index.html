@@ -10,7 +10,7 @@
 :root {
   --bg: #F4F6F9; --panel: #FFFFFF; --ink: #17202C; --muted: #586474; --line: #D3DAE3;
   --accent: #0A6A94; --band: #E1ECF3; --dead: #A86200; --edge: #2A4466; --trivial: #8B3DB5; --repeat: #1C8754; --multi: #C02A68; --dropped: #6B7500; --added: #D23F14; --order: #4B44C4;
-  --pos: #2370cd; --neg: #ec4647; --mid: #efefef; --reg: #6D3FC0; --err: #7A0070;
+  --pos: #2370cd; --neg: #ec4647; --mid: #efefef; --reg: #6D3FC0; --loss: #00806B; --err: #7A0070;
   --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -18,11 +18,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
   --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark;
-  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --err: #FF45F5 } }
+  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --loss: #3DD0B4; --err: #FF45F5 } }
 :root[data-theme="dark"] {
   --bg: #0E131A; --panel: #151C26; --ink: #E2E8EF; --muted: #93A0B1; --line: #283241;
   --accent: #56B7E3; --band: #18293A; --dead: #E5A23A; --edge: #A9C3E6; --trivial: #C796F0; --repeat: #4FCB8E; --multi: #F27AAA; --dropped: #C9D64F; --added: #FF8659; --order: #A29CFF; color-scheme: dark;
-  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --err: #FF45F5 }
+  --pos: #519ced; --neg: #eb6263; --mid: #383838; --reg: #9E86F5; --loss: #3DD0B4; --err: #FF45F5 }
 
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px;
@@ -482,13 +482,15 @@ const add = (parent, tag, attrs, text) => parent.appendChild(el(tag, attrs, text
 const LX = 215, cx = c => LX + 60 + c * 140, AW = cx(7) + 95, BW = 36, hgt = n => 26 * Math.log10(n);
 // row boundaries, top to bottom: index, counts, activation, layer, (blank: head band labels), head, prediction
 const RY = [8, 62, 140, 172, 322, 395, 445, 495];
-const CY = 247, HY = 420, HR = 14, PY = 470, KEY1 = 525, KEY2 = 549;
+const CY = 247, HY = 420, HR = 14, PY = 470, KEY1 = 525, KEYL = 549, KEY2 = 573;  // key rows: L2 badge (and dropout), loss badge, side head
 // a head band's tip: where the line from the middle of the band's layer end to the neuron's center meets the circle
 const hTip = i => { const x1 = cx(i) + BW / 2, X = cx(i + 1), d = Math.hypot(X - x1, HY - CY); return { x: X - HR * (X - x1) / d, y: HY - HR * (HY - CY) / d }; };
 // a head band's labels: on that line, centered in the blank row
 const hLab = i => { const x1 = cx(i) + BW / 2, P = hTip(i), y = (RY[4] + RY[5]) / 2 - 9.5, t = (y - CY) / (P.y - CY); return { x: x1 + t * (P.x - x1), y }; };
 // text with math: segments are [text, style], style letters m = math font, i = italic, b = bold, _ = subscript, ^ = superscript
 const MATH = '"STIX Two Text", "Cambria Math", "Times New Roman", serif';
+// the loss badge marks a head's loss weight α, its share of the loss 𝓛; drawn like the L2 badge (below)
+const lossBadge = (g, x, y) => { add(g, 'rect', { x, y: y - 10, width: 17, height: 13, rx: 2.5, fill: 'var(--loss)' }); add(g, 'text', { x: x + 8.5, y: y + 0.5, 'text-anchor': 'middle', 'font-size': 10, 'font-family': MATH, fill: 'var(--panel)', 'font-weight': 600 }, '𝓛'); };
 const rich = (g, x, y, fs, segs, attrs = {}) => {
   const t = add(g, 'text', { x, y, 'font-size': fs, ...attrs });
   let shift = 0;
@@ -507,7 +509,7 @@ const rich = (g, x, y, fs, segs, attrs = {}) => {
 // one hoverable, focusable group per vector or matrix; CODE (below) holds what its tooltip says
 const part = (g, key) => add(g, 'g', { class: 'part', 'data-part': key, role: 'button', tabindex: -1, 'aria-expanded': 'false' });
 const gHB = document.getElementById('arch-hbands'), gBL = document.getElementById('arch-blabels'), gB = document.getElementById('arch-bands'), gC = document.getElementById('arch-cols'), gH = document.getElementById('arch-heads');
-document.querySelector('svg.arch').setAttribute('viewBox', `0 0 ${AW} 562`);
+document.querySelector('svg.arch').setAttribute('viewBox', `0 0 ${AW} 586`);
 
 // the grid: light lines between rows and after the label column, and the row labels
 const gG = document.getElementById('arch-grid'), gRL = document.getElementById('arch-rows');
@@ -579,7 +581,8 @@ cols.forEach((c, i) => {
     pO.appendChild(el('circle', { cx: X, cy: HY, r: HR, class: 'shape', fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.2 }));
     pO.appendChild(el('text', { x: X, y: HY + 5, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)' }, 'σ'));
     rich(pO, X + 20, HY - 1, 15, [['o', 'mi'], [String(i), 'm_']], { fill: 'var(--ink)' });
-    rich(pO, X + 20, HY + 13, 10, ['α', [String(i), '_'], ' = ' + hd[2]], { fill: 'var(--muted)' });
+    lossBadge(pO, X + 20, HY + 15);
+    rich(pO, X + 41, HY + 15, 10, ['α', [String(i), '_'], ' = ' + hd[2]], { fill: 'var(--muted)' });
     // into the overall prediction
     pO.appendChild(el('line', { x1: X, y1: HY + HR, x2: X, y2: PY - 14, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
   }
@@ -592,7 +595,11 @@ rich(pP, (cx(2) + cx(7)) / 2, PY + 5, 14, [['ŷ', 'mi'], [' = mean(', 'm'], ['o'
 const KEYX = LX;
 gH.appendChild(el('polygon', { points: `${KEYX},${KEY2 - 10} ${KEYX + 8.5},${KEY2 - 4} ${KEYX},${KEY2 + 2}`, fill: 'var(--accent)', 'fill-opacity': 0.25 }));
 gH.appendChild(el('circle', { cx: KEYX + 13, cy: KEY2 - 4, r: 4.5, fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.1 }));
-gH.appendChild(el('text', { x: KEYX + 24, y: KEY2, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ), fully connected to every node of its layer (the translucent band), n inputs → 1 output; α = its loss weight'));
+gH.appendChild(el('text', { x: KEYX + 24, y: KEY2, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ), fully connected to every node of its layer (the translucent band), n inputs → 1 output'));
+// the loss badge's key, under the L2 badge's and worded like it
+lossBadge(gH, KEYX, KEYL);
+{ const t = add(gH, 'text', { x: KEYX + 22, y: KEYL, 'font-size': 10, fill: 'var(--muted)' }, 'marks predictions included in the loss (𝓛), each with weight α');
+  add(t, 'tspan', { dy: 3, 'font-size': 7.5 }, 'm'); }
 // ---------- regularization (values from the paper's trained model, _logs/p1000/pnet/onsplit_average_reg_10_tanh_large_testing/fs/P-net_ALL.h5) ----------
 // layers: L2 on the kernel of inputs→h0 ... h4→h5; drop: the dropout configured on h0..h4's outputs, which the code never applies
 const REG = [
