@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib.patches import Circle, Rectangle
 from matplotlib.lines import Line2D
 BASE, FILL, COPY, TXT = '#b3b3b3', 'white', '#e4e4e4', '#555555'
-W, H = 12.0, 3.7  # the drawing's size, in its own units
+W, H = 11.3, 3.7  # the drawing's size, in its own units
 N = {'A': (1.4, 3.0), 'B': (1.4, 1.8), 'P': (3.2, 3.0), 'Q': (3.2, 1.8), "P'": (5.0, 3.0), 'R': (5.0, 1.8), 'T': (6.8, 2.4)}
 COLS = [('A', 'B'), ('P', 'Q'), ("P'", 'R'), ('T',)]
 EDGES = [('A', 'P'), ('B', 'P'), ('B', 'Q'), ('P', "P'"), ('Q', 'R'), ("P'", 'T'), ('R', 'T')]
@@ -69,7 +69,7 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
         _yhat(ax, YHAT, color)
         if loss:  # the head's loss term, scaled by its loss coefficient
             to = (10.9, YB); _line(ax, YHAT, to, BASE, 1, r0=.34, r1=.32); _loss(ax, to)
-            ax.text((YHAT[0] + to[0]) / 2 + .05, YB + .55, r'$\alpha$=' + alpha, color=color if alpha != '631' else TXT, size=7.5, ha='center', va='center', zorder=9, weight='bold' if alpha != '631' else 'normal')
+            ax.text((YHAT[0] + to[0]) / 2 + .05, YB + .78, r'$\alpha$=' + alpha, color=color if alpha != '631' else TXT, size=8.5, ha='center', va='center', zorder=9, weight='bold' if alpha != '631' else 'normal')
     else:  # a head per layer; their outputs meet below them and go on to the prediction, their mean
         for i, c in enumerate(COLS):
             for n in c:
@@ -88,18 +88,30 @@ ALPHAS = {'original': [2, 7, 20, 54, 148, 400], 'longest': 2 * 200 ** (K / 12), 
 DX, YC, YHEAD = .78, 2.45, .62  # bar spacing; the bars' centre line; the heads' line
 bar_h = lambda n: .4 * np.log10(n)      # bar height: log of the layer's node count
 dot_r = lambda a: max(.035, .045 * np.log10(a / .001))  # head radius: grows linearly with log α (never below a visible dot)
-def layering(ax, c, color):
+def layering(ax, c):
     """Each layer as a bar centred on one line (height: log of its node count), with its head below, sized by its loss coefficient α."""
     _setup(ax); long = c != 'original'
     for j, (n, a) in enumerate(zip(LAYERS[long], ALPHAS[c])):
         x = .45 + j * DX; h = bar_h(n)
-        ax.add_patch(Rectangle((x - .25, YC - h / 2), .5, h, fc=color if long else BASE, ec='none'))
+        ax.add_patch(Rectangle((x - .25, YC - h / 2), .5, h, fc=BASE, ec='none'))
         ax.add_line(Line2D([x, x], [YC - h / 2, YHEAD], color=BASE, lw=.6, zorder=1))
-        ax.add_patch(Circle((x, YHEAD), dot_r(a), fc=color if long else BASE, ec='white', lw=.6, zorder=3))
+        ax.add_patch(Circle((x, YHEAD), dot_r(a), fc=BASE, ec='white', lw=.6, zorder=3))
+
+def axes_key(ax):
+    """What the bars' height and order mean, in the space to the right of the original network's six bars."""
+    x, y = 5.7, 1.45
+    for tip in ((x + 5, y), (x, y + 1.9)): _line(ax, (x, y), tip, TXT, 1, r0=0, r1=0)
+    ax.text(x + .3, y + 1.5, 'Neurons (log scale)', size=10, color=TXT, va='center'); ax.text(x, y - .5, 'Layer (genes to top)', size=10, color=TXT, va='center')
+def size_key(ax):
+    """Example head sizes, at the diagrams' scale (ax must have the same units per inch)."""
+    h = ax.get_position().height * ax.figure.get_figheight() / (ax.get_position().width * ax.figure.get_figwidth() / W); _setup(ax, W, h)
+    ax.text(.2, h - .5, 'Head radius (log \u03b1), for \u03b1 =', size=10, color=TXT, va='center')
+    for x, a, t in ((.7, .01, '0.01'), (2.5, 1, '1'), (4.4, 100, '100'), (6.9, 1e4, '10,000'), (9.8, 3e5, '300,000')):
+        ax.add_patch(Circle((x, h - 1.6), dot_r(a), fc=BASE, ec='none')); ax.text(x, h - 2.6, t, size=10, color=TXT, ha='center', va='center')
 
 def draw(ax, c, color, group):
     """The diagram for setup c, in the figure of the given group."""
-    if group == 'longest': return layering(ax, c, color)
+    if group == 'longest': return layering(ax, c)
     k = dict(class_weights=dict(class_weights=True), initial_weights=dict(weights=True), both=dict(class_weights=True, weights=True), dropout=dict(dropout=True),
              carry=dict(pass_on=True), skip=dict(pass_on=True, unread_copy=True),
              signed_copy=dict(inputs_signed=True, biases='kept'), levels=dict(inputs_signed=True, pathway_signed=True, biases='cut'),
@@ -112,35 +124,32 @@ def draw(ax, c, color, group):
 
 # ---- the legend: only what the row names, the α lines and the caption don't already say ----
 def legend(ax, group, color, unit):
-    """Draw the legend for a group's figure in ax. unit: inches per unit in the diagrams, so that the head sizes match."""
-    f = ax.figure; b = ax.get_position(); wu, hu = b.width * f.get_figwidth() / .26, b.height * f.get_figheight() / .26
-    _setup(ax, wu, hu); y = [hu - .5]
-    text = lambda x, yy, t, **k: ax.text(x, yy, t, **dict(dict(size=8.5, color=TXT, va='center', linespacing=1.2), **k))
-    def row(glyph, t, h=1.05): glyph(.9, y[0] - h / 2); text(1.8, y[0] - h / 2, t); y[0] -= h
-    if group == 'longest':
-        x0, y0 = .5, y[0] - 1.7
-        _line(ax, (x0, y0), (x0 + 1.7, y0), TXT, 1, r0=0, r1=0); text(x0 + 1.9, y0, 'Layer (genes to top)')
-        _line(ax, (x0, y0), (x0, y0 + 1.7), TXT, 1, r0=0, r1=0); text(x0 + .35, y0 + 1.45, 'Nodes (log scale)')
-        y[0] = y0 - 1.0; text(.3, y[0], 'Head radius: log \u03b1'); y[0] -= .5
-        for a, t in ((.01, '0.01'), (1, '1'), (100, '100'), (1e4, '10,000'), (3e5, '300,000')):
-            r = dot_r(a) * unit / .26; row(lambda x, yy: ax.add_patch(Circle((x, yy), r, fc=BASE, ec='none')), '\u03b1 = ' + t, max(.8, 2 * r + .2))
-        return
+    """Draw the legend for a group's figure in ax, left to right, starting a new line when one is full.
+    unit: inches per unit in the diagrams; the legend uses the same, so its symbols and head sizes match theirs."""
+    f = ax.figure; b = ax.get_position(); wu, hu = b.width * f.get_figwidth() / unit, b.height * f.get_figheight() / unit
+    _setup(ax, wu, hu); at = [.05, hu - .7]; rd = f.canvas.get_renderer()
+    text = lambda x, yy, t, **k: ax.text(x, yy, t, **dict(dict(size=10, color=TXT, va='center'), **k))
+    wide = lambda t: t.get_window_extent(rd).width / f.dpi / unit
+    def row(glyph, t, g=.5):  # g: half the symbol's width
+        tx = text(0, 0, t); w = 2 * g + .25 + wide(tx)
+        if at[0] + w > wu: at[0] = .05; at[1] -= 1.25
+        glyph(at[0] + g, at[1]); tx.set_position((at[0] + 2 * g + .25, at[1])); at[0] += w + .55
     circle = lambda r, **k: (lambda x, yy: ax.add_patch(Circle((x, yy), r, **k)))
-    row(circle(R_, fc=FILL, ec=BASE, lw=1), 'Gene or pathway')
-    row(circle(R_, fc=COPY, ec=BASE, lw=1), 'Pathway and its repeat')
+    row(circle(R_, fc=FILL, ec=BASE, lw=1), 'Gene or pathway', R_)
+    row(circle(R_, fc=COPY, ec=BASE, lw=1), 'Pathway and its repeat', R_)
     if group == 'signs':
-        row(lambda x, yy: [_line(ax, (x - .5, yy + d), (x + .3, yy), BASE, .9, r0=0, r1=0) for d in (.35, 0, -.35)], 'Mutation, deletion,\namplification', 1.4)
-        row(lambda x, yy: (ax.add_line(Line2D([x - .2, x + .2], [yy + .18, yy - .18], color=BASE, lw=.9)), circle(.08, fc=BASE, ec='none')(x - .2, yy + .18)), 'Bias')
-    row(circle(RH, fc=BASE, ec='none'), 'Head')
-    row(lambda x, yy: _yhat(ax, (x, yy)), 'Prediction')
-    if group in ('fixes', 'single'): row(lambda x, yy: _loss(ax, (x, yy)), 'Training loss')
+        row(lambda x, yy: [_line(ax, (x - .5, yy + d), (x + .4, yy), BASE, .9, r0=0, r1=0) for d in (.35, 0, -.35)], 'Mutation, deletion, amplification')
+        row(lambda x, yy: (ax.add_line(Line2D([x - .2, x + .2], [yy + .18, yy - .18], color=BASE, lw=.9)), circle(.08, fc=BASE, ec='none')(x - .2, yy + .18)), 'Bias', .3)
+    row(circle(RH, fc=BASE, ec='none'), 'Head', RH)
+    row(lambda x, yy: _yhat(ax, (x, yy)), 'Prediction', .34)
+    if group in ('fixes', 'single'): row(lambda x, yy: _loss(ax, (x, yy)), 'Training loss', .34)
     if group == 'fixes':
         row(lambda x, yy: _line(ax, (x - .5, yy), (x + .5, yy), color, 1.5, r0=0, r1=0), 'New initial range')
-        row(lambda x, yy: (circle(.3, fc=color, ec='none')(x - .25, yy), circle(.16, fc='white', ec=color, lw=1.2)(x + .4, yy)), 'Class weight: metastatic,\nprimary', 1.4)
-        row(circle(R_ + .13, fc='none', ec=color, lw=1.1, ls=(0, (1.5, 1.2))), 'Dropout')
-        row(lambda x, yy: _cross(ax, (x, yy), color, .15, 1.4), 'Dropped in this step')
+        row(lambda x, yy: (circle(.3, fc=color, ec='none')(x - .25, yy), circle(.16, fc='white', ec=color, lw=1.2)(x + .39, yy)), 'Class weight: metastatic, primary', .55)
+        row(circle(R_ + .13, fc='none', ec=color, lw=1.1, ls=(0, (1.5, 1.2))), 'Dropout', .43)
+        row(lambda x, yy: _cross(ax, (x, yy), color, .15, 1.4), 'Dropped in this step', .2)
         return
     if group in ('repeats', 'single'):
-        row(lambda x, yy: (_line(ax, (x - .5, yy), (x + .3, yy), color, 1.5, r0=0, r1=.1), circle(.1, fc=color, ec='none')(x + .3, yy)), 'Value passed on')
-    if group == 'signs': row(lambda x, yy: text(x, yy, '\u2212 +', color=color, size=10, weight='bold', ha='center'), 'Forced sign')
-    row(lambda x, yy: _cross(ax, (x, yy), color), 'Removed')
+        row(lambda x, yy: (_line(ax, (x - .5, yy), (x + .4, yy), color, 1.5, r0=0, r1=.1), circle(.1, fc=color, ec='none')(x + .4, yy)), 'Value passed on')
+    if group == 'signs': row(lambda x, yy: text(x, yy, '\u2212 +', color=color, weight='bold', ha='center'), 'Forced sign')
+    row(lambda x, yy: _cross(ax, (x, yy), color), 'Removed', .2)

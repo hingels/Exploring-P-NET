@@ -9,7 +9,7 @@ BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#
 NAME = {'original': 'Original P-NET', 'class_weights': 'Erratum 2 fixed: class weights applied', 'initial_weights': 'Erratum 3 fixed: initial weights scaled by each node\u2019s inputs',
         'both': 'Errata 2 and 3 fixed', 'dropout': 'Erratum 4 fixed: dropout applied in training',
         'carry': 'Idea 3: repeats pass values on', 'skip': 'Ideas 3 + 4: repeats pass values on; heads read each pathway once',
-        'signed_copy': 'Idea 5: deletion weights \u2264 0, amplification weights \u2265 0',
+        'signed_copy': 'Idea 5: deletion weights \u2264\u00a00, amplification weights \u2265\u00a00',
         'levels': 'Ideas 5\u20137: activity levels (signed weights, no biases)', 'levels_bias': 'Ideas 5 + 6: activity levels, with biases', 'no_bias': 'Idea 7: original P-NET without biases',
         'single_head': 'Idea 2: single head reading every layer', 'single_head_low': 'Idea 2: single head reading every layer', 'single_head_high': 'Idea 2: single head reading every layer',
         'single_first': 'Ideas 2 + 4: single head; reads each pathway once', 'single_skip': 'Ideas 2\u20134: single head; repeats pass values on, read once',
@@ -21,15 +21,23 @@ NAME = {c: n for c, n in NAME.items() if c in P}
 K13 = np.arange(13); g3 = lambda v: '[%s]' % ','.join(('%d' % float('%.3g' % a)) if a >= 100 else '%.3g' % a for a in v)  # 3 significant figures, never in e-notation
 ALPHA = {c: 'α=[2,7,20,54,148,400] (original)' for c in NAME}
 ALPHA.update(single_head='α=[631] (the original\u2019s sum)', single_head_low='α=[63.1] (a tenth of 631)', single_head_high='α=[6310] (10 \u00d7 631)', single_first='α=[631] (the original\u2019s sum)', single_skip='α=[631] (the original\u2019s sum)',
-             longest='α=%s (geometric, 2 to 400)' % g3(2 * 200 ** (K13 / 12)), longest_bottom='α=%s (\u00d7e per head from 2, like the original)' % g3(2 * np.exp(K13)),
-             longest_top='α=%s (\u00d7e per head up to 400, like the original)' % g3(400 * np.exp(K13 - 12)))
-def wrap(s, n=62):  # break a long α list after a comma; its note goes after the list
-    lst, note = s.split(' (', 1); out = ['']
-    for w in [t + ',' for t in lst.split(',')[:-1]] + [lst.split(',')[-1]]:
-        if len(out[-1]) + len(w) > n and out[-1]: out.append('')
-        out[-1] += w
-    note = '(' + note; out[-1] += ' ' + note if len(out[-1]) + len(note) < n else ''; out += [] if out[-1].endswith(note) else [note]
-    return '\n'.join(out)
+             longest='α=%s (geometric, 2 to 400)' % g3(2 * 200 ** (K13 / 12)), longest_bottom='α=%s (\u00d7e per head from 2)' % g3(2 * np.exp(K13)),
+             longest_top='α=%s (\u00d7e per head up to 400)' % g3(400 * np.exp(K13 - 12)))
+def fit(fig, s, size, width):  # break s, at spaces or after commas, into the fewest lines no wider than width inches, of similar lengths
+    t = fig.text(0, 0, '', size=size); rd = fig.canvas.get_renderer()
+    def lines(width):
+        out = ['']
+        for w in s.replace(',', ',\0').replace(' ', ' \0').split('\0'):
+            t.set_text((out[-1] + w).rstrip())
+            if out[-1] and t.get_window_extent(rd).width / fig.dpi > width: out.append('')
+            out[-1] += w
+        return [l.rstrip() for l in out]
+    best = lines(width); n = len(best)
+    while n > 1 and width > 1:
+        width -= .05; l = lines(width)
+        if len(l) > n: break
+        best = l
+    t.remove(); return best
 FIGS = []  # (file, title, caption) for figures.html
 def save(fig, file, title, caption): fig.savefig(HERE + '/' + file); plt.close(fig); FIGS.append((file, title, caption))
 def roc(p):
@@ -53,37 +61,41 @@ for k in (0, 1):
     frame(ax[k], k); ax[k].set_title(['ROC curve', 'Precision-recall curve'][k]); ax[k].legend(loc='lower right' if k == 0 else 'lower left', frameon=True, facecolor='white', edgecolor='none', framealpha=1, bbox_to_anchor=None if k == 0 else (0, .36))
 ax[0].text(.6, .55, 'Random guessing', color=MUTE, size=9, rotation=45, ha='center', va='center'); ax[1].text(.01, y.mean() - .02, 'Random guessing (%.2f)' % y.mean(), color=MUTE, size=9, va='top')
 save(fig, '1_roc_and_precision_recall.png', 'Original vs longest-route network', 'Thick lines: average of 20 trainings. Thin lines: each training (random seed). 102 test samples, 34 metastatic.')
-# 2. every seed's scores, for all setups and then for each group (same scales), with a diagram of the group's change
+# 2. every seed's scores, for all setups and then for each group, with a diagram of the group's change
 order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else PINK if c in ('carry', 'skip') else BROWN if c.startswith(('signed', 'levels', 'no_bias')) else other
-low = lambda D, k: min(D[c][:, k].min() for c in order if c != 'longest_top') - .006
-cells = [('Test AUC', S, 0, (low(S, 0), .97)), ('Validation AUC', V, 0, (low(V, 0), .97)), ('Test AUPRC', S, 1, (low(S, 1), .94)), ('Test accuracy', S, 2, (low(S, 2), .92))]
+cells = [('Test AUC', S, 0), ('Validation AUC', V, 0), ('Test AUPRC', S, 1), ('Test accuracy', S, 2)]
 import schematics as SC
-ROW, LABEL_W = .66, 4.9  # inches per setup, and for the names
-def scores(rows, file, title, caption, diagram=None, row=ROW):
-    """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py)."""
-    diagram_w = 4.1 if diagram else 0; legend_w = 2.2 if diagram else 0; n = len(rows); hgt = row * n + 1.05; plot_w = 8.9; w = LABEL_W + plot_w + (diagram_w + legend_w + .5 if diagram else 0) + .2
-    fig = plt.figure(figsize=(w, hgt)); r = np.random.RandomState(0); top = 1 - .5 / hgt; bot = .55 / hgt
-    ax = [fig.add_axes([(LABEL_W + i * plot_w / 4 + .17) / w, bot, (plot_w / 4 - .34) / w, top - bot], sharey=None) for i in range(4)]
-    for i in range(4): fig.add_artist(matplotlib.lines.Line2D([(LABEL_W + i * plot_w / 4) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))  # separators between the panels
-    for j, (a, (t, D, k, l)) in enumerate(zip(ax, cells)):
-        a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.5, dashes=(4, 2.7), zorder=1); a.set(xlim=l, ylim=(n - .5, -.75)); a.set_title(t); a.grid(axis='y', visible=False); a.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4)); a.set_yticks([])
-        a.spines['left'].set_visible(False)
+WIDTH = 10.5  # inches, for every figure; type sizes assume it is shrunk to about 6.5 on a page
+def scores(rows, file, title, caption, diagram=None):
+    """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py), and a legend below."""
+    label_w, diagram_w, row, foot = (2.55, 2.95, 1.12, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12)) if diagram else (3.85, 0, .68, .5); n = len(rows); hgt = row * n + .5 + foot
+    plot_w = WIDTH - label_w - diagram_w - .05; step = plot_w / 4; top = 1 - .45 / hgt; bot = foot / hgt; Y = lambda i: hgt - .45 - row * (i + .55)  # Y: a row's height, in inches
+    fig = plt.figure(figsize=(WIDTH, hgt)); r = np.random.RandomState(0); rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
+    for j, (t, D, k) in enumerate(cells):
+        x0 = label_w + j * step; rule([x0 / WIDTH] * 2, [bot - .3 / hgt, 1 - .1 / hgt])  # separators between the panels
+        a = fig.add_axes([(x0 + .1) / WIDTH, bot, (step - .2) / WIDTH, top - bot]); v = np.concatenate([D[c][:, k] for c in rows if c != 'longest_top']); pad = .07 * np.ptp(v); l = v.min() - pad, v.max() + pad
+        a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.3, dashes=(4, 2.7), zorder=1); a.set(xlim=l, ylim=((hgt - .45 - foot) / row - .55, -.55)); a.set_title(t, size=11.5); a.grid(axis='y', visible=False)
+        a.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter('%.2f')); a.tick_params(labelsize=10); a.set_yticks([]); a.spines['left'].set_visible(False)
+        half = .21 / (step - .2) * (l[1] - l[0])  # half an average's label, kept inside the panel
+        lo, hi = np.ceil(100 * (l[0] + .4 * half) - 1e-6), np.floor(100 * (l[1] - .4 * half) + 1e-6)  # ticks, in hundredths: two or three, on multiples of their spacing if possible
+        options = [(k % d != 0, len(q) != 3, d not in (1, 2, 5, 10), d, q) for d in range(1, 13) if d > 175 * half for k in np.arange(lo, lo + d) for q in [list(np.arange(k, hi + 1, d))] if len(q) in (2, 3)]
+        ticks = np.array(min(options)[-1]) / 100
+        a.set_xticks(ticks)
         for i, c in enumerate(rows):
-            v = D[c][:, k]
-            if c == 'longest_top': a.text(l[0] + .02 * (l[1] - l[0]), i, '← off the scale: average %.2f' % v.mean(), va='center', size=9, color=MUTE, bbox=dict(fc='white', ec='none', pad=.8), zorder=6); continue
-            assert l[0] < v.min() and v.max() < l[1], (t, c, v.min(), v.max())
-            a.scatter(v, i + r.uniform(-.2, .2, len(v)), s=22, color=col(c), alpha=.45, lw=0, zorder=2); a.scatter(v.mean(), i, s=75, color=col(c), edgecolor='white', lw=2, zorder=4); a.text(v.mean(), i - .3, '%.3f' % v.mean(), ha='center', va='bottom', size=9, zorder=5, bbox=dict(fc='white', ec='none', pad=.8))
-    for i, c in enumerate(rows):  # the setup's name, and its loss coefficients below it
-        y0 = ax[0].transData.transform((0, i))[1] / fig.dpi / hgt
-        fig.text((LABEL_W - .05) / w, y0 + .02 / hgt, NAME[c], ha='right', va='bottom', size=10.5, color=INK)
-        fig.text((LABEL_W - .05) / w, y0 - .01 / hgt, wrap(ALPHA[c]), ha='right', va='top', size=8, color=MUTE, linespacing=1.25)
-    if diagram:  # one drawing per row, centred on it, as tall as the row allows
-        step = abs(ax[0].transData.transform((0, 1))[1] - ax[0].transData.transform((0, 0))[1]) / fig.dpi; dh = min(step * .9, diagram_w * SC.H / SC.W); dw = dh * SC.W / SC.H
+            v = D[c][:, k]; box = dict(fc='white', ec='none', pad=.8)
+            if c == 'longest_top': a.text(l[0], i, '\u2190 off the scale\n(average %.2f)' % v.mean(), va='center', size=9.5, color=MUTE, bbox=box, zorder=6); continue
+            a.scatter(v, i + .06 + r.uniform(-.17, .17, len(v)), s=16, color=col(c), alpha=.45, lw=0, zorder=2); a.scatter(v.mean(), i + .06, s=65, color=col(c), edgecolor='white', lw=1.6, zorder=4)
+            a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - .16, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=5, bbox=box)
+    for i, c in enumerate(rows):  # the setup's name, and its loss coefficients below it, centred on the row
+        name, al = fit(fig, NAME[c], 11, label_w - .15), [l for part in ALPHA[c].replace('] (', ']\0(').split('\0') for l in fit(fig, part, 9, label_w - .15)] if c.startswith('longest') else fit(fig, ALPHA[c], 9, label_w - .15); y = Y(i) + (.17 * len(name) + .145 * len(al)) / 2
+        for k, (t, size, color, h) in enumerate([(t, 11, INK, .17) for t in name] + [(t, 9, MUTE, .145) for t in al]): fig.text((label_w - .08) / WIDTH, y / hgt, t, ha='right', va='top', size=size, color=color); y -= h
+    if diagram:  # one drawing per row, centred on it, and the legend along the bottom
+        dw = diagram_w - .2; dh = dw * SC.H / SC.W; rule([(WIDTH - diagram_w - .05) / WIDTH] * 2, [.05 / hgt if diagram[0] == 'longest' else bot - .3 / hgt, 1 - .1 / hgt])
         for i, c in enumerate(rows):
-            y0 = ax[0].transData.transform((0, i))[1] / fig.dpi
-            SC.draw(fig.add_axes([(w - .15 - legend_w - diagram_w + (diagram_w - dw) / 2) / w, (y0 - dh / 2) / hgt, dw / w, dh / hgt]), c, diagram[1], diagram[0])
-        fig.add_artist(matplotlib.lines.Line2D([(w - legend_w - .1) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))
-        SC.legend(fig.add_axes([(w - legend_w) / w, bot, (legend_w - .05) / w, 1 - .12 / hgt - bot]), diagram[0], diagram[1], dh / SC.H)
+            a = fig.add_axes([(WIDTH - dw - .08) / WIDTH, (Y(i) - dh / 2) / hgt, dw / WIDTH, dh / hgt]); SC.draw(a, c, diagram[1], diagram[0])
+            if diagram[0] == 'longest' and i == 0: SC.axes_key(a)
+        if diagram[0] == 'longest': SC.size_key(fig.add_axes([(WIDTH - dw - .08) / WIDTH, .05 / hgt, dw / WIDTH, (foot - .05) / hgt]))  # beside the diagrams only, so neither key seems to describe the scores
+        else: rule([.15 / WIDTH, 1 - .1 / WIDTH], [(foot - .5) / hgt] * 2); SC.legend(fig.add_axes([.2 / WIDTH, .05 / hgt, (WIDTH - .3) / WIDTH, (foot - .6) / hgt]), diagram[0], diagram[1], dw / SC.W)
     save(fig, file, title, caption)
 dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; rows that share a name differ only in α.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
@@ -99,7 +111,7 @@ GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Tr
 for i, (cs, gc, g, t, about) in enumerate(GROUPS):
     rows = ['original'] + [c for c in cs.split() if c in NAME]
     scores(rows, '2%s_scores_%s.png' % ('abcde'[i], t.lower().replace(' ', '_').replace('-', '_')), 'Scores of every training: ' + t.lower(),
-           about + ' The original P-NET (blue) is repeated at the top for comparison; the axes match the figure with every setup. ' + dots + ' Right: each setup\u2019s change to a small example network (legend at the far right).', (g, gc), row=1.35)
+           about + ' The original P-NET (blue) is repeated at the top for comparison; the horizontal axes are fitted to this figure\u2019s setups, so they differ from the other figures\u2019. ' + dots + (' Right: each network\u2019s layers as bars, with each layer\u2019s head below, sized by its \u03b1.' if g == 'longest' else ' Right: each setup\u2019s change to a small example network (legend below).'), (g, gc))
 # 3 and 4. ROC and precision-recall curves of each setup, against the original
 panels = [c for c in NAME if c not in ('original', 'longest_top', 'single_head_low', 'single_head_high')]; cols = 4; rows = -(-len(panels) // cols); high = 3.5 * rows + .8
 for k in (0, 1):
