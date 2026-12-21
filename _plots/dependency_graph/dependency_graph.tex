@@ -75,7 +75,7 @@
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
     e.g.\ $\partial(\boldsymbol{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,q_l}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}$.
-    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x=\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l,q_l$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $r_m$ for $\mathbf v_m$;
+    Each node has its own indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x\equiv\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l,q_l$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $r_m$ for $\mathbf v_m$;
     $z,o,c,\Omega,\mathcal L$ are scalars. $[a{=}b]$ is 1 if $a=b$, else 0: the Kronecker delta, written so it isn't confused with $\boldsymbol{\delta}_l$.\\[2pt]
     \textbf{Chain rule along a path:} multiply the labels from the end back to the start, and sum over the indices of every node strictly between them; neighboring factors share one index, as in a matrix product:\\[2pt]
     \hspace*{1.5cm}$\displaystyle\dfrac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,[j_l{=}p_l](\mathbf h_{l-1})_{q_l}=[i_l{=}p_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)(\mathbf h_{l-1})_{q_l}$.\\[4pt]
@@ -87,12 +87,12 @@
 \end{tikzpicture}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Page 2: the whole network. Layer l: zeta_l = W_l h_{l-1} + b_l, h_l = tanh(zeta_l), h_{-1} = x.
+% Page 2: the whole network. Layer l: zeta_l = W_l h_{l-1} + b_l, h_l = tanh(zeta_l), x \equiv h_{-1}.
 % Head k = 1..6 reads h_{k-1}: z_k = v_k^T h_{k-1} + c_k, o_k = sigma(z_k).
 \begin{tikzpicture}
   \def\s{3.4}  % width of one layer
   \def\hl{2}   % highlighted layer
-  \node[dat,minimum size=11mm] (h-1) at (0,0) {$\mathbf x=\mathbf h_{-1}$};
+  \node[dat,minimum size=11mm] (h-1) at (0,0) {$\mathbf x\equiv\mathbf h_{-1}$};
   \foreach \l in {0,...,5} {
     \pgfmathsetmacro\xz{\s*\l+\s/2} \pgfmathsetmacro\xh{\s*(\l+1)}
     \pgfmathtruncatemacro\k{\l+1}

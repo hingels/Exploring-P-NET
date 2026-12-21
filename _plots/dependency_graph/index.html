@@ -122,17 +122,7 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
   <details class="card" id="labels">
     <summary><h2>Reading the edge labels</h2><span class="sub">Jacobian layout, index letters, and the chain rule along a path</span></summary>
     <p>Each edge <span class="m">u\to c</span> is labeled with one entry of the Jacobian <span class="m">\partial c/\partial u</span>, in the <strong>Jacobian layout</strong>: the child's index comes first, then the parent's. For example, the label on <span class="m">W_l\to\boldsymbol{\zeta}_l</span> is <span class="m">\dfrac{\partial(\boldsymbol{\zeta}_l)_{j_l}}{\partial(W_l)_{p_l\,q_l}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}</span>. Each node has its own index letters, so labels from different edges never share an index by accident:</p>
-    <div class="shp"><table>
-      <thead><tr><th scope="col">Node</th><th scope="col">Index</th><th scope="col">Runs over</th></tr></thead>
-      <tbody>
-        <tr><th scope="row"><span class="m">\mathbf x=\mathbf h_{-1}</span></th><td><span class="m">i_{-1}</span></td><td>the 27,687 inputs</td></tr>
-        <tr><th scope="row"><span class="m">\boldsymbol{\zeta}_l</span></th><td><span class="m">j_l</span></td><td>the <span class="m">N_l</span> nodes of layer <span class="m">l</span></td></tr>
-        <tr><th scope="row"><span class="m">\mathbf h_l</span></th><td><span class="m">i_l</span></td><td>the same <span class="m">N_l</span> nodes</td></tr>
-        <tr><th scope="row"><span class="m">W_l</span></th><td><span class="m">p_l,\ q_l</span></td><td>row: a node of <span class="m">\boldsymbol{\zeta}_l</span>; column: a node of <span class="m">\mathbf h_{l-1}</span></td></tr>
-        <tr><th scope="row"><span class="m">\mathbf b_l</span></th><td><span class="m">p_l</span></td><td>a node of <span class="m">\boldsymbol{\zeta}_l</span></td></tr>
-        <tr><th scope="row"><span class="m">\mathbf v_m</span></th><td><span class="m">r_m</span></td><td>a node of <span class="m">\mathbf h_{m-1}</span></td></tr>
-        <tr><th scope="row"><span class="m">z_m,\ o_m,\ c_m,\ \Omega,\ \mathcal L</span></th><td>none</td><td>scalars</td></tr>
-      </tbody></table></div>
+    <div class="shp" id="index-table"></div>
     <p><span class="m">[a{=}b]</span> is 1 if <span class="m">a=b</span> and 0 otherwise: the Kronecker delta, written as a bracket so it isn't confused with <span class="m">\boldsymbol{\delta}_l=\partial\mathcal L/\partial\boldsymbol{\zeta}_l</span>. The sample index <span class="m">k</span> appears only in sums over the batch.</p>
     <p><strong>The chain rule along a path</strong> multiplies the labels from the end back to the start and sums over the indices of every node strictly between them. Neighboring factors share exactly one node's index: a factor's parent index is the next factor's child index, as in a matrix product. For <span class="m">W_l\to\boldsymbol{\zeta}_l\to\mathbf h_l</span>:</p>
     <div class="mx"><span class="m d">\frac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,q_l}}=\sum_{j_l}\underbrace{[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)}_{\boldsymbol{\zeta}_l\to\mathbf h_l}\;\underbrace{[j_l{=}p_l]\,(\mathbf h_{l-1})_{q_l}}_{W_l\to\boldsymbol{\zeta}_l}=[i_l{=}p_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,(\mathbf h_{l-1})_{q_l}</span></div>
@@ -189,12 +179,14 @@ details.card>summary:focus-visible{outline:2px solid var(--accent);outline-offse
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+<script src="index_table.js"></script>
 <script>
 {
 const R = String.raw, NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tex = (s, d) => window.katex ? katex.renderToString(s, {throwOnError: false, displayMode: !!d}) : esc(s);
 const mix = s => s.split('$').map((t, i) => i % 2 ? tex(t) : esc(t)).join('');
+document.getElementById('index-table').innerHTML = indexTable(t => '<span class="m">' + esc(t) + '</span>');  // shared with the layer map
 document.querySelectorAll('.m').forEach(e => e.innerHTML = tex(e.textContent, e.classList.contains('d')));
 
 // ---- layout, in diagram units (the viewBox is 27.6 x 13.8) ----

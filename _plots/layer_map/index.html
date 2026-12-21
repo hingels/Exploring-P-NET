@@ -149,8 +149,9 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width:
 .card h3 { margin: 0; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; }
 .card p { font-size: .88rem; }
 .idx table { width: auto; min-width: 0; }
-.idx td { white-space: nowrap; }
+.idx th, .idx td { white-space: nowrap; }
 .idx td:last-child { white-space: normal; }
+.idx tbody th { font: inherit; color: inherit; letter-spacing: normal; }
 .card table { min-width: 0; font-size: .82rem; }
 .card th, .card td { padding: 5px 6px; }
 .bars { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; }
@@ -186,20 +187,9 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
   <section id="indices">
     <h2>Indices</h2>
     <p class="note">The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Each quantity has its own index letters, so two quantities never share an index by accident:</p>
-    <div class="scroll idx">
-    <table>
-      <thead><tr><th>Quantity</th><th>Index</th><th>Runs over</th></tr></thead>
-      <tbody>
-        <tr><td>\(\mathbf{x} \equiv \mathbf{h}_{-1}\)</td><td>\(i_{-1}\)</td><td>the 27,687 inputs</td></tr>
-        <tr><td>\(\boldsymbol{\zeta}_l\)</td><td>\(j_l\)</td><td>the \(N_l\) nodes of layer \(l\)</td></tr>
-        <tr><td>\(\mathbf{h}_l\)</td><td>\(i_l\)</td><td>the same \(N_l\) nodes</td></tr>
-        <tr><td>\(W_l\)</td><td>\(p_l,\ q_l\)</td><td>row: a node of \(\boldsymbol{\zeta}_l\); column: a node of \(\mathbf{h}_{l-1}\)</td></tr>
-        <tr><td>\(\mathbf{b}_l\)</td><td>\(p_l\)</td><td>a node of \(\boldsymbol{\zeta}_l\)</td></tr>
-        <tr><td>\(\mathbf{v}_m\)</td><td>\(r_m\)</td><td>a node of \(\mathbf{h}_{m-1}\)</td></tr>
-        <tr><td>\(z_m,\ o_m,\ c_m,\ \Omega,\ \mathcal{L}\)</td><td>none</td><td>scalars</td></tr>
-      </tbody>
-    </table>
-    </div>
+    <div class="scroll idx" id="index-table"></div>
+    <script src="index_table.js"></script>
+    <script>document.getElementById('index-table').innerHTML = indexTable(t => '\\(' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '\\)');</script>
     <p class="note">\(\boldsymbol{\zeta}_l\) is the \(l^{\text{th}}\) layer's pre-activation, so \(\mathbf{h}_l = \tanh\boldsymbol{\zeta}_l\), and \(N_l\) is its number of nodes. The Reactome mask \(M_l\) and the dropout mask \(\mathbf{d}_l\) share the indices of \(W_l\) and \(\mathbf{h}_l\). The sample index \(k\) appears only in sums over samples, as in \(y[k]\), sample \(k\)'s label.</p>
   </section>
 
