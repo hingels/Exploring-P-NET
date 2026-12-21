@@ -221,7 +221,7 @@ for (let l = 0; l < NL; l++) {
   node('z' + k, R`z_{${k}}`, hx(l), ZY, 'var', `Side head ${k} before the sigmoid: $z_{${k}}=\\mathbf v_{${k}}^{\\top}\\mathbf h_{${l}}+c_{${k}}$.`, 'one per sample');
   node('o' + k, R`o_{${k}}`, hx(l), OY, 'var', `Side head ${k}'s output: $o_{${k}}=\\sigma(z_{${k}})$.`, 'one per sample');
 }
-node('L', R`\mathcal L`, LX, LY, 'top', 'The loss: the $n_\\text{layers}$ heads\' cross-entropies, weighted by $\\alpha_1,\\dots,\\alpha_{n_\\text{layers}}$ and averaged over the batch, plus $\\Omega$.', 'one number');
+node('L', R`\mathcal L`, LX, LY, 'top', 'The loss: the $n_\\text{layers}$ heads\' cross-entropies, scaled by $\\alpha_1,\\dots,\\alpha_{n_\\text{layers}}$ and averaged over the batch, plus $\\Omega$.', 'one number');
 node('y', 'y', LX - 2.8, LY, 'dat', 'The labels (1 = metastatic). Data, not trained.', 'one per sample');
 node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_{l=0}^{n_\\text{layers}-1}\\lVert W_l\\rVert^2+\\sum_{m=1}^{n_\\text{layers}}\\mu_m\\lVert\\mathbf v_m\\rVert^2$.', 'one number');
 
