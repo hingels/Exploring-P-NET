@@ -20,6 +20,7 @@
   hot/.style={e,draw=route,line width=1.6pt},
   hotreg/.style={e,draw=reg,line width=1.6pt},
   ix/.style={font=\scriptsize,text=black!50,inner sep=1pt},  % a node's index letters (page 1)
+  lead/.style={draw=black!55,line width=.6pt,dash pattern=on .4pt off 1.6pt,line cap=round},  % from a set-off label to its edge
 }
 \begin{document}
 
@@ -46,9 +47,9 @@
   \node[font=\small,text=black!60,align=center] (above) at (15.4,1.9) {later layers\\and heads};
   % index tags, placed clear of each node's edges
   \node[ix,anchor=north west] at (hm.south east) {$i_{l-1}$};
-  \node[ix,anchor=south] at (zeta.north) {$j_l$};
+  \node[ix,anchor=north west] at ($(zeta.east)+(.03,-.05)$) {$j_l$};
   \node[ix,anchor=north west] at (h.south east) {$i_l$};
-  \node[ix,anchor=south] at (zeta2.north) {$j_{l+1}$};
+  \node[ix,anchor=north west] at ($(zeta2.east)+(.03,-.05)$) {$j_{l+1}$};
   \node[ix,anchor=north west] at (h2.south east) {$i_{l+1}$};
   \node[ix,anchor=north east] at ($(W.west)+(-.05,0)$) {$p_l,\,i_{l-1}$};
   \node[ix,anchor=north] at (b.south) {$p_l$};
@@ -60,11 +61,16 @@
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
   \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$} (zeta);
   \draw[e] (b) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_l{=}p_l]$} (zeta);
-  \draw[e] (zeta) -- node[lab,above=1pt,fill=none,align=center]{$[i_l{=}j_l]$\\$1-(\mathbf h_l)_{i_l}^{2}$} (h);
+  % zeta -> h: the label on one line, so [i=j] visibly multiplies the rest; set above the edge with a dotted leader
+  \draw[e] (zeta) -- coordinate[pos=.3] (lz) (h);
+  \node[lab,fill=none] (Lz) at ($(zeta)!.5!(h)+(-.5,1.15)$) {$[i_l{=}j_l]\,\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)$};
+  \draw[lead] (lz) -- (Lz.south);
   \draw[e] (h) -- node[lab,above=1pt,fill=none]{$(W_{l+1})_{j_{l+1}\,i_l}$} (zeta2);
   \draw[e] (W2) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_{l+1}{=}p_{l+1}]\,(\mathbf h_l)_{i_l}$} (zeta2);
   \draw[e] (b2) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_{l+1}{=}p_{l+1}]$} (zeta2);
-  \draw[e] (zeta2) -- node[lab,above=1pt,fill=none,align=center]{$[i_{l+1}{=}j_{l+1}]$\\$1-(\mathbf h_{l+1})_{i_{l+1}}^{2}$} (h2);
+  \draw[e] (zeta2) -- coordinate[pos=.3] (lz2) (h2);
+  \node[lab,fill=none] (Lz2) at ($(zeta2)!.5!(h2)+(-.5,1.15)$) {$[i_{l+1}{=}j_{l+1}]\,\bigl(1-(\mathbf h_{l+1})_{i_{l+1}}^{2}\bigr)$};
+  \draw[lead] (lz2) -- (Lz2.south);
   \draw[e,draw=black!40] (h2) -- (above);
   \draw[e,draw=black!40] (above) |- node[lab,pos=.75,fill=none,text=black!55]{\dots} (L);
   \draw[e] (h) -- node[lab]{$(\mathbf v_{l+1})_{i_l}$} (z);

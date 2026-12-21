@@ -44,9 +44,10 @@ p{margin:0}
 .dg.hl .nl.off{opacity:.35}
 /* index tags: each node's index letters, beside it like a detached subscript */
 .nl.ix{font-size:calc(var(--u) * .27);color:var(--muted)}
-.dg.all .nl.ix{display:none}  /* every edge label already shows the indices */
 svg .e{fill:none;stroke:var(--muted);stroke-width:.035}
 svg .e.dash{stroke-dasharray:.12 .1}
+svg .lead{display:none;stroke:var(--route);stroke-width:.03;stroke-dasharray:.02 .06;stroke-linecap:round}
+svg .lead.on{display:inline}.dg.all svg .lead{display:inline}.dg.all svg .lead:not(.on){stroke:var(--muted)}
 svg.hl .e:not(.on){opacity:.16}
 svg .e.on{stroke:var(--route);stroke-width:.065}
 svg .e.on.reg{stroke:var(--reg)}
@@ -231,7 +232,7 @@ for (let l = 0; l < NL; l++) {
   edge(prev, 'ze' + l, R`(W_{${l}})_{${jl}\,${ip}}`, {dy: l ? -.5 : -.66, dx: l ? 0 : .1});  // clear of the wider x box
   edge('W' + l, 'ze' + l, R`[${jl}{=}${pl}]\,(${hp})_{${ql}}`, {dx: -.62});
   edge('b' + l, 'ze' + l, R`[${jl}{=}${pl}]`, {dx: .5});
-  edge('ze' + l, 'h' + l, R`[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`, {dy: -.72, dx: -.15, g: R`\begin{gathered}[${il}{=}${jl}]\\[-2pt] 1-(\mathbf h_{${l}})_{${il}}^{2}\end{gathered}`});
+  edge('ze' + l, 'h' + l, R`[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`, {dy: -.95, lead: .3});  // one line, so the bracket visibly multiplies the rest
   edge('h' + l, 'z' + k, R`(\mathbf v_{${k}})_{${il}}`);
   edge('v' + k, 'z' + k, R`(\mathbf h_{${l}})_{${rk}}`);
   edge('c' + k, 'z' + k, '1');
@@ -268,6 +269,7 @@ for (const e of edges) {
   e.pts = [first, ...mid, last];
   const g = e.seg ?? e.pts.length - 2, [p, q] = [e.pts[g], e.pts[g + 1]], t = e.at ?? .5;
   e.lx = p[0] + (q[0] - p[0]) * t + (e.dx || 0); e.ly = p[1] + (q[1] - p[1]) * t + (e.dy || 0);
+  if (e.lead) e.anchor = [p[0] + (q[0] - p[0]) * e.lead, p[1] + (q[1] - p[1]) * e.lead];  // a label set off from its edge gets a dotted leader to that point
 }
 
 // where a node's index tag goes: [x, y, CSS transform placing the tag's corner at that point]
@@ -276,7 +278,7 @@ function tagAt(n) {
   if (t === 'W') return [n.x - sz[0] - .05, n.y + sz[1] * .35, 'translate(-100%,0)'];  // lower left: b is to the right, the edge to Omega below
   if (t === 'b') return [n.x, n.y + sz[1] + .05, 'translate(-50%,0)'];                  // below: no edge leaves b downward
   if (sz) return [n.x + sz[0] + .05, n.y + sz[1] * .35, 'translate(0,0)'];             // x, v: lower right
-  if (t === 'ze') return [n.x, n.y - r - .04, 'translate(-50%,-100%)'];                 // zeta: above, between the edge labels on either side
+  if (t === 'ze') return [n.x + r + .04, n.y + .06, 'translate(0,0)'];                  // zeta: right, under its edge to h, clear of the edge labels
   return [n.x + r * .72, n.y + r * .72, 'translate(0,0)'];                             // h: lower right
 }
 // ---- drawing ----
@@ -292,6 +294,7 @@ const eg = mk('g', {}), ng = mk('g', {}); svg.append(eg, ng);
 for (const e of edges) {
   e.el = mk('polyline', {points: e.pts.map(p => p.join(',')).join(' '), class: 'e' + (e.reg ? ' reg' : '') + (e.dash ? ' dash' : ''), 'marker-end': 'url(#m0)'});
   eg.append(e.el);
+  if (e.anchor) { e.ld = mk('line', {class: 'lead', x1: e.anchor[0], y1: e.anchor[1], x2: e.lx, y2: e.ly + .16}); eg.append(e.ld); }
   if (e.t) {
     e.lab = document.createElement('div'); e.lab.className = 'el' + (e.reg ? ' reg' : '');
     e.lab.style.left = e.lx / W * 100 + '%'; e.lab.style.top = e.ly / H * 100 + '%'; e.lab.innerHTML = tex(e.g ?? e.t); dg.append(e.lab);
@@ -329,7 +332,7 @@ function show(id, only) {
   for (const r of use) for (const e of r) { on.add(e); onN.add(e.a); onN.add(e.b); }
   svg.classList.toggle('hl', !!id); dg.classList.toggle('hl', !!id);
   for (const e of edges) {
-    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
+    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a); e.ld?.classList.toggle('on', a);
     e.el.setAttribute('marker-end', a ? (e.reg ? 'url(#m2)' : 'url(#m1)') : 'url(#m0)'); e.el.removeAttribute('marker-start'); e.el.classList.remove('dim');
   }
   for (const n of Object.values(nodes)) { n.el.classList.toggle('on', onN.has(n.id)); n.el.classList.toggle('src', n.id === id); for (const d of n.labs) d.classList.toggle('off', !!id && !onN.has(n.id)); }
@@ -486,7 +489,7 @@ function showStep(i, only) {
     n.el.classList.remove('on', 'src'); for (const d of n.labs) d.classList.remove('off');
   }
   for (const e of edges) {
-    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
+    const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a); e.ld?.classList.toggle('on', a);
     e.el.classList.toggle('dim', !a && st(e.b) === 'fut');
     e.el.removeAttribute('marker-end'); if (e.dash) e.el.removeAttribute('marker-start'); else e.el.setAttribute('marker-start', a ? (e.reg ? 'url(#m2r)' : 'url(#m1r)') : 'url(#m0r)');
   }
