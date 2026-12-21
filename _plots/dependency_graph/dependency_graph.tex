@@ -49,7 +49,7 @@
   \node[ctx] (ol) at (0,4.6) {$o_l$};
   \node[ctx] (ol2) at (12.8,4.6) {$o_{l+2}$};
   \node[font=\small,text=black!60] at (14.1,4.6) {$\cdots$};
-  \node[ctx] (on) at (15.4,4.6) {\scalebox{.72}{$o_{n_\text{layers}}$}};  % scaled down, to fit the same circle
+  \node[ctx] (on) at (15.4,4.6) {\scalebox{.7}{$o_{l_\text{max}+1}$}};  % scaled down, to fit the same circle
   \foreach \n in {o1,ol,ol2,on} {
     \node[font=\small,text=black!60] (\n d) at ($(\n)+(0,-1.2)$) {$\vdots$};
     \draw[e,draw=black!40] (\n d) -- (\n);
@@ -61,8 +61,17 @@
   \draw[e,draw=black!40] (hm) -- (hmd);
   \draw[e,draw=black!40] (h2) -- (h2d);
   \node[var] (Om) at (6.4,-4.6) {$\Omega$};
-  \node[font=\small,text=black!60] (below) at (-2.4,0) {$\cdots$};
-  \node[font=\small,text=black!60] (after) at (15.2,0) {$\cdots$};
+  % the first and last layers, below their heads o_1 and o_{n_layers}; zeta_0 and its inputs are left out
+  \node[ctx] (h0) at (-2.6,0) {$\mathbf h_0$};
+  \node[ctx] (hn) at (15.4,0) {\scalebox{.8}{$\mathbf h_{l_\text{max}}$}};
+  \node[dat] (x) at (-2.6,-2.3) {$\mathbf x\equiv\mathbf h_{-1}$};
+  \node[font=\small,text=black!60] (h0d) at (-2.6,1.6) {$\vdots$};
+  \node[font=\small,text=black!60] (hnd) at (15.4,1.6) {$\vdots$};
+  \draw[e,draw=black!40] (h0) -- (h0d);
+  \draw[e,draw=black!40] (hn) -- (hnd);
+  \node[ix,anchor=north west] at (h0.south east) {$i_0$};
+  \node[ix,anchor=north west] at (hn.south east) {$i_{l_\text{max}}$};
+  \node[ix,anchor=north west] at ($(x.east)+(.05,0)$) {$i_{-1}$};
   % index tags, placed clear of each node's edges
   \node[ix,anchor=north west] at (hm.south east) {$i_{l-1}$};
   \node[ix,anchor=north west] at ($(zeta.east)+(.03,-.05)$) {$j_l$};
@@ -75,7 +84,8 @@
   \node[ix,anchor=north] at (b2.south) {$p_{l+1}$};
   \node[ix,anchor=north west] at ($(v.east)+(.05,0)$) {$i_l$};
 
-  \draw[e,draw=black!40] (below) -- (hm);
+  \draw[e,draw=black!40] (x) -- node[fill=white,inner sep=1pt,font=\small,text=black!60]{$\vdots$} (h0);
+  \draw[e,draw=black!40] (h0) -- node[fill=white,inner sep=1pt,font=\small,text=black!60]{$\cdots$} (hm);
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
   \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$} (zeta);
   \draw[e] (b) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_l{=}p_l]$} (zeta);
@@ -89,7 +99,7 @@
   \draw[e] (zeta2) -- coordinate[pos=.3] (lz2) (h2);
   \node[lab,fill=none] (Lz2) at ($(zeta2)!.5!(h2)+(-.5,1.15)$) {$[i_{l+1}{=}j_{l+1}]\,\bigl(1-(\mathbf h_{l+1})_{i_{l+1}}^{2}\bigr)$};
   \draw[lead] (lz2) -- (Lz2.south);
-  \draw[e,draw=black!40] (h2) -- (after);
+  \draw[e,draw=black!40] (h2) -- node[fill=white,inner sep=1pt,font=\small,text=black!60]{$\cdots$} (hn);
   \draw[e] (h) -- node[lab]{$(\mathbf v_{l+1})_{i_l}$} (z);
   \draw[e] (v) -- node[lab]{$(\mathbf h_l)_{i_l}$} (z);
   \draw[e] (c) -- node[lab]{$1$} (z);
@@ -98,16 +108,17 @@
   \draw[e,draw=black!35,dashed] (y) -- (L);
   \draw[e] (W.south) -- node[lab,pos=.5]{$2\lambda\,(W_l)_{p_l\,i_{l-1}}$} (Om);
   \draw[e] (W2.south) -- node[lab,pos=.5]{$2\lambda\,(W_{l+1})_{p_{l+1}\,i_l}$} (Om);
-  \draw[e] (v.west) -- ++(-6.8,0) |- node[lab,pos=.75]{$2\mu_{l+1}(\mathbf v_{l+1})_{i_l}$} (Om.west);
-  \draw[e] (Om.east) -- (17,-4.6) -- node[lab,pos=.5]{$1$} (17,-4.6) |- (17,9.4) -| (L.north);
+  \draw[e] (v.west) -- (-4.4,2.6) |- node[lab,pos=.75]{$2\mu_{l+1}(\mathbf v_{l+1})_{i_l}$} (Om.west);
+  \draw[e] (Om.east) -- (17.6,-4.6) |- (17.6,9.4) -| (L.north);
+  \node[lab] at (11.45,-4.6) {$1$};  % as far from Omega as the 2mu label on the left
 
   % key
-  \node[anchor=north west,font=\small] at (-2.8,-5.75) {%
+  \node[anchor=north,font=\small,inner sep=0pt] at (6.6,-5.65) {%
     \tikz[baseline=-.6ex]\node[var,minimum size=4mm,anchor=center]{}; Differs for each sample $k$ (write $\boldsymbol{\zeta}_l[k]$, \dots) \quad
     \tikz[baseline=-.6ex]\node[par,minimum size=4mm,anchor=center]{}; Shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
     \tikz[baseline=-.6ex]\node[dat,minimum size=4mm,anchor=center]{}; Data};
-  \node[align=left,anchor=north west,font=\small,text width=20.6cm] at (-2.8,-6.55) {%
-    \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
+  \node[align=left,anchor=north west,font=\small,inner sep=0pt,text width=22cm] at (-4.4,-6.65) {%
+    \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,l_\text{max}$, where $l_\text{max}=n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
     e.g.\ $\partial(\boldsymbol{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,i_{l-1}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$.
@@ -119,7 +130,7 @@
     $\mathbf h_l$ has exactly two children. So\\[2pt]
     \hspace*{1.5cm}$\displaystyle(\boldsymbol{\delta}_l)_{j_l}\equiv\dfrac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_l)_{j_l}}
      =\sum_{i_l}\Bigl(\dfrac{\partial\mathcal L}{\partial z_{l+1}}(\mathbf v_{l+1})_{i_l}+\sum_{j_{l+1}}(\boldsymbol{\delta}_{l+1})_{j_{l+1}}(W_{l+1})_{j_{l+1}\,i_l}\Bigr)[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)$,\\[2pt]
-    where $\boldsymbol{\delta}_{l+1}$ already contains every route through the later layers and heads. For the last layer, $l=n_\text{layers}-1$, there is no layer $l+1$, so the sum over $j_{l+1}$ drops out.};
+    where $\boldsymbol{\delta}_{l+1}$ already contains every route through the later layers and heads. For the last layer, $l=l_\text{max}$, there is no layer $l+1$, so the sum over $j_{l+1}$ drops out.};
 \end{tikzpicture}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -157,7 +168,7 @@
     \ifnum\l=\hl\relax \draw[hotreg] (W\l.south) -- ++(0,-.75) -- (Om); \else \draw[e,draw=black!30] (W\l.south) -- ++(0,-.75) -- (Om); \fi
   }
   \draw[e,draw=black!35,dashed] (y) -- (L);
-  \draw[hotreg] (Om.east) -- (\s*6+1.4,-5) |- (L.east);
+  \draw[hotreg] (Om.east) -- (\s*6+1.95,-5) |- (L.east);  % right of c_6, which ends at about \s*6+1.45
 
   \node[align=left,anchor=north west,font=\small,text width=20.5cm] at (-.8,-6) {%
     \textbf{P-NET as trained, with $n_\text{layers}=6$.} \textbf{The routes from $W_2$ to $\mathcal L$} are highlighted. \textcolor{route}{\textbf{Orange}}: through the data, all passing through $\boldsymbol{\zeta}_2$.
