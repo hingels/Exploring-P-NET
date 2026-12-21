@@ -204,10 +204,15 @@ const W = 27.6, H = 13.8, s = 4, ox = 1, CY = 8.2, ZY = 4.6, OY = 3, VY = 6.5, L
 const zx = l => ox + s * l + s / 2, hx = l => ox + s * (l + 1), LX = (ox + hx(NL - 1)) / 2;
 
 const nodes = {}, edges = [];
-const node = (id, t, x, y, k, d, sh) => nodes[id] = {id, t, x, y, k, d, sh, out: []};
+// a description ending in a defining equation ("...: $eq$.") also gives the Routes panel its title and a shorter subtitle
+const node = (id, t, x, y, k, d, sh) => {
+  const m = d.match(/^(.*): \$([^$]+)\$\.$/), eq = m && (m[2].startsWith(t + '=') ? m[2] : t + '=' + m[2]);
+  return nodes[id] = {id, t, x, y, k, d, sh, eq, dr: m ? m[1] + '.' : d, out: []};
+};
 const edge = (a, b, t, o = {}) => { const e = {a, b, t, i: edges.length, ...o}; edges.push(e); nodes[a].out.push(e); };
 
-node('x', R`\mathbf x`, ox, CY, 'dat', 'The input for one sample: mutation, deep deletion and amplification for each of 9,229 genes. Also written $\\mathbf h_{-1}$. Data, not trained.', '27,687 per sample');
+node('x', R`\mathbf x`, ox, CY, 'dat', 'The input for one sample: mutation, deep deletion and amplification for each of 9,229 genes. Data, not trained.', '27,687 per sample');
+nodes.x.eq = nodes.x.lb = R`\mathbf x\equiv\mathbf h_{-1}`;  // the diagram and the Routes panel name it as layer -1; formulas keep x
 for (let l = 0; l < NL; l++) {
   const k = l + 1;
   node('ze' + l, R`\boldsymbol{\zeta}_{${l}}`, zx(l), CY, 'var', `Layer ${l} before tanh: $\\boldsymbol{\\zeta}_{${l}}=W_{${l}}\\mathbf h_{${l - 1}}+\\mathbf b_{${l}}$.`, `${fmt(N[l])} per sample`);
@@ -228,7 +233,7 @@ node('Om', R`\Omega`, LX, QY, 'top', 'The L2 penalty: $\\lambda\\sum_{l=0}^{n_\\
 for (let l = 0; l < NL; l++) {
   const k = l + 1, prev = l ? 'h' + (l - 1) : 'x', hp = l ? R`\mathbf h_{${l - 1}}` : R`\mathbf x`, ip = R`i_{${l - 1}}`;
   const il = R`i_{${l}}`, jl = R`j_{${l}}`, pl = R`p_{${l}}`, ql = R`q_{${l}}`, rk = R`r_{${k}}`;
-  edge(prev, 'ze' + l, R`(W_{${l}})_{${jl}\,${ip}}`, {dy: -.5});
+  edge(prev, 'ze' + l, R`(W_{${l}})_{${jl}\,${ip}}`, {dy: l ? -.5 : -.66, dx: l ? 0 : .1});  // clear of the wider x box
   edge('W' + l, 'ze' + l, R`[${jl}{=}${pl}]\,(${hp})_{${ql}}`, {dx: -.62});
   edge('b' + l, 'ze' + l, R`[${jl}{=}${pl}]`, {dx: .5});
   edge('ze' + l, 'h' + l, R`[${il}{=}${jl}]\,\bigl(1-(\mathbf h_{${l}})_{${il}}^{2}\bigr)`, {dy: -.72, dx: -.15, g: R`\begin{gathered}[${il}{=}${jl}]\\[-2pt] 1-(\mathbf h_{${l}})_{${il}}^{2}\end{gathered}`});
@@ -254,7 +259,7 @@ steps.push(['x']);
 const stepOf = {}; steps.forEach((g, i) => g.forEach(id => stepOf[id] = i));
 
 // ---- geometry ----
-const size = n => n.k === 'par' ? [.42, .38] : n.k === 'dat' ? (n.id === 'x' ? [.5, .45] : [.38, .36]) : null;
+const size = n => n.k === 'par' ? [.42, .38] : n.k === 'dat' ? (n.id === 'x' ? [.85, .45] : [.38, .36]) : null;
 const rad = n => n.k === 'top' ? .6 : .55;
 function rim(n, [tx, ty]) {
   const dx = tx - n.x, dy = ty - n.y, sz = size(n);
@@ -295,7 +300,7 @@ for (const n of Object.values(nodes)) {
               : mk('circle', {class: 's', cx: n.x, cy: n.y, r: rad(n)}));
   ng.append(g); n.el = g;
   n.lab = document.createElement('div'); n.lab.className = 'nl'; n.lab.style.left = n.x / W * 100 + '%'; n.lab.style.top = n.y / H * 100 + '%';
-  n.fwd = tex(n.t); n.bwd = tex(G(n)); n.lab.innerHTML = n.fwd; dg.append(n.lab);
+  n.fwd = tex(n.lb ?? n.t); n.bwd = tex(G(n)); n.lab.innerHTML = n.fwd; dg.append(n.lab);
 }
 
 // ---- routes from a node to L ----
@@ -350,8 +355,8 @@ function chain(l, from) {  // the delta recursion from layer l up to the top: th
   if (from === 'ze') L.push(D(l));
   L.push(Hb(l, l + 1, l < NL - 1));
   if (l < NL - 1) {
-    const r = R`\qquad j=${l + 1},\dots,${nl}-1`;
-    L.push(D('j') + r, Hb('j', 'j+1', true) + r, R`&\qquad\text{(no }W_{j+1}^{\top}\boldsymbol{\delta}_{j+1}\text{ term for }j=${nl}-1\text{)}`);
+    const r = R`\qquad l'=${l + 1},\dots,${nl}-1`;
+    L.push(D("l'") + r, Hb("l'", "l'+1", true) + r, R`&\qquad\text{(no }W_{l'+1}^{\top}\boldsymbol{\delta}_{l'+1}\text{ term for }l'=${nl}-1\text{)}`);
   }
   L.push(l < NL - 1 ? R`\bar z_{m} &= \frac{\alpha_m}{B}\,(o_m-y)\qquad m=${l + 1},\dots,${nl}`
                     : R`\bar z_{${l + 1}} &= \frac{\alpha_{${l + 1}}}{B}\,(o_{${l + 1}}-y)`);
@@ -501,7 +506,7 @@ function render(id) {
   if (id === cur) return; cur = id; show(id);
   if (!id) { $('nt').textContent = 'No node selected'; $('nd').textContent = ''; $('rn').textContent = 'Hover over a node, or click one to keep it selected.'; $('routes').innerHTML = ''; $('back').innerHTML = ''; return; }
   const n = nodes[id];
-  $('nt').innerHTML = tex(n.t); $('nd').innerHTML = mix(n.d) + ' <span style="white-space:nowrap">(' + esc(n.sh) + ')</span>';
+  $('nt').innerHTML = tex(n.eq || n.t); $('nd').innerHTML = mix(n.dr) + ' <span style="white-space:nowrap">(' + esc(n.sh[0].toUpperCase() + n.sh.slice(1)) + ')</span>';
   const box = $('routes');
   if (id === 'y') { $('rn').textContent = 'The labels are data: no gradient is taken with respect to them.'; box.innerHTML = ''; $('back').innerHTML = ''; return; }
   if (id === 'L') { $('rn').textContent = 'The loss itself: its derivative with respect to itself is 1, the starting point of every route.'; box.innerHTML = tex(R`\frac{\partial\mathcal L}{\partial\mathcal L}=1`, 1); $('back').innerHTML = ''; return; }
