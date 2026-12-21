@@ -1,10 +1,18 @@
 """Draw the comparison figures and write scores.csv. Usage: python plot.py REPO_FOLDER runs.npz"""
 import sys; from os.path import dirname, realpath; HERE = dirname(realpath(__file__)); sys.path.insert(0, HERE)
-import analyze as A, numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+import itertools, analyze as A, numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve, precision_recall_curve
 plt.rcParams.update({'font.family': ['Helvetica Neue', 'Arial', 'DejaVu Sans'], 'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': '#c2c2c2', 'text.color': '#191919',
     'axes.labelcolor': '#666666', 'xtick.color': '#666666', 'ytick.color': '#666666', 'axes.grid': True, 'grid.color': '#e7e7e7', 'grid.linewidth': .8, 'axes.axisbelow': True, 'xtick.major.size': 0, 'ytick.major.size': 0,
-    'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left', 'lines.solid_capstyle': 'round', 'savefig.dpi': 170})
+    'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'center', 'lines.solid_capstyle': 'round', 'savefig.dpi': 170})
+def bold_face():
+    """Matplotlib reads only the first face of a .ttc file, so without this Helvetica Neue has no bold."""
+    import tempfile; from fontTools.ttLib import TTCollection; from matplotlib import font_manager as fm
+    try: faces = TTCollection('/System/Library/Fonts/HelveticaNeue.ttc').fonts
+    except OSError: return  # another system: the fallback fonts have their own bold
+    f = tempfile.NamedTemporaryFile(suffix='.ttf'); next(t for t in faces if t['name'].getDebugName(4) == 'Helvetica Neue Bold').save(f); f.flush()
+    fm.fontManager.ttflist.append(fm.FontEntry(f.name, 'Helvetica Neue', 'normal', 'normal', 700, 'normal', 'scalable')); return f  # the file lasts as long as this object
+BOLD = bold_face()
 BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
 NAME = {'original': 'Original P-NET', 'class_weights': 'Erratum 2 fixed: class weights applied', 'initial_weights': 'Erratum 3 fixed: initial weights scaled by each node\u2019s inputs',
         'both': 'Errata 2 and 3 fixed', 'dropout': 'Erratum 4 fixed: dropout applied in training',
@@ -68,36 +76,51 @@ import schematics as SC
 WIDTH = 10.5  # inches, for every figure; type sizes assume it is shrunk to about 6.5 on a page
 def scores(rows, file, title, caption, diagram=None):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py), and a legend below."""
-    label_w, diagram_w, row, foot = (2.55, 2.95, 1.12, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12)) if diagram else (3.85, 0, .68, .5); n = len(rows); hgt = row * n + .5 + foot
-    plot_w = WIDTH - label_w - diagram_w - .05; step = plot_w / 4; top = 1 - .45 / hgt; bot = foot / hgt; Y = lambda i: hgt - .45 - row * (i + .55)  # Y: a row's height, in inches
-    fig = plt.figure(figsize=(WIDTH, hgt)); r = np.random.RandomState(0); rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
+    label_w, diagram_w, row, sub, foot, u = (2.55, 2.95, 1.12, .74, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12), .9) if diagram else (3.85, 0, .68, .6, .5, .68)
+    fig = plt.figure(figsize=(WIDTH, 5)); groups = [list(g) for _, g in itertools.groupby(rows, NAME.get)]  # setups that share a name are listed under it
+    names = [fit(fig, NAME[g[0]], 11, label_w - .15) for g in groups]; at, mid, tops, h = {}, [], [], 0  # inches below the panels' top: each setup's scores, each group's middle, each group's name
+    for g, name in zip(groups, names):
+        head = .17 * len(name) + .02 if len(g) > 1 else 0; high = head + sub * len(g) if head else row
+        if head and diagram and diagram[0] == 'longest': head += .08; high += .08  # room for the bars above the first variant's heads
+        for i, c in enumerate(g): at[c] = h + (head + sub * (i + .5) if head else row / 2)
+        mid.append(h + high / 2); tops.append(h + .1 + max(0, head - .17 * len(name) - .02)); h += high
+    hgt = h + .45 + foot; fig.set_size_inches(WIDTH, hgt); Y = lambda d: hgt - .45 - d
+    plot_w = WIDTH - label_w - diagram_w - .05; step = plot_w / 4; top = 1 - .45 / hgt; bot = foot / hgt
+    r = np.random.RandomState(0); rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
     for j, (t, D, k) in enumerate(cells):
         x0 = label_w + j * step; rule([x0 / WIDTH] * 2, [bot - .3 / hgt, 1 - .1 / hgt])  # separators between the panels
         a = fig.add_axes([(x0 + .1) / WIDTH, bot, (step - .2) / WIDTH, top - bot]); v = np.concatenate([D[c][:, k] for c in rows if c != 'longest_top']); pad = .07 * np.ptp(v); l = v.min() - pad, v.max() + pad
-        a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.3, dashes=(4, 2.7), zorder=1); a.set(xlim=l, ylim=((hgt - .45 - foot) / row - .55, -.55)); a.set_title(t, size=11.5); a.grid(axis='y', visible=False)
+        a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.3, dashes=(4, 2.7), zorder=1); a.set(xlim=l, ylim=(h, 0)); a.set_title(t, size=11); a.grid(axis='y', visible=False)
         a.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter('%.2f')); a.tick_params(labelsize=10); a.set_yticks([]); a.spines['left'].set_visible(False)
         half = .21 / (step - .2) * (l[1] - l[0])  # half an average's label, kept inside the panel
         lo, hi = np.ceil(100 * (l[0] + .4 * half) - 1e-6), np.floor(100 * (l[1] - .4 * half) + 1e-6)  # ticks, in hundredths: two or three, on multiples of their spacing if possible
         options = [(k % d != 0, len(q) != 3, d not in (1, 2, 5, 10), d, q) for d in range(1, 13) if d > 175 * half for k in np.arange(lo, lo + d) for q in [list(np.arange(k, hi + 1, d))] if len(q) in (2, 3)]
         ticks = np.array(min(options)[-1]) / 100
         a.set_xticks(ticks)
-        for i, c in enumerate(rows):
-            v = D[c][:, k]; box = dict(fc='white', ec='none', pad=.8)
+        for c in rows:
+            i = at[c]; v = D[c][:, k]; box = dict(fc='white', ec='none', pad=.8)
             if c == 'longest_top': a.text(l[0], i, '\u2190 off the scale\n(average %.2f)' % v.mean(), va='center', size=9.5, color=MUTE, bbox=box, zorder=6); continue
-            a.scatter(v, i + .06 + r.uniform(-.17, .17, len(v)), s=16, color=col(c), alpha=.45, lw=0, zorder=2); a.scatter(v.mean(), i + .06, s=65, color=col(c), edgecolor='white', lw=1.6, zorder=4)
-            a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - .16, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=5, bbox=box)
-    for i, c in enumerate(rows):  # the setup's name, and its loss coefficients below it, centred on the row
-        name, al = fit(fig, NAME[c], 11, label_w - .15), [l for part in ALPHA[c].replace('] (', ']\0(').split('\0') for l in fit(fig, part, 9, label_w - .15)] if c.startswith('longest') else fit(fig, ALPHA[c], 9, label_w - .15); y = Y(i) + (.17 * len(name) + .145 * len(al)) / 2
-        for k, (t, size, color, h) in enumerate([(t, 11, INK, .17) for t in name] + [(t, 9, MUTE, .145) for t in al]): fig.text((label_w - .08) / WIDTH, y / hgt, t, ha='right', va='top', size=size, color=color); y -= h
-    if diagram:  # one drawing per row, centred on it, and the legend along the bottom
-        dw = diagram_w - .2; dh = dw * SC.H / SC.W; rule([(WIDTH - diagram_w - .05) / WIDTH] * 2, [.05 / hgt if diagram[0] == 'longest' else bot - .3 / hgt, 1 - .1 / hgt])
-        for i, c in enumerate(rows):
-            a = fig.add_axes([(WIDTH - dw - .08) / WIDTH, (Y(i) - dh / 2) / hgt, dw / WIDTH, dh / hgt]); SC.draw(a, c, diagram[1], diagram[0])
-            if diagram[0] == 'longest' and i == 0: SC.axes_key(a)
-        if diagram[0] == 'longest': SC.size_key(fig.add_axes([(WIDTH - dw - .08) / WIDTH, .05 / hgt, dw / WIDTH, (foot - .05) / hgt]))  # beside the diagrams only, so neither key seems to describe the scores
+            a.scatter(v, i + u * (.06 + r.uniform(-.17, .17, len(v))), s=16, color=col(c), alpha=.45, lw=0, zorder=2); a.scatter(v.mean(), i + u * .06, s=65, color=col(c), edgecolor='white', lw=1.6, zorder=4)
+            a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - u * .16, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=5, bbox=box)
+    def label(lines, y):  # right-aligned lines of (text, size, color, height), from y inches down
+        for t, size, color, h in lines: fig.text((label_w - .08) / WIDTH, y / hgt, t, ha='right', va='top', size=size, color=color); y -= h
+    for g, name, t in zip(groups, names, tops):  # each name, with its loss coefficients below it: one line for a lone setup, one entry beside each row of scores for variants
+        name = [(l, 11, INK, .17) for l in name]
+        al = {c: [(l, 9, MUTE, .145) for part in (ALPHA[c].replace('] (', ']\0(').split('\0') if c.startswith('longest') else [ALPHA[c]]) for l in fit(fig, part, 9, label_w - .15)] for c in g}
+        if len(g) == 1: name += al.pop(g[0]); label(name, Y(at[g[0]]) + sum(l[3] for l in name) / 2)
+        else: label(name, Y(t))
+        for c in al: label(al[c], Y(at[c]) + .145 * len(al[c]) / 2)
+    if diagram:  # one drawing per name, centred on its rows, and the legend
+        dw = diagram_w - .2; dh = dw * SC.H / SC.W; long = diagram[0] == 'longest'; rule([(WIDTH - diagram_w - .05) / WIDTH] * 2, [.05 / hgt if long else bot - .3 / hgt, 1 - .1 / hgt])
+        for g, m in zip(groups, mid):
+            if long and len(g) > 1:  # the bars once, and each variant's heads beside its scores
+                b = Y(at[g[-1]]) - sub / 2; SC.layering_variants(fig.add_axes([(WIDTH - dw - .08) / WIDTH, b / hgt, dw / WIDTH, (Y(at[g[0]]) + .85 - b) / hgt]), g, [Y(at[c]) - b for c in g]); continue
+            a = fig.add_axes([(WIDTH - dw - .08) / WIDTH, (Y(m) - dh / 2) / hgt, dw / WIDTH, dh / hgt]); SC.draw(a, g[0], diagram[1], diagram[0], varied=len(g) > 1)
+            if long: SC.axes_key(a)
+        if long: SC.size_key(fig.add_axes([(WIDTH - dw - .08) / WIDTH, .05 / hgt, dw / WIDTH, (foot - .05) / hgt]))  # in the diagrams' column, so it doesn't seem to describe the scores
         else: rule([.15 / WIDTH, 1 - .1 / WIDTH], [(foot - .5) / hgt] * 2); SC.legend(fig.add_axes([.2 / WIDTH, .05 / hgt, (WIDTH - .3) / WIDTH, (foot - .6) / hgt]), diagram[0], diagram[1], dw / SC.W)
     save(fig, file, title, caption)
-dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; rows that share a name differ only in α.'
+dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; setups listed under one name differ only in α.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
 GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes',
            'Errata 2\u20134 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 2) act only on the training loss: '
@@ -111,20 +134,25 @@ GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Tr
 for i, (cs, gc, g, t, about) in enumerate(GROUPS):
     rows = ['original'] + [c for c in cs.split() if c in NAME]
     scores(rows, '2%s_scores_%s.png' % ('abcde'[i], t.lower().replace(' ', '_').replace('-', '_')), 'Scores of every training: ' + t.lower(),
-           about + ' The original P-NET (blue) is repeated at the top for comparison; the horizontal axes are fitted to this figure\u2019s setups, so they differ from the other figures\u2019. ' + dots + (' Right: each network\u2019s layers as bars, with each layer\u2019s head below, sized by its \u03b1.' if g == 'longest' else ' Right: each setup\u2019s change to a small example network (legend below).'), (g, gc))
+           about + ' The original P-NET (blue) is repeated at the top for comparison; the horizontal axes are fitted to this figure\u2019s setups, so they differ from the other figures\u2019. ' + dots + (' Right: each network\u2019s layers as bars, with each layer\u2019s head below, sized by its \u03b1. The three schedules share their layers, so the bars are drawn once, with the first; the dots in the other two stand for the same bars.' if g == 'longest' else ' Right: each setup\u2019s change to a small example network (legend below)' + ('; the colored \u03b1 marks what the setups under one name vary.' if g == 'single' else '.')), (g, gc))
 # 3 and 4. ROC and precision-recall curves of each setup, against the original
 panels = [c for c in NAME if c not in ('original', 'longest_top', 'single_head_low', 'single_head_high')]; cols = 4; rows = -(-len(panels) // cols); high = 3.5 * rows + .8
 for k in (0, 1):
     fig, ax = plt.subplots(rows, cols, figsize=(3.1 * cols + .7, high), sharex=True, sharey=True); fig.subplots_adjust(left=.7 / (3.1 * cols + .7), right=.985, bottom=.55 / high, top=1 - .75 / high, wspace=.1, hspace=.3)
     for a in ax.flat[len(panels):]: a.axis('off')
     for a, c in zip(ax.flat, panels):
-        curve(a, 'original', k, BLUE, seeds=False, lw=1.6, z=4); curve(a, c, k, col(c, '#4a4a4a')); frame(a, k, False); a.set_title(NAME[c].replace('; ', ';\n').replace(': ', ':\n').replace(' (12', '\n(12') + ('\nα ×e per head from 2' if c == 'longest_bottom' else ''), size=9.5)
+        curve(a, 'original', k, BLUE, seeds=False, lw=1.6, z=4); curve(a, c, k, col(c, '#4a4a4a')); frame(a, k, False); a.set_title(NAME[c].replace('; ', ';\n').replace(': ', ':\n').replace(' (12', '\n(12') , size=9.5)
         a.text(*[(.98, .06), (.03, .06)][k], '%s %.3f\noriginal %.3f' % (['AUC', 'AUPRC'][k], S[c][:, k].mean(), S['original'][:, k].mean()), ha=['right', 'left'][k], size=9, bbox=dict(fc='white', ec='none', pad=2))
+    for a, b, c in zip(ax.flat, ax.flat[1:], panels):  # two panels that share a name: the name once, centred over both, and each one's α below
+        if (c, NAME.get('longest_bottom')) != ('longest', NAME[c]): continue
+        for q, t in ((a, 'α geometric, 2 to 400'), (b, 'α ×e per head from 2')): q.set_title(t, size=9.5, weight='normal')
+        p, q = a.get_position(), b.get_position(); y1 = p.y1 + .3 / high; fig.add_artist(matplotlib.lines.Line2D([p.x0, q.x1], [y1] * 2, color='#c2c2c2', lw=1)); fig.text((p.x0 + q.x1) / 2, y1 + .06 / high, NAME[c], size=9.5, weight='bold', ha='center', va='bottom')
     fig.supxlabel(['False positive rate', 'Recall'][k], size=10, color=MUTE); fig.supylabel(['True positive rate', 'Precision'][k], size=10, color=MUTE)
     save(fig, ['3_roc_all_setups.png', '4_precision_recall_all_setups.png'][k], ['ROC', 'Precision-recall'][k] + ' curves: each setup against the original', 'Blue line in every panel: the original P-NET’s average. Other thick line: that setup’s average; thin lines: its 20 trainings. Dashed line: random guessing%s. 102 test samples, 34 metastatic.' % ['', ' (precision %.2f)' % y.mean()][k])
 # 5. AUC of each head
 fig, ax = plt.subplots(figsize=(9, 4.3)); fig.subplots_adjust(left=.085, right=.97, bottom=.14, top=.96)
-for c, cc, mk, n in (('original', BLUE, 'o', 'Original P-NET'), ('longest', ORANGE, 'o', 'Idea 1: longest-route layering, α geometric from 2 to 400'), ('longest_bottom', ORANGE, 's', 'Idea 1: longest-route layering, α ×e per head from 2')):
+for c, cc, mk, n in (('original', BLUE, 'o', 'Original P-NET'), ('longest', ORANGE, 'o', '   α geometric, 2 to 400'), ('longest_bottom', ORANGE, 's', '   α ×e per head from 2')):
+    if c == 'longest': ax.plot([], [], lw=0, label='Idea 1: longest-route layering')  # the name once, its variants below
     h = np.array([[A.auc(y, q[k][TE]) for k in range(q.shape[0])] for q in P[c]]); x = np.arange(h.shape[1]); ax.fill_between(x, h.min(0), h.max(0), color=cc, alpha=.1, lw=0); ax.plot(x, h.mean(0), color=cc, lw=2, marker=mk, ms=7, mec='white', mew=1.5, ls='-' if mk == 'o' else (0, (4, 2)), label=n)
 ax.set_xticks(range(13), ['genes'] + ['h%d' % i for i in range(1, 13)]); ax.set(xlabel='Layer the head reads (h5 is the top of the original network, h12 of the longest-route network)', ylabel='Test AUC of that head alone', ylim=(.86, .97)); ax.grid(axis='x', visible=False); ax.legend(frameon=False, loc='lower left')
 save(fig, '5_auc_by_head.png', 'Score of each output head by depth', 'Average of 20 trainings; shading: lowest to highest. P-NET’s prediction is the plain average of its heads.')
@@ -140,8 +168,8 @@ import html as H
 with open(HERE + '/figures.html', 'w') as f:
     f.write('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>P-NET network comparison: figures</title>\n'
             '<style>body{margin:0 auto;max-width:1400px;padding:24px 32px 64px;font:15px/1.5 "Helvetica Neue",Arial,sans-serif;color:#191919;background:#fff}h1{font-size:24px;margin:0 0 4px}'
-            'p.lede{color:#666;margin:0 0 28px}figure{margin:0 0 48px}figure img{display:block;max-width:100%;height:auto}figcaption{max-width:75ch;margin-top:10px;color:#444}'
-            'figcaption b{display:block;color:#191919;font-size:17px;margin-bottom:2px}.file{color:#888;font:12px Menlo,monospace}</style></head><body>\n'
+            'p.lede{color:#666;margin:0 0 28px}figure{margin:0 auto 48px;width:fit-content;max-width:100%}figure img{display:block;max-width:100%;height:auto}figcaption{max-width:75ch;margin:10px auto 0;color:#444}'
+            'figcaption b{display:block;text-align:center;color:#191919;font-size:17px;margin-bottom:2px}.file{color:#888;font:12px Menlo,monospace}</style></head><body>\n'
             '<h1>P-NET network comparison</h1><p class="lede">Each setup was trained 20 times with different random seeds. Drawn by <span class="file">plot.py</span>.</p>\n')
     for i, (file, t, c) in enumerate(FIGS):
         f.write('<figure id="%s"><img src="%s" alt="%s"><figcaption><b>%s</b>%s <span class="file">%s</span></figcaption></figure>\n' % (file[:-4], file, H.escape(t, True), H.escape(t), H.escape(c), file))

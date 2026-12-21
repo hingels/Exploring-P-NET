@@ -1,4 +1,4 @@
-"""One small diagram per setup, drawn beside that setup's row of scores (plot.py), and a legend for each figure.
+"""One small diagram per named setup, drawn beside its scores (plot.py), and a legend for each figure.
 The part of the network a setup leaves alone is light gray; what it changes is in the setup's color, and what it
 removes is marked with a colored ×.
 
@@ -38,7 +38,7 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
          pass_on=False, single=False, unread_copy=False, class_weights=False, loss=False, alpha=None):
     """biases: None (not drawn), 'kept' (gray) or 'cut' (removed). weights: every weight's initial range changes.
     pass_on: P' is no longer a neuron; it passes P on. unread_copy: no head reads P'. loss: draw 𝓛.
-    alpha: the single head's loss coefficient, written on its way into 𝓛 (colored if it isn't 631)."""
+    alpha: the single head's loss coefficient, written on its way into 𝓛 (None: it varies, so a colored α)."""
     _setup(ax); hl = lambda on: (color, 1.5) if on else (BASE, .9)
     for g in 'AB':  # each gene's three inputs: mutation, deletion, amplification
         x, y = N[g]
@@ -69,7 +69,7 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
         _yhat(ax, YHAT, color)
         if loss:  # the head's loss term, scaled by its loss coefficient
             to = (10.9, YB); _line(ax, YHAT, to, BASE, 1, r0=.34, r1=.32); _loss(ax, to)
-            ax.text((YHAT[0] + to[0]) / 2 + .05, YB + .78, r'$\alpha$=' + alpha, color=color if alpha != '631' else TXT, size=8.5, ha='center', va='center', zorder=9, weight='bold' if alpha != '631' else 'normal')
+            ax.text((YHAT[0] + to[0]) / 2 + .05, YB + .78, '\u03b1=' + alpha if alpha else '\u03b1', color=TXT if alpha else color, size=8.5 if alpha else 13, ha='center', va='center', zorder=9, weight='normal' if alpha else 'bold')
     else:  # a head per layer; their outputs meet below them and go on to the prediction, their mean
         for i, c in enumerate(COLS):
             for n in c:
@@ -85,23 +85,34 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
 LAYERS = {False: [9229, 1387, 1066, 447, 147, 26], True: [9229, 1544, 1544, 1542, 1542, 1541, 1536, 1505, 1390, 1057, 445, 146, 26]}
 K = np.arange(13)
 ALPHAS = {'original': [2, 7, 20, 54, 148, 400], 'longest': 2 * 200 ** (K / 12), 'longest_bottom': 2 * np.exp(K), 'longest_top': 400 * np.exp(K - 12)}
-DX, YC, YHEAD = .78, 2.45, .62  # bar spacing; the bars' centre line; the heads' line
-bar_h = lambda n: .4 * np.log10(n)      # bar height: log of the layer's node count
+DX, YC, YHEAD = .78, 2.55, .85  # bar spacing; the bars' centre line; the heads' line
+bar_h = lambda n: .4 * np.log10(n)      # bar height: log of the layer's neuron count
 dot_r = lambda a: max(.035, .045 * np.log10(a / .001))  # head radius: grows linearly with log α (never below a visible dot)
-def layering(ax, c):
-    """Each layer as a bar centred on one line (height: log of its node count), with its head below, sized by its loss coefficient α."""
-    _setup(ax); long = c != 'original'
-    for j, (n, a) in enumerate(zip(LAYERS[long], ALPHAS[c])):
-        x = .45 + j * DX; h = bar_h(n)
-        ax.add_patch(Rectangle((x - .25, YC - h / 2), .5, h, fc=BASE, ec='none'))
-        ax.add_line(Line2D([x, x], [YC - h / 2, YHEAD], color=BASE, lw=.6, zorder=1))
-        ax.add_patch(Circle((x, YHEAD), dot_r(a), fc=BASE, ec='white', lw=.6, zorder=3))
+X = lambda j: .45 + j * DX  # a layer's column
+def _bars(ax, sizes, yc, end):
+    """Each layer as a bar centred on yc (height: log of its neuron count), with a line down to end."""
+    for j, n in enumerate(sizes):
+        h = bar_h(n); ax.add_patch(Rectangle((X(j) - .25, yc - h / 2), .5, h, fc=BASE, ec='none')); ax.add_line(Line2D([X(j)] * 2, [yc - h / 2, end], color=BASE, lw=.7, zorder=1))
+def _heads(ax, alphas, y):  # a head per layer, sized by its loss coefficient
+    for j, a in enumerate(alphas): ax.add_patch(Circle((X(j), y), dot_r(a), fc=BASE, ec='white', lw=.6, zorder=3))
+def _vdots(ax, n, y):  # an ellipsis going down from y, in each of n columns
+    for j in range(n):
+        for d in (0, .19, .38): ax.add_patch(Circle((X(j), y - d), .05, fc=TXT, ec='none', zorder=3))
+def layering_variants(ax, cs, ys):
+    """Setups cs, which share their layers: the bars once, above the first setup's heads, and beside each setup's scores
+    (at heights ys, in inches from the bottom of ax) an ellipsis in each line, which ends in that setup's head."""
+    w, h = ax.get_position().size * ax.figure.get_size_inches(); u = w / W; _setup(ax, W, h / u); ys = [y / u for y in ys]; n = len(LAYERS[True])
+    _bars(ax, LAYERS[True], ys[0] + 2.3, ys[0] + 1.2)
+    for c, y in zip(cs, ys):
+        _vdots(ax, n, y + 1); _heads(ax, ALPHAS[c], y - .35)
+        for j in range(n): ax.add_line(Line2D([X(j)] * 2, [y + .42, y - .35], color=BASE, lw=.7, zorder=1))
 
 def axes_key(ax):
     """What the bars' height and order mean, in the space to the right of the original network's six bars."""
     x, y = 5.7, 1.45
     for tip in ((x + 5, y), (x, y + 1.9)): _line(ax, (x, y), tip, TXT, 1, r0=0, r1=0)
     ax.text(x + .3, y + 1.5, 'Neurons (log scale)', size=10, color=TXT, va='center'); ax.text(x, y - .5, 'Layer (genes to top)', size=10, color=TXT, va='center')
+
 def size_key(ax):
     """Example head sizes, at the diagrams' scale (ax must have the same units per inch)."""
     h = ax.get_position().height * ax.figure.get_figheight() / (ax.get_position().width * ax.figure.get_figwidth() / W); _setup(ax, W, h)
@@ -109,15 +120,16 @@ def size_key(ax):
     for x, a, t in ((.7, .01, '0.01'), (2.5, 1, '1'), (4.4, 100, '100'), (6.9, 1e4, '10,000'), (9.8, 3e5, '300,000')):
         ax.add_patch(Circle((x, h - 1.6), dot_r(a), fc=BASE, ec='none')); ax.text(x, h - 2.6, t, size=10, color=TXT, ha='center', va='center')
 
-def draw(ax, c, color, group):
-    """The diagram for setup c, in the figure of the given group."""
-    if group == 'longest': return layering(ax, c)
+def draw(ax, c, color, group, varied=False):
+    """The diagram for setup c, in the figure of the given group. varied: it stands for several setups that differ only in α, which is marked."""
+    if group == 'longest': _setup(ax); _bars(ax, LAYERS[False], YC, YHEAD); _heads(ax, ALPHAS[c], YHEAD); return  # the original; for the others, layering_variants
     k = dict(class_weights=dict(class_weights=True), initial_weights=dict(weights=True), both=dict(class_weights=True, weights=True), dropout=dict(dropout=True),
              carry=dict(pass_on=True), skip=dict(pass_on=True, unread_copy=True),
              signed_copy=dict(inputs_signed=True, biases='kept'), levels=dict(inputs_signed=True, pathway_signed=True, biases='cut'),
              levels_bias=dict(inputs_signed=True, pathway_signed=True, biases='kept'), no_bias=dict(biases='cut'),
-             single_head=dict(single=True, alpha='631'), single_head_low=dict(single=True, alpha='63.1'), single_head_high=dict(single=True, alpha='6310'),
+             single_head=dict(single=True, alpha='631'),
              single_first=dict(single=True, unread_copy=True, alpha='631'), single_skip=dict(single=True, pass_on=True, unread_copy=True, alpha='631')).get(c, {})
+    if varied: k['alpha'] = None
     if group == 'signs': k.setdefault('biases', 'kept')
     if group in ('fixes', 'single'): k['loss'] = True
     return tiny(ax, color, **k)
@@ -153,3 +165,4 @@ def legend(ax, group, color, unit):
         row(lambda x, yy: (_line(ax, (x - .5, yy), (x + .4, yy), color, 1.5, r0=0, r1=.1), circle(.1, fc=color, ec='none')(x + .4, yy)), 'Value passed on')
     if group == 'signs': row(lambda x, yy: text(x, yy, '\u2212 +', color=color, weight='bold', ha='center'), 'Forced sign')
     row(lambda x, yy: _cross(ax, (x, yy), color), 'Removed', .2)
+    if group == 'single': row(lambda x, yy: text(x, yy, '\u03b1', color=color, size=13, weight='bold', ha='center'), 'Varied loss coefficient', .2)
