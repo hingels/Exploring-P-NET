@@ -147,8 +147,21 @@ svg.arch { position: relative; z-index: 1; }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding-block: 2px; margin: 4px 0 !important; }
 .eqs { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
 .where { font-size: .84rem; color: var(--muted); }
-.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* subsections: collapsed by default; a collapsed one says how many errata it holds */
+details.sub { border-top: 1px solid var(--line); padding-top: 10px; }
+.sub-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 12px; }
+.card .sub-body { gap: 8px; padding-top: 8px; }
+:is(details.sub, details.card) > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-block: 4px; cursor: pointer; list-style: none; border-radius: 4px; }
+:is(details.sub, details.card) > summary::-webkit-details-marker { display: none; }
+:is(details.sub, details.card) > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+:is(details.sub, details.card)[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+:is(details.sub, details.card) > summary:hover :is(h3) { color: var(--accent); }
+:is(details.sub, details.card) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+summary .sub-h { margin: 0; }
+.err-count { color: var(--err); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+details[open] > summary .err-count { display: none; }
+.details { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; min-width: 0; }
 .card h3 { margin: 0; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; }
 .card p { font-size: .88rem; }
 .idx table { width: auto; min-width: 0; }
@@ -171,7 +184,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
 .head-fig { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
 .head-fig svg { width: 100%; min-width: 600px; max-width: 900px; height: auto; display: block; margin: 0 auto; color: var(--ink); }
 .head-fig svg text { font-family: var(--f-mono); }
-/* errata: the only use of --err (magenta) on the page */
+/* errata: with the counts beside collapsed subsections, the only use of --err (magenta) on the page */
 .erratum { font-size: .88rem; border: 1px solid var(--err); border-left-width: 5px; border-radius: 6px; padding: 9px 12px; background: color-mix(in oklab, var(--err) 7%, var(--panel)); }
 .erratum .err-tag { display: block; margin-bottom: 2px; color: var(--err); font-weight: 600; }
 .flag { font-size: .82rem; color: var(--dead); border-left: 3px solid var(--dead); padding-left: 8px; }
@@ -255,7 +268,9 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     </div>
     <p class="note">Model total: 58,701 + 12,308 = <span class="mono">71,009</span> parameters. Activations are tanh. The configured dropout, 0.5 after h0 and 0.1 after h1–h4, is never applied (<a href="#err-dropout">Erratum 4</a>). Genes with no Reactome annotation get no extra "unknown" node (<span class="mono">add_unk_genes = False</span>). Reactome nodes that sit fewer than five levels deep are padded with copies of themselves so every branch reaches h1. That is why one pathway name can appear in several layers.</p>
 
-    <h3 class="sub-h" id="side-heads">Side heads</h3>
+    <details class="sub">
+      <summary><h3 class="sub-h" id="side-heads">Side heads</h3></summary>
+      <div class="sub-body">
     <p class="note">Each side head is <strong>one neuron</strong>. It reads every node of one layer, with one weight per node and a bias, and squashes the sum with a sigmoid into a probability that the tumor is metastatic. The \(m^{\text{th}}\) head, \(o_m\), reads layer \(\mathbf{h}_{m-1}\):</p>
     <div class="eqs">
       \[ o_m \;=\; \sigma(z_m), \qquad z_m \;=\; \mathbf{v}_m^{\top}\mathbf{h}_{m-1} + c_m \;=\; \sum_{i_{m-1}=1}^{N_{m-1}} (\mathbf{v}_m)_{i_{m-1}}\,(\mathbf{h}_{m-1})_{i_{m-1}} \;+\; c_m, \qquad \sigma(z_m) = \frac{1}{1+e^{-z_m}}, \qquad \mathbf{v}_m \in \mathbb{R}^{N_{m-1}},\; c_m \in \mathbb{R} \]
@@ -264,7 +279,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     <div class="scroll">
     <table>
       <thead><tr>
-        <th>Head \(o_m\)</th><th>Reads \(\mathbf{h}_{m-1}\)</th><th class="n">Input dim \(N_{m-1}\)</th><th class="n">Output dim</th><th class="n">Weights \(\mathbf{v}_m\)</th><th class="n">Bias \(c_m\)</th><th>Connections</th><th class="n">L2 \(\mu_m\)</th><th class="n">Loss weight \(\alpha_m\)</th><th class="n">Trained \(c_m\)</th>
+        <th>Head \(o_m\)</th><th>Reads \(\mathbf{h}_{m-1}\)</th><th class="n">Input dim \(N_{m-1}\)</th><th class="n">Output dim</th><th class="n">Weights \(\mathbf{v}_m\)</th><th class="n">Bias \(c_m\)</th><th>Connections</th><th class="n">L2 \(\mu_m\)</th><th class="n">Loss coefficient \(\alpha_m\)</th><th class="n">Trained \(c_m\)</th>
       </tr></thead>
       <tbody id="head-body"></tbody>
     </table>
@@ -275,8 +290,12 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     </figure>
 
     <div class="erratum" role="note"><span class="err-tag">Erratum 7: two layers that do nothing (not fixed)</span>The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>) and a dropout layer after h5. Nothing connects either one to the model's outputs, so they are not part of the network.</div>
+      </div>
+    </details>
 
-    <h3 class="sub-h" id="reg-h"><span class="lam">L2</span> Regularization</h3>
+    <details class="sub">
+      <summary><h3 class="sub-h" id="reg-h"><span class="lam">L2</span> Regularization</h3></summary>
+      <div class="sub-body">
     <div class="scroll">
     <table>
       <thead><tr>
@@ -290,12 +309,20 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       \[ \Omega \;=\; \underbrace{\lambda \sum_{l=0}^{5} \big\lVert W_l \big\rVert^2}_{\text{layers},\ \lambda = 0.001} \;+\; \underbrace{\sum_{m=1}^{6} \mu_m \big\lVert \mathbf{v}_m \big\rVert^2}_{\text{heads},\ \mu_1 = 0.005,\ \mu_{2..6} = 0.01} \qquad\qquad \tilde{\mathbf{h}}_l = \frac{\mathbf{d}_l \odot \mathbf{h}_l}{1 - \rho_l}, \quad (\mathbf{d}_l)_{i_l} \sim \text{Bernoulli}(1 - \rho_l) \]
       <p class="where">\(\lVert W_l\rVert^2\) sums the squares of the weights the mask keeps in the \(l^{\text{th}}\) layer, and \(\lVert\mathbf{v}_m\rVert^2\) those of the \(m^{\text{th}}\) head; biases are not included. The right-hand equation is what dropout would do during training if it were applied: zero each node \(i_l\) of layer \(l\) with probability \(\rho_l\) (0.5 for h0, 0.1 for h1–h4) and scale the survivors up so the expected value is unchanged. The code never applies it (<a href="#err-dropout">Erratum 4</a>), so \(\tilde{\mathbf{h}}_l = \mathbf{h}_l\) in training as well as in prediction.</p>
     </div>
-    <p class="note">Keras adds Ω to the training loss: \(\lambda\lVert W_l\rVert^2\) for the \(l^{\text{th}}\) layer's weight matrix and \(\mu_m\lVert\mathbf{v}_m\rVert^2\) for the \(m^{\text{th}}\) head's weights. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. With dropout off, this penalty and the mask are the model's only regularization.</p>
+    <p class="note">Keras adds Ω to the training loss: \(\lambda\lVert W_l\rVert^2\) for the \(l^{\text{th}}\) layer's weight matrix and \(\mu_m\lVert\mathbf{v}_m\rVert^2\) for the \(m^{\text{th}}\) head's weights. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies scaled by 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. With dropout off, this penalty and the mask are the model's only regularization.</p>
     <div class="erratum" id="err-dropout" role="note"><span class="err-tag">Erratum 4: dropout is never applied (fix available, off by default)</span>The configuration asks for dropout of 0.5 after h0 and 0.1 after h1–h4. It also sets <span class="mono">dropout_testing: False</span>, meaning “no dropout at prediction time”, but <span class="mono">get_pnet</span> passes that value to Keras as <span class="mono">training=False</span>, which turns dropout off during training too. In a check on the real model, the dropout layers changed no values in training mode. Training with <span class="mono">train/run_me.py --fix-dropout</span> applies dropout during training only. Over 20 trainings with and without it, the fix raised the average AUC on the 102 test samples from 0.938 to 0.948 but lowered it on the 102 validation samples from 0.927 to 0.919, so it shows no clear gain on new samples. The AUC on the training samples fell from 0.994 to 0.973, so the model fits its training data less closely. These trainings used a faster reimplementation of the code.</div>
     <div class="erratum" role="note"><span class="err-tag">Erratum 8: a single dropout value becomes the wrong rate (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate. Keras would then apply no dropout, even with the fix for Erratum 4 above. Every P-NET configuration in the repository passes a list.</div>
+      </div>
+    </details>
+
+    <details class="sub">
+      <summary><h3 class="sub-h">Missing connections</h3></summary>
+      <div class="sub-body">
     <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias. With the construction bug below (Erratum 1) fixed, 4,440 genes lack an edge into h1 and every h2 node has an input.</p>
     <p class="note">The pathway layers keep 1,917 of the 2,245 human pathway-to-pathway relations in the Reactome release the model was built from (June–September 2018). 300 are lost because a pathway sits deeper than five levels, 17 because the child is at the same level as its parent or above it, and 11 because of the construction bug described next (Erratum 1).</p>
     <div class="erratum" role="note"><span class="err-tag">Erratum 1: pathways left out of the network (fix available, off by default)</span>When a pathway's only children sit at its own level or above, the construction code drops it or gives it no inputs. This loses 11 relations, removes 10 pathways entirely and causes the 4 h2 nodes with no input. Training with <span class="mono">train/run_me.py --fix-terminal-pathways</span> fixes it. The fixed network keeps 1,928 relations and is the one shown in the map below.</div>
+      </div>
+    </details>
   </section>
 
   <section id="training">
@@ -312,39 +339,50 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       <p class="where"><strong>How P-NET keeps the masked-out entries at 0.</strong> It never stores a full \(W_l\). Each masked layer's only trainable variable is a flat vector of the kept weights, one per edge (15,651 for \(W_1\), not \(1{,}387 \times 9{,}229\)), and every forward pass writes them into a full-size matrix with zeros elsewhere (<span class="mono">tf.scatter_nd</span> in <span class="mono">SparseTF</span>; the gene layer's <span class="mono">Diagonal</span> stores its 27,687 weights the same way). The zeros are rebuilt on each pass rather than stored, so the optimizer has nothing there to update, and gradients reach only the kept weights. A full trainable matrix would not stay masked on its own: the gradient at a zero entry, \(\sum_k (\boldsymbol{\delta}_l[k])_{p_l}(\mathbf{h}_{l-1}[k])_{i_{l-1}}\), is generally not zero, so the first update would fill it in, and only multiplying by \(M_l\) on every pass would keep it out.</p>
     </div>
 
-    <h3 class="sub-h">Loss</h3>
+    <details class="sub">
+      <summary><h3 class="sub-h">Loss</h3></summary>
+      <div class="sub-body">
     <div class="eqs">
       \[ \mathcal{L} \;=\; \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \Big[ -y[k] \log o_m[k] - (1 - y[k]) \log\big(1 - o_m[k]\big) \Big] \;+\; \Omega, \qquad \boldsymbol{\alpha} = (2, 7, 20, 54, 148, 400) \]
       <p class="where">Each head gets its own binary cross-entropy against the same label \(y\) (1 = metastatic), averaged over the \(B = 50\) samples \(k\) of a batch: \(y[k]\) is sample \(k\)'s label and \(o_m[k]\) the \(m^{\text{th}}\) head's output for it. The \(m^{\text{th}}\) head's loss coefficient \(\alpha_m\) grows roughly as \(e^m\), so the deepest head, o6, carries 400 of the 631 total (63%). The shallow heads mostly add extra training signal to the lower layers. \(\Omega\) is the L2 penalty from the regularization section. Our retraining's loss at epoch 300 breaks down like this (each bar is α × that head's cross-entropy; the parts sum to the logged 59.90):</p>
       <div class="bars" id="loss-bars"></div>
     </div>
+      </div>
+    </details>
 
     <div class="details">
-      <div class="card">
-        <h3>Learning-rate schedule</h3>
+      <details class="card">
+        <summary><h3>Learning-rate schedule</h3></summary>
+        <div class="sub-body">
         \[ \eta_e = 10^{-3} \cdot 0.25^{\lfloor e/50 \rfloor}, \qquad e = 1, \dots, 300 \]
         <p>\(\eta_e\) is the learning rate in epoch \(e\). Adam (β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁷) starts at 0.001, and the rate drops fourfold every 50 epochs. After epoch 200 it is below 1/250 of the start, so most of the learning happens early. The steps below match the rates in our training log (bar length on a log scale):</p>
         <div class="bars" id="lr-bars"></div>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <h3>Class weights: computed, then ignored</h3>
+      <details class="card">
+        <summary><h3>Class weights: computed, then ignored</h3></summary>
+        <div class="sub-body">
         \[ \kappa_y = \frac{N}{2\,N_y}, \qquad \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \]
         <p>\(\kappa_y\) is the weight for class \(y\) (0 = primary, 1 = metastatic), and \(N_y\) is the number of training samples in that class, out of \(N = 807\). The training set has 541 primary and 266 metastatic tumors. The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes the values above and passes them to Keras.</p>
         <div class="erratum" role="note"><span class="err-tag">Erratum 2: class weights have no effect (fix available, off by default)</span>For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The loss above is therefore unweighted, as written. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5). Training with <span class="mono">train/run_me.py --fix-class-weights</span> applies the weights to all six outputs.</div>
         <p><strong>Where the fix applies them.</strong> Only in training, and only in the loss. In every training step, each sample's term in every head's loss is multiplied by the weight of its class:</p>
         \[ \mathcal{L} \;=\; \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \kappa_{y[k]}\, \ell_m[k] \;+\; \Omega \]
         <p>\(\ell_m[k]\) is the bracketed cross-entropy in the loss above. Every head's term gets the same factor \(\kappa_{y[k]}\), so the class weights don't weight the heads against each other, and the loss coefficients \(\alpha_m\) are unchanged. They change which weights training finds, but not how the network predicts: \(\hat{y}\) is still the plain mean of the six heads. The validation and test scores, the validation loss Keras reports, and the decision threshold are all unweighted.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <h3>Decision threshold</h3>
+      <details class="card">
+        <summary><h3>Decision threshold</h3></summary>
+        <div class="sub-body">
         \[ \theta^{*} = \operatorname*{arg\,max}_{\theta \,\in\, \{0.10,\, 0.11,\, \dots,\, 0.89\}} \; F_1\big(\mathbf{y}_{\text{train}},\; [\hat{\mathbf{y}}_{\text{train}} > \theta]\big) \]
         <p>After training, the code predicts the 807 training samples, tries thresholds from 0.10 to 0.89 in steps of 0.01, and keeps the one with the best F1 score. In our retraining that was <strong>0.35</strong>, not 0.5. It then labels a held-out tumor metastatic when \(\hat{y} \ge \theta^{*}\). Accuracy, precision, recall and F1 depend on this threshold. AUC and AUPRC do not, because they use the scores \(\hat{y}\) directly.</p>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <h3>Training setup and initialization</h3>
+      <details class="card">
+        <summary><h3>Training setup and initialization</h3></summary>
+        <div class="sub-body">
         <table>
           <tbody>
             <tr><td>Samples</td><td>807 train · 102 validation · 102 test, from the repository's fixed split files</td></tr>
@@ -367,10 +405,12 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         </div>
         <div class="erratum" role="note"><span class="err-tag">Erratum 3: initial weights have the wrong range (fix available, off by default)</span>LeCun's formula expects the number of inputs to each node, not the square root of the layer's total number of weights. Most weights therefore start too small: h0 starts within ±0.134, where three inputs per gene node would give ±1.0. The weights into the largest pathways start too large, such as those into h1 pathways with more than 125 genes. Training with <span class="mono">train/run_me.py --fix-initial-weights</span> uses each node's own number of inputs.</div>
         <div class="erratum" role="note"><span class="err-tag">Erratum 5: “test” metrics include the validation set (fix available, off by default)</span>With <span class="mono">eval_dataset: 'test'</span>, the code joins the 102 test and 102 validation samples and scores all 204 together. Validation samples are not used to fit the weights or choose the threshold. Running <span class="mono">train/run_me.py --fix-test-metrics</span> scores the 102 test samples alone.</div>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <h3>Input sparsity</h3>
+      <details class="card">
+        <summary><h3>Input sparsity</h3></summary>
+        <div class="sub-body">
         \[ x_{i_0,t} \in \{0, 1\}, \qquad \frac{\partial \mathcal{L}}{\partial w_{i_0,t}} = \sum_{k} \frac{\partial \mathcal{L}}{\partial (\boldsymbol{\zeta}_0[k])_{i_0}}\,x_{i_0,t}[k] + 2\lambda\, w_{i_0,t} \]
         <p>\(x_{i_0,t}\) is gene \(i_0\)'s input of data type \(t\), and \(w_{i_0,t}\) its weight. The sum runs over the training samples \(k\), and \((\boldsymbol{\zeta}_0[k])_{i_0}\) is gene node \(i_0\)'s pre-activation for sample \(k\). Every input is binary, and very few are 1. Copy-number inputs mark only deep deletions and high-level amplifications (<span class="mono">cnv_levels = 3</span>). When an input is 0 in every training sample, the first term vanishes and only the L2 term moves its weight, toward zero. That holds for 31% of the inputs, marked under the inputs column in the diagram above.</p>
         <div class="scroll">
@@ -384,15 +424,18 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
           <tfoot><tr><td>All</td><td class="n">27,687</td><td class="n">8,595</td><td class="n">195.6</td><td class="n">0.71%</td></tr></tfoot>
         </table>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <h3>Feature importance: DeepLIFT</h3>
+      <details class="card">
+        <summary><h3>Feature importance: DeepLIFT</h3></summary>
+        <div class="sub-body">
         \[ \begin{gathered} \sum_{i_l} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_6}(\mathbf{x}) = o_6(\mathbf{x}) - o_6(\mathbf{x}^{\text{ref}}), \qquad \mathbf{x}^{\text{ref}} = \mathbf{0} \\ s_{i_l} = \sum_{k \,\in\, \text{train}} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_6}(\mathbf{x}[k]) \end{gathered} \]
         <p>After training, DeepLIFT splits each sample's output change, from the reference input with no events (\(\mathbf{x}^{\text{ref}} = \mathbf{0}\)) to the actual input, among the nodes \(i_l\) of layer \(l\). tanh and sigmoid pass on Δoutput / Δinput (the rescale rule) rather than their gradient. The explained output is head o6, not the averaged prediction \(\hat{y}\). Node \(i_l\)'s score \(s_{i_l}\) is the signed sum over the 807 training samples \(k\), and is computed for the inputs and for every layer h0–h5. These scores are the gene and pathway rankings in the paper. Top genes (h0), from the paper's model:</p>
         <div class="bars" id="dl-bars"></div>
         <p class="note">Our retraining ranks the same top four with nearly the same scores: AR 58.30, TP53 20.61, PTEN 12.87, RB1 3.07.</p>
-      </div>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -1798,5 +1841,15 @@ if (document.fonts) document.fonts.ready.then(() => { labelCache.clear(); draw()
 })();
 </script>
 <!-- equations: MathJax typesets the inline and display TeX blocks once the page is drawn -->
+<script>
+// Collapsed subsections: count their errata, and open the one a link on the page points into.
+document.querySelectorAll('details.sub, details.card').forEach(d => {
+  const n = d.querySelectorAll('.erratum').length; if (!n) return;
+  const c = document.createElement('span'); c.className = 'err-count'; c.textContent = n + (n === 1 ? ' erratum' : ' errata'); d.querySelector('summary').append(c);
+});
+function reveal(hash) { let e = hash.length > 1 && document.getElementById(hash.slice(1)); for (; e; e = e.parentElement) if (e.localName === 'details') e.open = true; }
+document.addEventListener('click', ev => { const a = ev.target.closest('a'), h = a && a.getAttribute('href'); if (h && h[0] === '#') reveal(h); }, true);
+addEventListener('hashchange', () => reveal(location.hash)); reveal(location.hash);
+</script>
 <script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' } };</script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
