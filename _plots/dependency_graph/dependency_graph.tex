@@ -20,6 +20,7 @@
   hot/.style={e,draw=route,line width=1.6pt},
   hotreg/.style={e,draw=reg,line width=1.6pt},
   ix/.style={font=\scriptsize,text=black!50,inner sep=1pt},  % a node's index letters (page 1)
+  ctx/.style={var,minimum size=9mm,inner sep=0pt,font=\footnotesize},  % the other heads (page 1), smaller
   lead/.style={draw=black!55,line width=.6pt,dash pattern=on .4pt off 1.6pt,line cap=round},  % from a set-off label to its edge
 }
 \begin{document}
@@ -40,11 +41,28 @@
   \node[par] (c) at (9.2,2.6) {$c_{l+1}$};
   \node[var] (z) at (6.4,2.6) {$z_{l+1}$};
   \node[var] (o) at (6.4,4.6) {$o_{l+1}$};
-  \node[top] (L) at (9.6,6.6) {$\mathcal L$};
-  \node[dat] (y) at (7.2,7.4) {$y$};
+  \node[top] (L) at (6.4,7.6) {$\mathcal L$};
+  \node[dat] (y) at (4.2,8.4) {$y$};
+  % the other heads: o_l above h_{l-1} and o_{l+2} above h_{l+1}, as head m reads h_{m-1}; then o_1 and o_{n_layers}
+  \node[ctx] (o1) at (-2.6,4.6) {$o_1$};
+  \node[font=\small,text=black!60] at (-1.3,4.6) {$\cdots$};
+  \node[ctx] (ol) at (0,4.6) {$o_l$};
+  \node[ctx] (ol2) at (12.8,4.6) {$o_{l+2}$};
+  \node[font=\small,text=black!60] at (14.1,4.6) {$\cdots$};
+  \node[ctx] (on) at (15.4,4.6) {\scalebox{.72}{$o_{n_\text{layers}}$}};  % scaled down, to fit the same circle
+  \foreach \n in {o1,ol,ol2,on} {
+    \node[font=\small,text=black!60] (\n d) at ($(\n)+(0,-1.2)$) {$\vdots$};
+    \draw[e,draw=black!40] (\n d) -- (\n);
+    \draw[e,draw=black!40] (\n) -- (L);
+  }
+  % h_{l-1} and h_{l+1} feed their own heads, like h_l
+  \node[font=\small,text=black!60] (hmd) at (0,1.6) {$\vdots$};
+  \node[font=\small,text=black!60] (h2d) at (12.8,1.6) {$\vdots$};
+  \draw[e,draw=black!40] (hm) -- (hmd);
+  \draw[e,draw=black!40] (h2) -- (h2d);
   \node[var] (Om) at (6.4,-4.6) {$\Omega$};
   \node[font=\small,text=black!60] (below) at (-2.4,0) {$\cdots$};
-  \node[font=\small,text=black!60,align=center] (above) at (15.4,1.9) {later layers\\and heads};
+  \node[font=\small,text=black!60] (after) at (15.2,0) {$\cdots$};
   % index tags, placed clear of each node's edges
   \node[ix,anchor=north west] at (hm.south east) {$i_{l-1}$};
   \node[ix,anchor=north west] at ($(zeta.east)+(.03,-.05)$) {$j_l$};
@@ -57,7 +75,7 @@
   \node[ix,anchor=north] at (b2.south) {$p_{l+1}$};
   \node[ix,anchor=north west] at ($(v.east)+(.05,0)$) {$i_l$};
 
-  \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\boldsymbol{\zeta}_{l-1}$, \dots} (hm);
+  \draw[e,draw=black!40] (below) -- (hm);
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
   \draw[e] (W) -- node[lab,pos=.45,left=1pt,fill=none]{$[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$} (zeta);
   \draw[e] (b) -- node[lab,pos=.45,right=1pt,fill=none]{$[j_l{=}p_l]$} (zeta);
@@ -71,24 +89,24 @@
   \draw[e] (zeta2) -- coordinate[pos=.3] (lz2) (h2);
   \node[lab,fill=none] (Lz2) at ($(zeta2)!.5!(h2)+(-.5,1.15)$) {$[i_{l+1}{=}j_{l+1}]\,\bigl(1-(\mathbf h_{l+1})_{i_{l+1}}^{2}\bigr)$};
   \draw[lead] (lz2) -- (Lz2.south);
-  \draw[e,draw=black!40] (h2) -- (above);
-  \draw[e,draw=black!40] (above) |- node[lab,pos=.75,fill=none,text=black!55]{\dots} (L);
+  \draw[e,draw=black!40] (h2) -- (after);
   \draw[e] (h) -- node[lab]{$(\mathbf v_{l+1})_{i_l}$} (z);
   \draw[e] (v) -- node[lab]{$(\mathbf h_l)_{i_l}$} (z);
   \draw[e] (c) -- node[lab]{$1$} (z);
   \draw[e] (z) -- node[lab]{$(1-o_{l+1})\,o_{l+1}$} (o);
-  \draw[e] (o) -- node[lab,above left=-1pt,pos=.5]{$\dfrac{\alpha_{l+1}}{B}\,\dfrac{o_{l+1}-y}{(1-o_{l+1})\,o_{l+1}}$} (L);
+  \draw[e] (o) -- node[lab,pos=.5]{$\dfrac{\alpha_{l+1}}{B}\,\dfrac{o_{l+1}-y}{(1-o_{l+1})\,o_{l+1}}$} (L);
   \draw[e,draw=black!35,dashed] (y) -- (L);
   \draw[e] (W.south) -- node[lab,pos=.5]{$2\lambda\,(W_l)_{p_l\,i_{l-1}}$} (Om);
   \draw[e] (W2.south) -- node[lab,pos=.5]{$2\lambda\,(W_{l+1})_{p_{l+1}\,i_l}$} (Om);
   \draw[e] (v.west) -- ++(-6.8,0) |- node[lab,pos=.75]{$2\mu_{l+1}(\mathbf v_{l+1})_{i_l}$} (Om.west);
-  \draw[e] (Om.east) -- (17,-4.6) -- node[lab,pos=.5]{$1$} (17,-4.6) |- (17,8.4) -| (L.north);
+  \draw[e] (Om.east) -- (17,-4.6) -- node[lab,pos=.5]{$1$} (17,-4.6) |- (17,9.4) -| (L.north);
 
   % key
-  \node[align=left,anchor=north west,font=\small,text width=20.6cm] at (-2.8,-5.9) {%
-    \tikz\node[var,minimum size=4mm]{}; differs for each sample $k$ (write $\boldsymbol{\zeta}_l[k]$, \dots) \quad
-    \tikz\node[par,minimum size=4mm]{}; shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
-    \tikz\node[dat,minimum size=4mm]{}; data\\[4pt]
+  \node[anchor=north west,font=\small] at (-2.8,-5.75) {%
+    \tikz[baseline=-.6ex]\node[var,minimum size=4mm,anchor=center]{}; Differs for each sample $k$ (write $\boldsymbol{\zeta}_l[k]$, \dots) \quad
+    \tikz[baseline=-.6ex]\node[par,minimum size=4mm,anchor=center]{}; Shared by the whole batch, so its gradient sums over $k=1,\dots,B$ \quad
+    \tikz[baseline=-.6ex]\node[dat,minimum size=4mm,anchor=center]{}; Data};
+  \node[align=left,anchor=north west,font=\small,text width=20.6cm] at (-2.8,-6.55) {%
     \textbf{Reading the graph.} An arrow $p\to q$ means $q$ is computed from $p$; its label is $\partial q/\partial p$. Layers run $l=0,\dots,n_\text{layers}-1$, and head $m=l+1$ reads $\mathbf h_l$, so heads run $m=1,\dots,n_\text{layers}$.
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
@@ -215,16 +233,15 @@
   \else
     \pgfmathtruncatemacro\n{6-#1} \pgfmathtruncatemacro\u{#1+1} \pgfmathtruncatemacro\v{#1+2}
     \ifnum#1=5
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$.};
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
     \else
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\boldsymbol{\delta}_{\u}$: its own head, plus everything above it, already collected in $\boldsymbol{\delta}_{\u}$.};
+      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\boldsymbol{\delta}_{\u}$: its own head, plus everything above it, already collected in $\boldsymbol{\delta}_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
     \fi
     \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
-      \tikz\node[b-cur,minimum size=4mm]{}; computed in this step\quad
-      \tikz\node[b-done,minimum size=4mm]{}; computed in earlier steps\quad
-      \tikz\node[b-fut,minimum size=4mm]{}; not yet computed\quad
-      \tikz\node[var,minimum size=4mm]{}; known after the forward pass.\quad
-      Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
+      \tikz[baseline=-.6ex]\node[b-cur,minimum size=4mm,anchor=center]{}; Computed in this step\quad
+      \tikz[baseline=-.6ex]\node[b-done,minimum size=4mm,anchor=center]{}; Computed in earlier steps\quad
+      \tikz[baseline=-.6ex]\node[b-fut,minimum size=4mm,anchor=center]{}; Not yet computed\quad
+      \tikz[baseline=-.6ex]\node[var,minimum size=4mm,anchor=center]{}; Known after the forward pass};
   \fi
 \end{tikzpicture}}
 \backward{-1}
