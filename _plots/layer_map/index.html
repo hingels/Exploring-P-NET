@@ -108,7 +108,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 /* architecture figure: the magnified gene inset sits above the diagram on one stage, so the two scroll and scale together.
    Text inside the inset is sized in container units (cqi) so it shrinks with the drawings. */
 .stage { position: relative; min-width: 760px; container-type: inline-size; display: flex; flex-direction: column; gap: 30px; }
-.inset { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1.3cqi 1.5cqi; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1cqi 2.4cqi; align-items: start; }
+.inset { position: relative; background: var(--panel); border-radius: 8px; padding: 1.3cqi 1.5cqi; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1cqi 2.4cqi; align-items: start; }
 .inset-h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 1.2cqi; }
 .inset-h .eyebrow { font-size: clamp(8px, .95cqi, 12px); }
 .inset h3 { margin: 0; font-family: var(--f-display); font-size: clamp(12px, 1.6cqi, 19px); font-weight: 600; }
@@ -119,6 +119,9 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .inset .note { font-size: clamp(8.5px, 1.1cqi, 13.5px); max-width: none; }
 .inset .lam { font-size: .8em; line-height: 1.25em; min-width: 1em; padding: 0 .2em; }
 .inset .drop-key { height: 1em; }
+/* the panel's border, dashed like the magnifier lines that run to it (CSS dashes can't be sized, so it's an SVG rect) */
+.inset-border { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.inset-border rect { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
 .callout { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
 /* the magnifier's lines pass behind the diagram, and the column labels' halos break them around the text */
 svg.arch { position: relative; z-index: 1; }
@@ -200,6 +203,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       <div class="scroll" id="arch-scroll">
       <div class="stage" id="arch-stage">
       <aside class="inset" aria-labelledby="inset-h">
+        <svg class="inset-border" aria-hidden="true"><rect width="100%" height="100%" rx="8"/></svg>
         <div class="inset-h">
           <div class="eyebrow">Magnified · gene node 1 of 9,229</div>
           <h3 id="inset-h">RNF14</h3>
@@ -890,16 +894,29 @@ add(gm, 'rect', { x: KX, y: KY, width: KW, height: 9, rx: 2, fill: 'url(#divkey)
 [['−1', 0], ['0', 0.5], ['+1', 1]].forEach(([t, f]) => add(gm, 'text', { x: KX + KW * f, y: KY + 22, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'var(--muted)' }, t));
 add(gm, 'text', { x: KX - 8, y: KY + 8, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'activation');
 
-// ---------- the magnifier: dashed lines from the marked gene in the diagram to the inset ----------
-// the inset and the diagram share one stage, so these lines scroll and scale with both
+// ---------- the magnifier: one dashed line from the marked gene in the diagram up to the inset ----------
+// the inset and the diagram share one stage, so the line scrolls and scales with both.
+// It runs between the columns of layers -1 and 0, through the widest gap that no text crosses.
 const stage = document.getElementById('arch-stage'), callout = document.getElementById('callout'), inset = stage.querySelector('.inset');
 function drawCallout() {
   callout.textContent = '';
-  // from the top corners of the dashed box to the panel's bottom edge, under the magnified gene drawing
-  const g = stage.getBoundingClientRect(), f = focus.getBoundingClientRect(), ib = inset.getBoundingClientRect(), gb = gs.getBoundingClientRect();
-  const X = x => x - g.left, Y = y => y - g.top;
-  const pairs = [[X(f.left), Y(f.top), X(gb.left), Y(ib.bottom)], [X(f.right), Y(f.top), X(gb.right), Y(ib.bottom)]];
-  for (const [x1, y1, x2, y2] of pairs) callout.appendChild(el('line', { x1, y1, x2, y2, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
+  const g = stage.getBoundingClientRect(), f = focus.getBoundingClientRect(), ib = inset.getBoundingClientRect();
+  const top = ib.bottom, bot = f.top;
+  // every piece of text between the panel and the dashed box: text nodes, plus typeset math (MathJax draws its glyphs with CSS)
+  const rects = [], walk = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT), r = document.createRange();
+  for (let t; (t = walk.nextNode());) {
+    if (!t.textContent.trim() || inset.contains(t) || t.parentElement.closest('mjx-container')) continue;
+    r.selectNodeContents(t); rects.push(...r.getClientRects());
+  }
+  stage.querySelectorAll('mjx-container').forEach(m => { if (!inset.contains(m)) rects.push(m.getBoundingClientRect()); });
+  const blocks = rects.filter(q => q.width && q.bottom > top && q.top < bot && q.right > f.left && q.left < f.right)
+    .map(q => [q.left - 3, q.right + 3]).sort((p, q) => p[0] - q[0]);
+  // the widest stretch of the box's width that none of them covers
+  let best = [f.left, f.left], at = f.left;
+  for (const [a, b] of blocks) { if (a - at > best[1] - best[0]) best = [at, a]; at = Math.max(at, b); }
+  if (f.right - at > best[1] - best[0]) best = [at, f.right];
+  const x = (best[0] + best[1]) / 2 - g.left;
+  callout.appendChild(el('line', { x1: x, y1: bot - g.top, x2: x, y2: top - g.top, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
 }
 new ResizeObserver(drawCallout).observe(stage);
 if (document.fonts) document.fonts.ready.then(drawCallout);
