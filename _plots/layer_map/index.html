@@ -119,7 +119,10 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .inset .note { font-size: clamp(8.5px, 1.1cqi, 13.5px); max-width: none; }
 .inset .lam { font-size: .8em; line-height: 1.25em; min-width: 1em; padding: 0 .2em; }
 .inset .drop-key { height: 1em; }
-.callout { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.callout { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+/* the magnifier's lines pass behind the diagram, and the column labels' halos break them around the text */
+svg.arch { position: relative; z-index: 1; }
+#arch-cols text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 .sub-h { margin: 6px 0 0; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .lam { display: inline-block; min-width: 13px; padding: 0 3px; border-radius: 3px; background: var(--reg); color: var(--panel); font-family: var(--f-mono); font-size: .72rem; line-height: 15px; text-align: center; }
 .drop-key { display: inline-block; width: 0; height: 13px; border-left: 2px dashed var(--reg); margin: 0 4px -2px; opacity: .6; }
@@ -127,7 +130,7 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .arch-fig { position: relative; }
 .part { cursor: pointer; pointer-events: all; outline: none; }
 .part:is(:hover, :focus-visible, .on) > .shape { stroke: var(--ink); stroke-width: 2; }
-#arch-reg { pointer-events: none; }
+#arch-reg, #arch-blabels { pointer-events: none; }
 .code-tip { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(480px, 100%); background: color-mix(in srgb, var(--panel) 84%, transparent); pointer-events: none; color: var(--ink); border: 1px solid var(--muted); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: .82rem; line-height: 1.4; }
 .code-tip.pinned { background: color-mix(in srgb, var(--panel) 95%, transparent); pointer-events: auto; }
 .code-tip h3 { margin: 0 0 6px; font-family: var(--f-display); font-size: 1rem; font-weight: 600; }
@@ -194,13 +197,15 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
           <svg id="gene-svg" viewBox="0 0 380 196" role="img" aria-label="RNF14's three inputs are multiplied by their weights 0.143 (mutation), 0.513 (deep deletion) and -0.206 (amplification), summed with the bias 0.0018, and passed through tanh. The result goes to one h1 pathway and to head o1. Dropout of 0.5 is configured on the way to h1 but never applied."></svg>
         </div>
         <svg id="gene-mats" viewBox="0 0 380 300" role="img" aria-label="Every combination of RNF14's three binary inputs with the activation it produces and the number of samples that have it. See the table in the figure description for the values."></svg>
-        <p class="note">Each weight costs <span class="lam">λ</span> \(0.001\,w^2\) in the training loss; the bias costs nothing. The node feeds one h1 pathway (<em>Antigen processing: Ubiquitination &amp; Proteasome degradation</em>) and head o1 (weight −0.071). The configured dropout <span class="drop-key"></span> would zero its output for half the training samples on the way to h1, but it is never applied (<a href="#err-dropout">erratum</a>). Two rows can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
+        <p class="note">Each weight has coefficient \(\lambda = 0.001\) in the L2 penalty (Ω). The node feeds one h1 pathway (<em>Antigen processing: Ubiquitination &amp; Proteasome degradation</em>) and head o1 (weight −0.071). The configured dropout <span class="drop-key"></span> would zero its output for half the training samples on the way to h1, but it is never applied (<a href="#err-dropout">erratum</a>). Two rows can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
       </aside>
-      <svg class="arch" viewBox="0 0 1120 440" role="group" aria-label="P-NET architecture: 27,687 inputs feed 9,229 gene nodes three at a time, then pathway layers of 1,387, 1,066, 447, 147 and 26 nodes joined by 15,651, 1,396, 1,070, 447 and 148 masked edges. Each layer is also fully connected to its own side head, a single sigmoid neuron, and the six head outputs are averaged into the prediction.">
+      <svg class="arch" viewBox="0 0 1290 510" role="group" aria-label="P-NET architecture: 27,687 inputs feed 9,229 gene nodes three at a time, then pathway layers of 1,387, 1,066, 447, 147 and 26 nodes joined by 15,651, 1,396, 1,070, 447 and 148 masked edges. Each layer is also fully connected to its own side head, a single sigmoid neuron, and the six head outputs are averaged into the prediction.">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
         </defs>
         <g id="arch-bands"></g>
+        <g id="arch-hbands"></g>
+        <g id="arch-blabels"></g>
         <g id="arch-cols"></g>
         <g id="arch-heads"></g>
         <g id="arch-reg"></g>
@@ -209,7 +214,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       </div>
       </div>
       <div class="code-tip" id="code-tip" role="tooltip" hidden></div>
-      <figcaption>Bar heights are on a log scale (node count). Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">λ</span> is the L2 penalty on each weight matrix, and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">erratum</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. The fan of lines above each head stands for those n connections; there is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
+      <figcaption>Bar heights are on a log scale (node count). Above each bar are its node count and parameters: one weight per incoming edge plus one bias per node. Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">L2</span> marks the weights the L2 penalty Ω includes, followed by their coefficient (λ for the layers' masked weights, μ<sub>1</sub>–μ<sub>6</sub> for the heads' weights; see <a href="#reg-h">Regularization</a> below), and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output, drawn where the band enters the next layer. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">erratum</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. Each head sits one column to the right of the layer it reads, so its number matches the column above it: o1 reads h0 and sits under h1, and o6 reads h5 and sits one column past it. The translucent band from the layer to the head stands for its n connections. It is drawn like the masked bands, but nothing is masked: it is 100% dense. There is no hidden layer inside a head and no one-to-one wiring. The heads' losses are weighted α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
     </figure>
 
     <div class="scroll">
@@ -252,11 +257,11 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
 
     <div class="erratum" role="note"><span class="err-tag">Erratum: two layers that do nothing (not fixed)</span>The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>) and a dropout layer after h5. Nothing connects either one to the model's outputs, so they are not part of the network.</div>
 
-    <h3 class="sub-h"><span class="lam">λ</span> Regularization</h3>
+    <h3 class="sub-h" id="reg-h"><span class="lam">L2</span> Regularization</h3>
     <div class="scroll">
     <table>
       <thead><tr>
-        <th>Weights</th><th class="n">L2 λ</th><th class="n">Weights penalized</th><th class="n">Σw² after training</th><th class="n">Penalty λ·Σw²</th><th>Configured dropout on the layer's output (never applied)</th>
+        <th>Weights</th><th class="n">L2 coefficient</th><th class="n">Weights penalized</th><th class="n">Σw² after training</th><th class="n">Penalty (coefficient × Σw²)</th><th>Configured dropout on the layer's output (never applied)</th>
       </tr></thead>
       <tbody id="reg-body"></tbody>
       <tfoot><tr><td>Total</td><td></td><td class="n">58,701</td><td></td><td class="n">2.58</td><td></td></tr></tfoot>
@@ -266,7 +271,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       \[ \Omega \;=\; \underbrace{\lambda \sum_{\ell=0}^{5} \big\lVert \mathbf{W}_\ell \big\rVert^2}_{\text{layers},\ \lambda = 0.001} \;+\; \underbrace{\sum_{k=1}^{6} \mu_k \big\lVert \mathbf{v}_k \big\rVert^2}_{\text{heads},\ \mu_1 = 0.005,\ \mu_{2..6} = 0.01} \qquad\qquad \tilde{\mathbf{h}}_\ell = \frac{\mathbf{m}_\ell \odot \mathbf{h}_\ell}{1 - p_\ell}, \quad m_{\ell,j} \sim \text{Bernoulli}(1 - p_\ell) \]
       <p class="where">\(\lVert\mathbf{W}_\ell\rVert^2\) sums the squares of the weights the mask keeps; biases are not included. The right-hand equation is what dropout would do during training if it were applied: zero each node with probability \(p_\ell\) (0.5 for h0, 0.1 for h1–h4) and scale the survivors up so the expected value is unchanged. The code never applies it (<a href="#err-dropout">erratum</a>), so \(\tilde{\mathbf{h}}_\ell = \mathbf{h}_\ell\) in training as well as in prediction.</p>
     </div>
-    <p class="note">Keras adds λ·Σw² for every weight matrix to the training loss. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. With dropout off, this penalty and the mask are the model's only regularization.</p>
+    <p class="note">Keras adds Ω to the training loss: \(\lambda\lVert\mathbf{W}_\ell\rVert^2\) for each layer's weight matrix and \(\mu_k\lVert\mathbf{v}_k\rVert^2\) for each head's weights. Biases carry no penalty, and connections the Reactome mask removes are not weights at all, so the mask is by far the strongest constraint on the model. The penalties above are computed from the paper's trained weights. Together they come to 2.58 at the end of training, about 4% of the final loss of 59.9, because the data loss is the six heads' cross-entropies weighted 2 to 400 (631 in total). Their clearest effect is on inputs that are zero in every training sample: 8,595 of the 27,687. The data gives those weights no gradient, so the penalty alone shrinks them, and all of them end below 10⁻²¹. With dropout off, this penalty and the mask are the model's only regularization.</p>
     <div class="erratum" id="err-dropout" role="note"><span class="err-tag">Erratum: dropout is never applied (fix available, off by default)</span>The configuration asks for dropout of 0.5 after h0 and 0.1 after h1–h4. It also sets <span class="mono">dropout_testing: False</span>, meaning “no dropout at prediction time”, but <span class="mono">get_pnet</span> passes that value to Keras as <span class="mono">training=False</span>, which turns dropout off during training too. In a check on the real model, the dropout layers changed no values in training mode. Training with <span class="mono">train/run_me.py --fix-dropout</span> applies dropout during training only. Over 20 trainings with and without it, the fix raised the average AUC on the 102 test samples from 0.938 to 0.948 but lowered it on the 102 validation samples from 0.927 to 0.919, so it shows no clear gain on new samples. The AUC on the training samples fell from 0.994 to 0.973, so the model fits its training data less closely. These trainings used a faster reimplementation of the code.</div>
     <div class="erratum" role="note"><span class="err-tag">Erratum: a single dropout value becomes the wrong rate (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate. Keras would then apply no dropout, even with the fix above. Every P-NET configuration in the repository passes a list.</div>
     <p class="flag">4,480 of the 9,229 gene nodes (49%) have no edge into h1, because they belong to no leaf pathway in the hierarchy. They reach the prediction only through head o1. Also, 244 of the 1,387 h1 pathways receive no gene input, and 4 h2 nodes receive no input from h1. These nodes still carry a bias. With the construction bug below fixed, 4,440 genes lack an edge into h1 and every h2 node has an input.</p>
@@ -442,23 +447,27 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 const cols = [
   { name: 'inputs', sub: 'gene × 3 data types', n: 27687, params: null },
-  { name: 'h0', sub: 'genes', n: 9229, params: 36916 },
-  { name: 'h1', sub: 'pathways · level 5', n: 1387, params: 17038 },
-  { name: 'h2', sub: 'pathways · level 4', n: 1066, params: 2462 },
-  { name: 'h3', sub: 'pathways · level 3', n: 447, params: 1517 },
-  { name: 'h4', sub: 'pathways · level 2', n: 147, params: 594 },
-  { name: 'h5', sub: 'top-level pathways', n: 26, params: 174 },
+  { name: 'h0', sub: 'genes', n: 9229, w: 27687, params: 36916 },
+  { name: 'h1', sub: 'pathways · level 5', n: 1387, w: 15651, params: 17038 },
+  { name: 'h2', sub: 'pathways · level 4', n: 1066, w: 1396, params: 2462 },
+  { name: 'h3', sub: 'pathways · level 3', n: 447, w: 1070, params: 1517 },
+  { name: 'h4', sub: 'pathways · level 2', n: 147, w: 447, params: 594 },
+  { name: 'h5', sub: 'top-level pathways', n: 26, w: 148, params: 174 },
 ];
 const links = [['27,687 edges', '3 per gene'], ['15,651 edges', '0.12% dense'], ['1,396 edges', '0.09% dense'], ['1,070 edges', '0.22% dense'], ['447 edges', '0.68% dense'], ['148 edges', '3.9% dense']];
 const heads = [['o1', '9,230', 2], ['o2', '1,388', 7], ['o3', '1,067', 20], ['o4', '448', 54], ['o5', '148', 148], ['o6', '27', 400]];
 const fmt = n => n.toLocaleString('en-US');
 const add = (parent, tag, attrs, text) => parent.appendChild(el(tag, attrs, text));
-// many-to-one: seven lines from across the layer's foot converging on one head neuron
-const fan = (g, x, y1, y2) => { const half = y2 - y1 > 14 ? 15 : 6; for (let f = 0; f < 7; f++) g.appendChild(el('line', { x1: x - half + f * half / 3, y1, x2: x, y2, stroke: 'currentColor', 'stroke-width': 0.8, opacity: 0.6 })); };
-const cx = i => 70 + i * 150, CY = 150, BW = 36, hgt = n => 26 * Math.log10(n);
+const cx = i => 70 + i * 150, CY = 185, BW = 36, hgt = n => 26 * Math.log10(n);
+// side heads: head o_i reads h_(i-1) (column i) and sits under column i+1, so its band runs right like the masked bands
+const HY = CY + 180, HR = 14, BUS = HY + 54, KEY1 = BUS + 51, KEY2 = KEY1 + 24;
+// where a head band's labels go: on the band's midline, most of the way to the head
+// a head band's tip: where the line from the middle of the band's layer end to the neuron's center meets the circle
+const hTip = i => { const x1 = cx(i) + BW / 2, X = cx(i + 1), d = Math.hypot(X - x1, HY - CY); return { x: X - HR * (X - x1) / d, y: HY - HR * (HY - CY) / d }; };
+const hLab = i => { const t = 0.6, x1 = cx(i) + BW / 2, P = hTip(i); return { x: x1 + t * (P.x - x1), y: CY + t * (P.y - CY) }; };
 // one hoverable, focusable group per vector or matrix; CODE (below) holds what its tooltip says
 const part = (g, key) => add(g, 'g', { class: 'part', 'data-part': key, role: 'button', tabindex: -1, 'aria-expanded': 'false' });
-const gB = document.getElementById('arch-bands'), gC = document.getElementById('arch-cols'), gH = document.getElementById('arch-heads');
+const gHB = document.getElementById('arch-hbands'), gBL = document.getElementById('arch-blabels'), gB = document.getElementById('arch-bands'), gC = document.getElementById('arch-cols'), gH = document.getElementById('arch-heads');
 cols.forEach((c, i) => {
   const h = hgt(c.n);
   if (i < cols.length - 1) {
@@ -466,42 +475,58 @@ cols.forEach((c, i) => {
     const pW = part(gB, 'W' + i);
     pW.appendChild(el('polygon', { points: `${x1},${CY - h / 2} ${x2},${CY - h2 / 2} ${x2},${CY + h2 / 2} ${x1},${CY + h / 2}`, fill: 'var(--band)', class: 'shape' }));
     const mx = (x1 + x2) / 2;
-    pW.appendChild(el('text', { x: mx, y: CY - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, links[i][0]));
-    pW.appendChild(el('text', { x: mx, y: CY + 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, links[i][1]));
+    gBL.appendChild(el('text', { x: mx, y: CY - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, links[i][0]));
+    gBL.appendChild(el('text', { x: mx, y: CY + 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, links[i][1]));
   }
   const pH = part(gC, 'h' + (i - 1));
-  pH.appendChild(el('text', { x: cx(i), y: 52, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)', 'font-weight': 500 }, c.name));
-  pH.appendChild(el('text', { x: cx(i), y: 70, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.sub));
-  pH.appendChild(el('rect', { x: cx(i) - BW / 2, y: CY - h / 2, width: BW, height: h, rx: 3, class: 'shape', fill: i === 0 ? 'var(--muted)' : 'var(--accent)' }));
-  pH.appendChild(el('text', { x: cx(i), y: 228, 'text-anchor': 'middle', 'font-size': 12.5, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n)));
-  pH.appendChild(el('text', { x: cx(i), y: 244, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.params ? fmt(c.params) + ' params' : 'nodes'));
-  if (i > 0) {
-    // the side head: one sigmoid neuron fed by every node of the layer, drawn as a fan of lines converging on it
-    const hd = heads[i - 1];
-    const pV = part(gH, 'v' + i), pO = part(gH, 'o' + i);
-    pV.appendChild(el('rect', { x: cx(i) - 18, y: 249, width: 36, height: 20, rx: 3, fill: 'transparent', class: 'shape' }));
-    fan(pV, cx(i), 251, 270);
-    pO.appendChild(el('circle', { cx: cx(i), cy: 284, r: 14, class: 'shape', fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.2 }));
-    pO.appendChild(el('text', { x: cx(i), y: 289, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)' }, 'σ'));
-    pO.appendChild(el('text', { x: cx(i) - 19, y: 288, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, hd[0]));
-    pO.appendChild(el('text', { x: cx(i) + 20, y: 280, 'font-size': 10, fill: 'var(--muted)' }, fmt(c.n) + ' → 1'));
-    pO.appendChild(el('text', { x: cx(i) + 20, y: 293, 'font-size': 10, fill: 'var(--muted)' }, 'α = ' + hd[2]));
-    pO.appendChild(el('line', { x1: cx(i), y1: 298, x2: cx(i), y2: 350, stroke: 'currentColor', 'stroke-width': 1.2 }));
+  pH.appendChild(el('text', { x: cx(i), y: 30, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)', 'font-weight': 500 }, c.name));
+  pH.appendChild(el('text', { x: cx(i), y: 46, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.sub));
+  pH.appendChild(el('text', { x: cx(i), y: 66, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n) + ' nodes'));
+  if (c.w) {  // numbers right-aligned on the column's center line, words left-aligned after them
+    if (c.params !== c.w + c.n) throw new Error(c.name + ': params != weights + biases');
+    [['', c.w, 'weights'], ['+ ', c.n, 'biases'], ['= ', c.params, 'params']].forEach(([op, v, word], r) => {
+      const t = add(pH, 'text', { y: 82 + 14 * r, 'font-size': 10.5, fill: 'var(--muted)' });
+      add(t, 'tspan', { x: cx(i) - 3, 'text-anchor': 'end' }, op + fmt(v));
+      add(t, 'tspan', { x: cx(i) + 3 }, word);
+    });
   } else {  // inputs that are 0 in every training sample
-    gC.appendChild(el('text', { x: cx(0), y: 268, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--dead)' }, '8,595 (31%)'));
-    gC.appendChild(el('text', { x: cx(0), y: 281, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'never 1 in'));
-    gC.appendChild(el('text', { x: cx(0), y: 294, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'training'));
+    pH.appendChild(el('text', { x: cx(i), y: 82, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--dead)' }, '8,595 (31%)'));
+    pH.appendChild(el('text', { x: cx(i), y: 96, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, 'never 1 in training'));
+  }
+  pH.appendChild(el('rect', { x: cx(i) - BW / 2, y: CY - h / 2, width: BW, height: h, rx: 3, class: 'shape', fill: i === 0 ? 'var(--muted)' : 'var(--accent)' }));
+  if (i > 0) {
+    // the side head: one sigmoid neuron fed by every node of the layer. Its dense weight vector is a band from the
+    // layer to the head, drawn like the masked bands but translucent and on top, so the overlap shows
+    const hd = heads[i - 1], X = cx(i + 1), x1 = cx(i) + BW / 2, L = hLab(i);
+    const pV = part(gHB, 'v' + i), pO = part(gH, 'o' + i);
+    const P = hTip(i), band = `${x1},${CY - h / 2} ${P.x},${P.y} ${x1},${CY + h / 2}`;
+    pV.appendChild(el('polygon', { points: band, fill: 'var(--accent)', 'fill-opacity': 0.13, class: 'shape', 'pointer-events': 'none' }));
+    if (i < cols.length - 1) {  // hit area: the band below the masked band's lower edge
+      const h2 = hgt(cols[i + 1].n), cp = add(add(gHB, 'defs', {}), 'clipPath', { id: 'hclip' + i });
+      add(cp, 'polygon', { points: `${x1 - 1},${CY + h / 2} ${cx(i + 1) - BW / 2},${CY + h2 / 2} 2000,${CY + h2 / 2} 2000,2000 ${x1 - 1},2000` });
+      pV.appendChild(el('polygon', { points: band, fill: 'transparent', 'clip-path': `url(#hclip${i})` }));
+    } else pV.appendChild(el('polygon', { points: band, fill: 'transparent' }));
+    pV.appendChild(el('text', { x: L.x, y: L.y - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n) + ' edges'));
+    pV.appendChild(el('text', { x: L.x, y: L.y + 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, '100% dense'));
+    pO.appendChild(el('circle', { cx: X, cy: HY, r: HR, class: 'shape', fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.2 }));
+    pO.appendChild(el('text', { x: X, y: HY + 5, 'text-anchor': 'middle', 'font-size': 13, fill: 'var(--ink)' }, 'σ'));
+    pO.appendChild(el('text', { x: X + 20, y: HY - 2, 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, hd[0]));
+    const ta = add(pO, 'text', { x: X + 20, y: HY + 11, 'font-size': 10, fill: 'var(--muted)' }, 'α');
+    add(ta, 'tspan', { dy: 3, 'font-size': 7.5 }, String(i));
+    add(ta, 'tspan', { dy: -3 }, ' = ' + hd[2]);
+    pO.appendChild(el('line', { x1: X, y1: HY + HR, x2: X, y2: BUS, stroke: 'currentColor', 'stroke-width': 1.2 }));
   }
 });
-gH.appendChild(el('line', { x1: cx(1), y1: 350, x2: 1004, y2: 350, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
+const PX = cx(7) + 54;
+gH.appendChild(el('line', { x1: cx(2), y1: BUS, x2: PX - 2, y2: BUS, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
 const pP = part(gH, 'pred');
-pP.appendChild(el('rect', { x: 1006, y: 328, width: 106, height: 44, rx: 5, class: 'shape', fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
-pP.appendChild(el('text', { x: 1059, y: 346, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'prediction'));
-pP.appendChild(el('text', { x: 1059, y: 362, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'mean(o1…o6)'));
+pP.appendChild(el('rect', { x: PX, y: BUS - 22, width: 106, height: 44, rx: 5, class: 'shape', fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
+pP.appendChild(el('text', { x: PX + 53, y: BUS - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'prediction'));
+pP.appendChild(el('text', { x: PX + 53, y: BUS + 12, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'mean(o1…o6)'));
 // key for the head glyph (the regularization key sits above it)
-fan(gH, cx(1) + 6, 412, 424);
-gH.appendChild(el('circle', { cx: cx(1) + 6, cy: 428, r: 4.5, fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.1 }));
-gH.appendChild(el('text', { x: cx(1) + 18, y: 427, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ) fully connected to every node of its layer, n inputs → 1 output; α = its loss weight'));
+gH.appendChild(el('polygon', { points: `${cx(1)},${KEY2 - 10} ${cx(1) + 8.5},${KEY2 - 4} ${cx(1)},${KEY2 + 2}`, fill: 'var(--accent)', 'fill-opacity': 0.25 }));
+gH.appendChild(el('circle', { cx: cx(1) + 13, cy: KEY2 - 4, r: 4.5, fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.1 }));
+gH.appendChild(el('text', { x: cx(1) + 24, y: KEY2, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ), fully connected to every node of its layer (the translucent band), n inputs → 1 output; α = its loss weight'));
 
 // ---------- regularization (values from the paper's trained model, _logs/p1000/pnet/onsplit_average_reg_10_tanh_large_testing/fs/P-net_ALL.h5) ----------
 // layers: L2 on the kernel of inputs→h0 ... h4→h5; drop: the dropout configured on h0..h4's outputs, which the code never applies
@@ -515,39 +540,47 @@ const REG = [
 ];
 const HEAD_REG = [[0.005, 9229, 25.8], [0.01, 1387, 18.7], [0.01, 1066, 20.0], [0.01, 447, 16.4], [0.01, 147, 11.1], [0.01, 26, 10.1]];
 const gR = document.getElementById('arch-reg');
-const lamBadge = (x, y) => { gR.appendChild(el('rect', { x, y: y - 10, width: 13, height: 13, rx: 2.5, fill: 'var(--reg)' })); gR.appendChild(el('text', { x: x + 6.5, y: y + 0.5, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--panel)', 'font-weight': 600 }, 'λ')); };
+// the L2 badge marks weights that the L2 penalty Ω includes; it is not the penalty itself
+const l2Badge = (g, x, y) => { add(g, 'rect', { x, y: y - 10, width: 17, height: 13, rx: 2.5, fill: 'var(--reg)' }); add(g, 'text', { x: x + 8.5, y: y + 0.5, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--panel)', 'font-weight': 600 }, 'L2'); };
+// badge plus "λ = 0.001" or "μ₁ = 0.005", centered on x
+const l2Coef = (x, y, sym, sub, val) => {
+  const w = 17 + 4 + 6 * ((sub ? 1.75 : 1) + 3 + val.length), x0 = x - w / 2;
+  l2Badge(gR, x0, y);
+  const t = add(gR, 'text', { x: x0 + 21, y, 'font-size': 10, fill: 'var(--muted)' }, sym);
+  if (sub) { add(t, 'tspan', { dy: 3, 'font-size': 7.5 }, sub); add(t, 'tspan', { dy: -3 }, ' = ' + val); } else add(t, 'tspan', {}, ' = ' + val);
+};
 cols.forEach((c, i) => {
   if (i < cols.length - 1) {  // L2 on the weight matrix this band stands for
     const mx = (cx(i) + cx(i + 1)) / 2;
-    lamBadge(mx - 30, CY + 29);
-    gR.appendChild(el('text', { x: mx - 13, y: CY + 29, 'font-size': 10, fill: 'var(--muted)' }, '0.001'));
+    l2Coef(mx, CY + 29, 'λ', '', '0.001');
   }
-  if (i >= 1 && i <= 5) {  // the configured dropout on h0..h4's output, on the way to the next layer (faded: never applied)
-    const h = hgt(c.n), x = cx(i) + BW / 2 + 6;
+  if (i >= 1 && i <= 5) {  // the configured dropout on h0..h4's output, drawn where the masked band enters the next layer (faded: never applied)
+    const h = hgt(cols[i + 1].n), x = cx(i + 1) - BW / 2 - 6;
     const pD = part(gR, 'd' + (i - 1));
     pD.appendChild(el('rect', { x: x - 5, y: CY - h / 2 - 3, width: 10, height: h + 6, rx: 3, fill: 'transparent', class: 'shape' }));
     pD.appendChild(el('line', { x1: x, y1: CY - h / 2, x2: x, y2: CY + h / 2, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
-    pD.appendChild(el('text', { x: x + 4, y: CY - h / 2 - 5, 'font-size': 9.5, fill: 'var(--muted)' }, 'drop ' + REG[i - 1].drop + ' (off)'));
+    pD.appendChild(el('text', { x: x + 3, y: CY - h / 2 - 5, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'drop ' + REG[i - 1].drop + ' (off)'));
   }
-  if (i > 0) {  // L2 on each head's weights
-    lamBadge(cx(i) + 20, 310);
-    gR.appendChild(el('text', { x: cx(i) + 37, y: 310, 'font-size': 10, fill: 'var(--muted)' }, String(HEAD_REG[i - 1][0])));
+  if (i > 0) {  // L2 on each head's weights, placed on its band like the masked bands' badge
+    const L = hLab(i);
+    l2Coef(L.x, L.y + 29, 'μ', String(i), String(HEAD_REG[i - 1][0]));
   }
 });
 // key, and the first gene with its three inputs (magnified in the inset)
-lamBadge(cx(1), 398);
-gR.appendChild(el('text', { x: cx(1) + 18, y: 398, 'font-size': 10, fill: 'var(--muted)' }, 'L2 penalty λ·Σw² on a weight matrix (biases unpenalized)'));
-gR.appendChild(el('line', { x1: cx(4) + 40, y1: 388, x2: cx(4) + 40, y2: 401, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
-gR.appendChild(el('text', { x: cx(4) + 50, y: 398, 'font-size': 10, fill: 'var(--muted)' }, 'configured dropout, never applied:'));
-add(add(gR, 'a', { href: '#err-dropout' }), 'text', { x: cx(4) + 262, y: 398, 'font-size': 10 }, 'see erratum');
+l2Badge(gR, cx(1), KEY1);
+{ const t = add(gR, 'text', { x: cx(1) + 22, y: KEY1, 'font-size': 10, fill: 'var(--muted)' }, 'marks weights included in the L2 penalty (Ω), each with coefficient λ or μ');
+  add(t, 'tspan', { dy: 3, 'font-size': 7.5 }, 'k'); }
+gR.appendChild(el('line', { x1: cx(4) + 70, y1: KEY1 - 10, x2: cx(4) + 70, y2: KEY1 + 3, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' }));
+gR.appendChild(el('text', { x: cx(4) + 80, y: KEY1, 'font-size': 10, fill: 'var(--muted)' }, 'configured dropout, never applied:'));
+add(add(gR, 'a', { href: '#err-dropout' }), 'text', { x: cx(4) + 292, y: KEY1, 'font-size': 10 }, 'see erratum');
 const top0 = CY - hgt(cols[0].n) / 2, top1 = CY - hgt(cols[1].n) / 2;
 const focus = el('rect', { x: cx(0) - BW / 2 - 4, y: top0 - 4, width: cx(1) - cx(0) + BW + 8, height: top1 - top0 + 12, rx: 3, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2' });
 gR.appendChild(focus);
 gR.appendChild(el('text', { x: (cx(0) + cx(1)) / 2, y: top1 + 22, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink)' }, 'gene 1: RNF14'));
 const regBody = document.getElementById('reg-body');
-const regRow = cells => { const tr = document.createElement('tr'); cells.forEach(([t, cls]) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); }); regBody.appendChild(tr); };
-REG.forEach(r => regRow([[r.part, 'mono'], [String(r.lam), 'n'], [fmt(r.n), 'n'], [r.ss.toFixed(1), 'n'], [(r.lam * r.ss).toFixed(3), 'n'], [r.drop]]));
-HEAD_REG.forEach(([lam, n, ss], i) => regRow([[`h${i} → head o${i + 1}`, 'mono'], [String(lam), 'n'], [fmt(n), 'n'], [ss.toFixed(1), 'n'], [(lam * ss).toFixed(3), 'n'], ['–']]));
+const regRow = cells => { const tr = document.createElement('tr'); cells.forEach(([t, cls, html]) => { const td = document.createElement('td'); if (html) td.innerHTML = html; else td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); }); regBody.appendChild(tr); };
+REG.forEach(r => regRow([[r.part, 'mono'], ['', 'n', 'λ = ' + r.lam], [fmt(r.n), 'n'], [r.ss.toFixed(1), 'n'], [(r.lam * r.ss).toFixed(3), 'n'], [r.drop]]));
+HEAD_REG.forEach(([lam, n, ss], i) => regRow([[`h${i} → head o${i + 1}`, 'mono'], ['', 'n', `μ<sub>${i + 1}</sub> = ${lam}`], [fmt(n), 'n'], [ss.toFixed(1), 'n'], [(lam * ss).toFixed(3), 'n'], ['–']]));
 
 // ---------- code tooltips ----------
 // Each row: [what it makes, call (full name, no arguments), file key, line, how the code writes the call if that differs].
@@ -566,7 +599,7 @@ CODE.W0 = { title: 'W0: weights from inputs to h0', rows: [
   ['The layer object that owns them', DIAG, 'build', 129],
   ['Which input goes to which gene (three in a row each)', 'numpy.repeat', 'layers', 161],
   ['Adding up each gene\'s three products, w · x', 'keras.backend.sum', 'layers', 194],
-  ['L2 penalty (λ)', L2, 'build', 129]] };
+  ['L2 penalty on these weights (λ = 0.001)', L2, 'build', 129]] };
 CODE.h0 = { title: 'h0: vector of 9,229 gene activations', rows: [
   ['The layer object', DIAG, 'build', 129],
   ['The output vector, made by calling that object', DIAG + '.__call__', 'build', 143, 'layer1'],
@@ -582,7 +615,7 @@ for (let i = 1; i <= 5; i++) {
     ['The masks, from the Reactome hierarchy', 'model.builders.builders_utils.get_layer_maps', 'build', 187, 'get_layer_maps'],
     ['The full matrix, with zeros where the mask has no edge', 'tensorflow.scatter_nd', 'layers', 334],
     ['Multiplying the previous layer by it', 'keras.backend.dot', 'layers', 344],
-    ['L2 penalty (λ)', L2, 'build', 218, 'reg_l']] };
+    ['L2 penalty on these weights (λ = 0.001)', L2, 'build', 218, 'reg_l']] };
   CODE['h' + i] = { title: `h${i}: vector of ${fmt(cols[i + 1].n)} pathway activations`, loop: true, rows: [
     ['The layer object', SPARSE, 'build', 218],
     ['The output vector, made by calling that object', SPARSE + '.__call__', 'build', 225, 'hidden_layer'],
@@ -596,11 +629,11 @@ for (let k = 1; k <= 6; k++) {
   const one = k === 1;
   CODE['v' + k] = { title: `v${k}: weight vector from h${k - 1} to head o${k}`, loop: !one, rows: [
     [`The layer object (Keras creates its ${fmt(HEAD_REG[k - 1][1])} weights and one bias)`, 'keras.layers.Dense', 'build', one ? 169 : 235],
-    ['L2 penalty (λ)', L2, 'build', one ? 170 : 236, 'reg_l']] };
+    [`L2 penalty on these weights (μ<sub>${k}</sub> = ${HEAD_REG[k - 1][0]})`, L2, 'build', one ? 170 : 236, 'reg_l']] };
   CODE['o' + k] = { title: `o${k}: output of one side head`, loop: !one, rows: [
     ['The sigmoid (σ)', 'keras.layers.Activation', 'build', one ? 183 : 242],
     ['The weighted sum that goes into it', 'keras.layers.Dense', 'build', one ? 169 : 235],
-    [`Loss weight (α = ${heads[k - 1][2]}), passed in here`, 'keras.engine.Model.compile', 'model', 189, 'model.compile']] };
+    [`Loss weight (α<sub>${k}</sub> = ${heads[k - 1][2]}), passed in here`, 'keras.engine.Model.compile', 'model', 189, 'model.compile']] };
 }
 CODE.pred = { title: 'prediction: mean of the six heads', rows: [
   ['The mean', 'numpy.mean', 'nn', 298],
@@ -732,11 +765,12 @@ W1.forEach((w, k) => {
   // label above the line for the top two inputs, below it for the bottom one
   const lx = 114, ly = k < 2 ? y - 9 : y + 22;
   add(gs, 'text', { x: lx, y: ly, 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'w = ' + (w < 0 ? '−' : '') + Math.abs(w).toFixed(3));
-  add(gs, 'rect', { x: lx + 76, y: ly - 10, width: 12, height: 12, rx: 2.5, fill: 'var(--reg)' });
-  add(gs, 'text', { x: lx + 82, y: ly - 0.5, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'var(--panel)', 'font-weight': 600 }, 'λ');
+  const mxE = (106 + ex) / 2, myE = (y + ey) / 2;  // the L2 badge sits on the edge's midpoint
+  add(gs, 'rect', { x: mxE - 8.5, y: myE - 6.5, width: 17, height: 13, rx: 2.5, fill: 'var(--reg)' });
+  add(gs, 'text', { x: mxE, y: myE + 3.2, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--panel)', 'font-weight': 600 }, 'L2');
 });
 add(gs, 'text', { x: SX + 7, y: 30, 'font-size': 10, fill: 'var(--muted)' }, 'bias +0.0018');
-add(gs, 'text', { x: SX + 7, y: 43, 'font-size': 10, fill: 'var(--muted)' }, 'no λ');
+add(gs, 'text', { x: SX + 7, y: 43, 'font-size': 10, fill: 'var(--muted)' }, 'no L2');
 add(gs, 'line', { x1: SX, y1: 22, x2: SX, y2: SY - SR - 2, stroke: 'var(--muted)', 'stroke-width': 1.2, 'marker-end': 'url(#gah)' });
 add(gs, 'circle', { cx: SX, cy: SY, r: SR, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 1.3 });
 add(gs, 'text', { x: SX, y: SY + 6, 'text-anchor': 'middle', 'font-size': 17, fill: 'var(--ink)' }, 'Σ');
