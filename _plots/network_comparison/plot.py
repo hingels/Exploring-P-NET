@@ -61,7 +61,7 @@ import schematics as SC
 ROW, LABEL_W = .66, 4.9  # inches per setup, and for the names
 def scores(rows, file, title, caption, diagram=None, row=ROW):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py)."""
-    diagram_w = 4.1 if diagram else 0; legend_w = 3.0 if diagram else 0; n = len(rows); hgt = row * n + 1.05; plot_w = 8.9; w = LABEL_W + plot_w + (diagram_w + legend_w + .5 if diagram else 0) + .2
+    diagram_w = 4.1 if diagram else 0; legend_w = 2.2 if diagram else 0; n = len(rows); hgt = row * n + 1.05; plot_w = 8.9; w = LABEL_W + plot_w + (diagram_w + legend_w + .5 if diagram else 0) + .2
     fig = plt.figure(figsize=(w, hgt)); r = np.random.RandomState(0); top = 1 - .5 / hgt; bot = .55 / hgt
     ax = [fig.add_axes([(LABEL_W + i * plot_w / 4 + .17) / w, bot, (plot_w / 4 - .34) / w, top - bot], sharey=None) for i in range(4)]
     for i in range(4): fig.add_artist(matplotlib.lines.Line2D([(LABEL_W + i * plot_w / 4) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))  # separators between the panels
@@ -83,7 +83,7 @@ def scores(rows, file, title, caption, diagram=None, row=ROW):
             y0 = ax[0].transData.transform((0, i))[1] / fig.dpi
             SC.draw(fig.add_axes([(w - .15 - legend_w - diagram_w + (diagram_w - dw) / 2) / w, (y0 - dh / 2) / hgt, dw / w, dh / hgt]), c, diagram[1], diagram[0])
         fig.add_artist(matplotlib.lines.Line2D([(w - legend_w - .1) / w] * 2, [bot - .3 / hgt, 1 - .12 / hgt], color='#c2c2c2', lw=1))
-        SC.legend(fig.add_axes([(w - legend_w) / w, bot, (legend_w - .05) / w, 1 - .12 / hgt - bot]), diagram[0], diagram[1])
+        SC.legend(fig.add_axes([(w - legend_w) / w, bot, (legend_w - .05) / w, 1 - .12 / hgt - bot]), diagram[0], diagram[1], dh / SC.H)
     save(fig, file, title, caption)
 dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; rows that share a name differ only in α.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
