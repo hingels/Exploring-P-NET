@@ -482,8 +482,8 @@ const add = (parent, tag, attrs, text) => parent.appendChild(el(tag, attrs, text
 // share a column when l = m. Column c holds index c - 1.
 const LX = 215, cx = c => LX + 60 + c * 140, AW = cx(7) + 95, BW = 36, hgt = n => 26 * Math.log10(n);
 // row boundaries, top to bottom: index, counts, activation, layer, (blank: head band labels), head, prediction
-const RY = [8, 62, 140, 172, 322, 395, 445, 495];
-const CY = 247, HY = 420, HR = 14, PY = 470, KEY1 = 525, KEYL = 549, KEY2 = 573;  // key rows: L2 badge (and dropout), loss badge, side head
+const RY = [8, 62, 140, 172, 322, 395, 445, 495, 545];
+const CY = 247, HY = 420, HR = 14, PY = 470, TY = 520, KEY1 = 575, KEYL = 599, KEY2 = 623;  // key rows: L2 badge (and dropout), loss badge, side head
 // a head band's tip: where the line from the middle of the band's layer end to the neuron's center meets the circle
 const hTip = i => { const x1 = cx(i) + BW / 2, X = cx(i + 1), d = Math.hypot(X - x1, HY - CY); return { x: X - HR * (X - x1) / d, y: HY - HR * (HY - CY) / d }; };
 // a head band's labels: on that line, centered in the blank row
@@ -510,14 +510,14 @@ const rich = (g, x, y, fs, segs, attrs = {}) => {
 // one hoverable, focusable group per vector or matrix; CODE (below) holds what its tooltip says
 const part = (g, key) => add(g, 'g', { class: 'part', 'data-part': key, role: 'button', tabindex: -1, 'aria-expanded': 'false' });
 const gHB = document.getElementById('arch-hbands'), gBL = document.getElementById('arch-blabels'), gB = document.getElementById('arch-bands'), gC = document.getElementById('arch-cols'), gH = document.getElementById('arch-heads');
-document.querySelector('svg.arch').setAttribute('viewBox', `0 0 ${AW} 586`);
+document.querySelector('svg.arch').setAttribute('viewBox', `0 0 ${AW} 636`);
 
 // the grid: light lines between rows and after the label column, and the row labels
 const gG = document.getElementById('arch-grid'), gRL = document.getElementById('arch-rows');
 // the label column is opaque, so the magnifier's lines (behind the diagram) don't cross the row labels
-add(gG, 'rect', { x: 0, y: 0, width: LX - 8, height: RY[7], fill: 'var(--bg)' });
+add(gG, 'rect', { x: 0, y: 0, width: LX - 8, height: RY[8], fill: 'var(--bg)' });
 RY.forEach((y, r) => { if (r > 0) add(gG, 'line', { x1: 8, y1: y, x2: AW - 8, y2: y, stroke: 'var(--line)', 'stroke-width': 1 }); });
-add(gG, 'line', { x1: LX - 8, y1: RY[0] + 4, x2: LX - 8, y2: RY[7], stroke: 'var(--line)', 'stroke-width': 1 });
+add(gG, 'line', { x1: LX - 8, y1: RY[0] + 4, x2: LX - 8, y2: RY[8], stroke: 'var(--line)', 'stroke-width': 1 });
 const rowLabel = (r, lines) => {
   const y0 = (RY[r] + RY[r + 1]) / 2 - (lines.length - 1) * 7.5 + 4;
   lines.forEach((segs, k) => rich(gRL, 12, y0 + 15 * k, 11.5, segs, { fill: 'var(--ink)', style: 'font-family: var(--f-body)' }));
@@ -529,6 +529,7 @@ rowLabel(2, [[L_, ['th', '^'], ' layer activation ', ['h', 'mb'], ['l', 'mi_']]]
 rowLabel(3, [[L_, ['th', '^'], ' layer']]);
 rowLabel(5, [[M_, ['th', '^'], ' side head and'], ['activation (i.e. prediction) ', ['o', 'mi'], ['m', 'mi_']]]);
 rowLabel(6, [['Overall prediction ', ['ŷ', 'mi']]]);
+rowLabel(7, [['Binary classification,'], ['given threshold ', ['θ', 'mi']]]);
 // the index row's value for column 7 (index 6), which has a head but no layer
 rich(gC, cx(7), 30, 14, [['6', 'm']], { 'text-anchor': 'middle', fill: 'var(--ink)' });
 
@@ -592,6 +593,11 @@ cols.forEach((c, i) => {
 const pP = part(gH, 'pred');
 pP.appendChild(el('rect', { x: cx(2) - 46, y: PY - 13, width: cx(7) - cx(2) + 92, height: 26, rx: 5, class: 'shape', fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
 rich(pP, (cx(2) + cx(7)) / 2, PY + 5, 14, [['ŷ', 'mi'], [' = mean(', 'm'], ['o', 'mi'], ['1', 'm_'], [', …, ', 'm'], ['o', 'mi'], ['6', 'm_'], [')', 'm']], { 'text-anchor': 'middle', fill: 'var(--ink)' });
+// classification row: the same box, fed by the prediction through one arrow
+const pT = part(gH, 'cls');
+pT.appendChild(el('line', { x1: (cx(2) + cx(7)) / 2, y1: PY + 13, x2: (cx(2) + cx(7)) / 2, y2: TY - 14, stroke: 'currentColor', 'stroke-width': 1.2, 'marker-end': 'url(#ah)' }));
+pT.appendChild(el('rect', { x: cx(2) - 46, y: TY - 13, width: cx(7) - cx(2) + 92, height: 26, rx: 5, class: 'shape', fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 }));
+rich(pT, (cx(2) + cx(7)) / 2, TY + 5, 14, [['predict metastatic if ', 'm'], ['ŷ', 'mi'], [' ≥ ', 'm'], ['θ', 'mi']], { 'text-anchor': 'middle', fill: 'var(--ink)' });
 // key for the head glyph (the regularization key sits above it)
 const KEYX = LX;
 gH.appendChild(el('polygon', { points: `${KEYX},${KEY2 - 10} ${KEYX + 8.5},${KEY2 - 4} ${KEYX},${KEY2 + 2}`, fill: 'var(--accent)', 'fill-opacity': 0.25 }));
@@ -708,6 +714,10 @@ for (let k = 1; k <= 6; k++) {
     ['The weighted sum that goes into it', 'keras.layers.Dense', 'build', one ? 169 : 235],
     [`Loss coefficient (α<sub>${k}</sub> = ${heads[k - 1][2]}), passed in here as Keras's <code>loss_weights</code>`, 'keras.engine.Model.compile', 'model', 189, 'model.compile']] };
 }
+CODE.cls = { title: 'classification: ŷ against the threshold θ', rows: [
+  ['The comparison (θ = 0.5 if no threshold was chosen)', 'numpy.where', 'nn', 289],
+  ['Choosing θ: the best F1 on the training set', 'model.nn.Model.get_th', 'nn', 170, 'get_th'],
+  ['Where it is chosen, after training', 'model.nn.Model.fit', 'nn', 257, 'self.get_th']] };
 CODE.pred = { title: 'prediction: mean of the six heads', rows: [
   ['The mean', 'numpy.mean', 'nn', 298],
   ['The six head outputs', 'keras.engine.Model.predict', 'nn', 294, 'self.model.predict'],
@@ -715,7 +725,7 @@ CODE.pred = { title: 'prediction: mean of the six heads', rows: [
 {
   const order = ['h-1'];
   for (let i = 0; i <= 5; i++) order.push('W' + i, 'h' + i, 'v' + (i + 1), 'o' + (i + 1), ...(i < 5 ? ['d' + i] : []));
-  order.push('pred');
+  order.push('pred', 'cls');
   const parts = order.map(k => document.querySelector(`.part[data-part="${k}"]`));
   const box = document.getElementById('code-tip'), fig = box.parentElement;
   const soft = t => t.replace(/([._/])/g, '$1<wbr>');
