@@ -25,7 +25,7 @@ def _line(ax, a, b, color, lw, r0=R_, r1=R_, ls='-', arrow=True, z=2):
     else: ax.add_line(Line2D([a[0], b[0]], [a[1], b[1]], color=color, lw=lw, ls=ls, zorder=z, solid_capstyle='round'))
 def _cross(ax, xy, color, s=.17, lw=1.6):
     x, y = xy
-    for d in (1, -1): ax.add_line(Line2D([x - s, x + s], [y - s * d, y + s * d], color=color, lw=lw, zorder=8, solid_capstyle='round'))
+    for d in (1, -1): ax.add_line(Line2D([x - s, x + s], [y - s * d, y + s * d], color=color, lw=lw, zorder=8, solid_capstyle='round', clip_on=False))
 def _setup(ax, w=W, h=H): ax.set_xlim(0, w); ax.set_ylim(0, h); ax.set_aspect('equal'); ax.axis('off')
 def _yhat(ax, xy, color=None):
     ax.add_patch(Circle(xy, .34, fc=color or 'white', ec=color or BASE, lw=1.1, zorder=6))
@@ -49,10 +49,10 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
         _line(ax, N[a], N[b], *hl(weights or (pass_on and (a, b) == ('P', "P'"))), r0=.1 if pass_on and a == "P'" else R_, r1=.1 if pass_on and b == "P'" else R_)
         if pathway_signed and (a, b) in PATHWAY_SIGN:
             x, y = (np.array(N[a]) + N[b]) / 2; ax.text(x - .05, y + .32, PATHWAY_SIGN[(a, b)], color=color, size=10, weight='bold', ha='center', va='center', zorder=9)
-    if biases:  # a bias: a short stub with a dot, into each neuron
+    if biases:  # a bias: a short stub with a dot, into each neuron from above (upright, so the legs of the × don't cover it)
         for n, (x, y) in N.items():
             if pass_on and n == "P'": continue
-            tip = (x - .4, y + .52); ax.add_line(Line2D([tip[0], x - .17], [tip[1], y + .24], color=BASE, lw=.9, zorder=2)); ax.add_patch(Circle(tip, .08, fc=BASE, ec='none', zorder=3))
+            tip = (x, y + .66); ax.add_line(Line2D([x, x], [tip[1], y + R_], color=BASE, lw=1.1, zorder=2, clip_on=False)); ax.add_patch(Circle(tip, .08, fc=BASE, ec='none', zorder=3, clip_on=False))
             if biases == 'cut': _cross(ax, tip, color, .14, 1.4)
     for n, xy in N.items():
         if pass_on and n == "P'": ax.add_patch(Circle(xy, .1, fc=color, ec='none', zorder=5)); continue
@@ -151,7 +151,7 @@ def legend(ax, group, color, unit):
     row(circle(R_, fc=COPY, ec=BASE, lw=1), 'Pathway and its repeat', R_)
     if group == 'signs':
         row(lambda x, yy: [_line(ax, (x - .5, yy + d), (x + .4, yy), BASE, .9, r0=0, r1=0) for d in (.35, 0, -.35)], 'Mutation, deletion, amplification')
-        row(lambda x, yy: (ax.add_line(Line2D([x - .2, x + .2], [yy + .18, yy - .18], color=BASE, lw=.9)), circle(.08, fc=BASE, ec='none')(x - .2, yy + .18)), 'Bias', .3)
+        row(lambda x, yy: (ax.add_line(Line2D([x, x], [yy + .2, yy - .2], color=BASE, lw=1.1)), circle(.08, fc=BASE, ec='none')(x, yy + .2)), 'Bias', .1)
     row(circle(RH, fc=BASE, ec='none'), 'Head', RH)
     row(lambda x, yy: _yhat(ax, (x, yy)), 'Prediction', .34)
     if group in ('fixes', 'single'): row(lambda x, yy: _loss(ax, (x, yy)), 'Training loss', .34)

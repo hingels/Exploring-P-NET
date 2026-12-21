@@ -78,15 +78,16 @@ def scores(rows, file, title, caption, diagram=None):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py), and a legend below."""
     label_w, diagram_w, row, sub, foot, u = (2.55, 2.95, 1.12, .74, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12), .9) if diagram else (3.85, 0, .68, .6, .5, .68)
     fig = plt.figure(figsize=(WIDTH, 5)); groups = [list(g) for _, g in itertools.groupby(rows, NAME.get)]  # setups that share a name are listed under it
-    names = [fit(fig, NAME[g[0]], 11, label_w - .15) for g in groups]; at, mid, tops, h = {}, [], [], 0  # inches below the panels' top: each setup's scores, each group's middle, each group's name
+    names = [fit(fig, NAME[g[0]], 11, label_w - .15) for g in groups]; at, mid, tops, ends, h = {}, [], [], [], 0  # inches below the panels' top: each setup's scores, each group's middle, name and end
     for g, name in zip(groups, names):
         head = .17 * len(name) + .02 if len(g) > 1 else 0; high = head + sub * len(g) if head else row
-        if head and diagram and diagram[0] == 'longest': head += .08; high += .08  # room for the bars above the first variant's heads
+        if head and diagram and diagram[0] == 'longest': head += .16; high += .16  # room for the bars above the first variant's heads
         for i, c in enumerate(g): at[c] = h + (head + sub * (i + .5) if head else row / 2)
-        mid.append(h + high / 2); tops.append(h + .1 + max(0, head - .17 * len(name) - .02)); h += high
+        mid.append(h + high / 2); tops.append(h + .1 + max(0, head - .17 * len(name) - .02)); h += high; ends.append(h)
     hgt = h + .45 + foot; fig.set_size_inches(WIDTH, hgt); Y = lambda d: hgt - .45 - d
     plot_w = WIDTH - label_w - diagram_w - .05; step = plot_w / 4; top = 1 - .45 / hgt; bot = foot / hgt
     r = np.random.RandomState(0); rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
+    for e in ends[:-1]: fig.add_artist(matplotlib.lines.Line2D([.15 / WIDTH, 1 - .1 / WIDTH], [Y(e) / hgt] * 2, color='#d9d9d9', lw=.8))  # between setups with different names
     for j, (t, D, k) in enumerate(cells):
         x0 = label_w + j * step; rule([x0 / WIDTH] * 2, [bot - .3 / hgt, 1 - .1 / hgt])  # separators between the panels
         a = fig.add_axes([(x0 + .1) / WIDTH, bot, (step - .2) / WIDTH, top - bot]); v = np.concatenate([D[c][:, k] for c in rows if c != 'longest_top']); pad = .07 * np.ptp(v); l = v.min() - pad, v.max() + pad
