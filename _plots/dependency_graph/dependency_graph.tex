@@ -19,6 +19,7 @@
   lab/.style={font=\scriptsize,fill=white,inner sep=1.2pt,text=black!85},
   hot/.style={e,draw=route,line width=1.6pt},
   hotreg/.style={e,draw=reg,line width=1.6pt},
+  ix/.style={font=\scriptsize,text=black!50,inner sep=1pt},  % a node's index letters (page 1)
 }
 \begin{document}
 
@@ -43,6 +44,17 @@
   \node[var] (Om) at (6.4,-4.6) {$\Omega$};
   \node[font=\small,text=black!60] (below) at (-2.4,0) {$\cdots$};
   \node[font=\small,text=black!60,align=center] (above) at (15.4,1.9) {later layers\\and heads};
+  % index tags, placed clear of each node's edges
+  \node[ix,anchor=north west] at (hm.south east) {$i_{l-1}$};
+  \node[ix,anchor=south] at (zeta.north) {$j_l$};
+  \node[ix,anchor=north west] at (h.south east) {$i_l$};
+  \node[ix,anchor=south] at (zeta2.north) {$j_{l+1}$};
+  \node[ix,anchor=north west] at (h2.south east) {$i_{l+1}$};
+  \node[ix,anchor=north east] at ($(W.west)+(-.05,0)$) {$p_l,\,i_{l-1}$};
+  \node[ix,anchor=north] at (b.south) {$p_l$};
+  \node[ix,anchor=north east] at ($(W2.west)+(-.05,0)$) {$p_{l+1},\,i_l$};
+  \node[ix,anchor=north] at (b2.south) {$p_{l+1}$};
+  \node[ix,anchor=north west] at ($(v.east)+(.05,0)$) {$i_l$};
 
   \draw[e,draw=black!40] (below) -- node[lab,above=1pt,fill=none,text=black!55]{$\boldsymbol{\zeta}_{l-1}$, \dots} (hm);
   \draw[e] (hm) -- node[lab,above=1pt,fill=none]{$(W_l)_{j_l\,i_{l-1}}$} (zeta);
@@ -75,7 +87,7 @@
     $\partial\mathcal L/\partial p$ is the sum, over every route from $p$ to $\mathcal L$, of the product of the labels along that route.\\[2pt]
     \textbf{Labels: Jacobian layout.} The label on $p\to q$ is one entry of $\partial q/\partial p$, the child's index first, then the parent's;
     e.g.\ $\partial(\boldsymbol{\zeta}_l)_{j_l}/\partial(W_l)_{p_l\,i_{l-1}}=[j_l{=}p_l]\,(\mathbf h_{l-1})_{i_{l-1}}$.
-    Indices: $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x\equiv\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l$ and $i_{l-1}$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $i_{m-1}$ for $\mathbf v_m$;
+    Indices (gray, beside each node): $i_l$ for $\mathbf h_l$ ($i_{-1}$ for $\mathbf x\equiv\mathbf h_{-1}$), $j_l$ for $\boldsymbol{\zeta}_l$, $p_l$ and $i_{l-1}$ for $W_l$'s row and column, $p_l$ for $\mathbf b_l$, $i_{m-1}$ for $\mathbf v_m$;
     $z,o,c,\Omega,\mathcal L$ are scalars. Within one equation, an index takes the same value everywhere it appears --- such as $i_2$, whether it is written $i_{l-1}$ with $l=3$ or $i_{m-1}$ with $m=3$. A summed index is local to its sum. If an expression involving indices $a$ and $b$ (for example) is multiplied by $[a{=}b]$ --- a Kronecker delta in Iverson bracket notation, equal to 1 if $a=b$ or 0 otherwise --- then every instance of the product for which $a\neq b$ is zero.\\[2pt]
     \textbf{Chain rule along a path:} multiply the labels from the end back to the start, and sum over the indices of every node strictly between them; neighboring factors share one index, as in a matrix product:\\[2pt]
     \hspace*{1.5cm}$\displaystyle\dfrac{\partial(\mathbf h_l)_{i_l}}{\partial(W_l)_{p_l\,i_{l-1}}}=\sum_{j_l}[i_l{=}j_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)\,[j_l{=}p_l](\mathbf h_{l-1})_{i_{l-1}}=[i_l{=}p_l]\bigl(1-(\mathbf h_l)_{i_l}^{2}\bigr)(\mathbf h_{l-1})_{i_{l-1}}$.\\[4pt]

@@ -42,6 +42,9 @@ p{margin:0}
 .el.on{display:block}.el.reg{color:var(--reg)}
 .dg.all .el{display:block}.dg.all .el:not(.on){color:var(--muted)}
 .dg.hl .nl.off{opacity:.35}
+/* index tags: each node's index letters, beside it like a detached subscript */
+.nl.ix{font-size:calc(var(--u) * .27);color:var(--muted)}
+.dg.all .nl.ix{display:none}  /* every edge label already shows the indices */
 svg .e{fill:none;stroke:var(--muted);stroke-width:.035}
 svg .e.dash{stroke-dasharray:.12 .1}
 svg.hl .e:not(.on){opacity:.16}
@@ -267,6 +270,15 @@ for (const e of edges) {
   e.lx = p[0] + (q[0] - p[0]) * t + (e.dx || 0); e.ly = p[1] + (q[1] - p[1]) * t + (e.dy || 0);
 }
 
+// where a node's index tag goes: [x, y, CSS transform placing the tag's corner at that point]
+function tagAt(n) {
+  const sz = size(n), r = rad(n), t = n.id.replace(/\d/g, '');
+  if (t === 'W') return [n.x - sz[0] - .05, n.y + sz[1] * .35, 'translate(-100%,0)'];  // lower left: b is to the right, the edge to Omega below
+  if (t === 'b') return [n.x, n.y + sz[1] + .05, 'translate(-50%,0)'];                  // below: no edge leaves b downward
+  if (sz) return [n.x + sz[0] + .05, n.y + sz[1] * .35, 'translate(0,0)'];             // x, v: lower right
+  if (t === 'ze') return [n.x, n.y - r - .04, 'translate(-50%,-100%)'];                 // zeta: above, between the edge labels on either side
+  return [n.x + r * .72, n.y + r * .72, 'translate(0,0)'];                             // h: lower right
+}
 // ---- drawing ----
 const svg = document.getElementById('svg'), dg = document.getElementById('dg');
 const mk = (tag, at) => { const el = document.createElementNS(NS, tag); for (const k in at) el.setAttribute(k, at[k]); return el; };
@@ -293,6 +305,14 @@ for (const n of Object.values(nodes)) {
   ng.append(g); n.el = g;
   n.lab = document.createElement('div'); n.lab.className = 'nl'; n.lab.style.left = n.x / W * 100 + '%'; n.lab.style.top = n.y / H * 100 + '%';
   n.fwd = tex(n.lb ?? n.t); n.bwd = tex(G(n)); n.lab.innerHTML = n.fwd; dg.append(n.lab);
+  n.labs = [n.lab];
+  const ix = IX(n.id);
+  if (ix.length) {  // the same in both views: a gradient has its quantity's indices
+    const [x, y, tf] = tagAt(n);
+    n.tag = document.createElement('div'); n.tag.className = 'nl ix';
+    n.tag.style.left = x / W * 100 + '%'; n.tag.style.top = y / H * 100 + '%'; n.tag.style.transform = tf;
+    n.tag.innerHTML = tex(ix.join(R`,\,`)); dg.append(n.tag); n.labs.push(n.tag);
+  }
 }
 
 // ---- routes from a node to L ----
@@ -312,7 +332,7 @@ function show(id, only) {
     const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
     e.el.setAttribute('marker-end', a ? (e.reg ? 'url(#m2)' : 'url(#m1)') : 'url(#m0)'); e.el.removeAttribute('marker-start'); e.el.classList.remove('dim');
   }
-  for (const n of Object.values(nodes)) { n.el.classList.toggle('on', onN.has(n.id)); n.el.classList.toggle('src', n.id === id); n.lab.classList.toggle('off', !!id && !onN.has(n.id)); }
+  for (const n of Object.values(nodes)) { n.el.classList.toggle('on', onN.has(n.id)); n.el.classList.toggle('src', n.id === id); for (const d of n.labs) d.classList.toggle('off', !!id && !onN.has(n.id)); }
 }
 
 // ---- the expressions ----
@@ -462,8 +482,8 @@ function showStep(i, only) {
   svg.classList.remove('hl'); dg.classList.remove('hl');
   const st = id => id === 'y' ? 'fut' : curS.has(id) ? 'cur' : stepOf[id] < at ? 'done' : 'fut';
   for (const n of Object.values(nodes)) {
-    const k = st(n.id); for (const c of ['done', 'cur', 'fut']) { n.el.classList.toggle(c, c === k); n.lab.classList.toggle(c, c === k); }
-    n.el.classList.remove('on', 'src'); n.lab.classList.remove('off');
+    const k = st(n.id); for (const c of ['done', 'cur', 'fut']) { n.el.classList.toggle(c, c === k); for (const d of n.labs) d.classList.toggle(c, c === k); }
+    n.el.classList.remove('on', 'src'); for (const d of n.labs) d.classList.remove('off');
   }
   for (const e of edges) {
     const a = on.has(e); e.el.classList.toggle('on', a); e.lab?.classList.toggle('on', a);
@@ -490,7 +510,7 @@ function setStep(i) {
 function setMode(m) {
   mode = m; document.body.dataset.mode = m; $('m-' + m).checked = true;
   svg.classList.toggle('bw', m === 'back'); dg.classList.toggle('bw', m === 'back');
-  for (const n of Object.values(nodes)) { n.lab.innerHTML = m === 'back' ? n.bwd : n.fwd; n.el.classList.remove('done', 'cur', 'fut'); n.lab.classList.remove('done', 'cur', 'fut'); }
+  for (const n of Object.values(nodes)) { n.lab.innerHTML = m === 'back' ? n.bwd : n.fwd; n.el.classList.remove('done', 'cur', 'fut'); for (const d of n.labs) d.classList.remove('done', 'cur', 'fut'); }
   cur = null;
   if (m === 'back') setStep(step); else render(pin);
 }
@@ -498,7 +518,8 @@ function render(id) {
   if (id === cur) return; cur = id; show(id);
   if (!id) { $('nt').textContent = 'No node selected'; $('nd').textContent = ''; $('rn').textContent = 'Hover over a node, or click one to keep it selected.'; $('routes').innerHTML = ''; $('back').innerHTML = ''; return; }
   const n = nodes[id];
-  $('nt').innerHTML = tex(n.eq || n.t); $('nd').innerHTML = mix(n.dr) + ' <span style="white-space:nowrap">(' + esc(n.sh[0].toUpperCase() + n.sh.slice(1)) + ')</span>';
+  $('nt').innerHTML = tex(n.eq || n.t); const ix = IX(id), by = !ix.length ? '' : typ(id) === 'W' ? 'Row ' + tex(ix[0]) + ', column ' + tex(ix[1]) + '; ' : 'Indexed by ' + tex(ix[0]) + '; ';
+  $('nd').innerHTML = mix(n.dr) + ' <span style="white-space:nowrap">(' + by + esc(by ? n.sh : n.sh[0].toUpperCase() + n.sh.slice(1)) + ')</span>';
   const box = $('routes');
   if (id === 'y') { $('rn').textContent = 'The labels are data: no gradient is taken with respect to them.'; box.innerHTML = ''; $('back').innerHTML = ''; return; }
   if (id === 'L') { $('rn').textContent = 'The loss itself: its derivative with respect to itself is 1, the starting point of every route.'; box.innerHTML = tex(R`\frac{\partial\mathcal L}{\partial\mathcal L}=1`, 1); $('back').innerHTML = ''; return; }
