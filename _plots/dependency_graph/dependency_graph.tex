@@ -220,15 +220,17 @@
     \ifnum#1<0 \def\es{be-plain}\else\ifnum\l>#1 \def\es{be-done}\else\ifnum\l=#1 \def\es{be-cur}\else\def\es{be-fut}\fi\fi\fi
     \draw[\es] (d\u) -- (hb\l);
   }
-  \node[dat,minimum size=11mm,text=black!45,draw=black!35] (x) at (0,0) {$\mathbf x$};
+  % the text block, 24cm wide, is centered under the diagram, and the heading starts where the text does
+  \path (current bounding box.west) coordinate (dW) (current bounding box.east) coordinate (dE);
+  \coordinate (tl) at ($(dW)!.5!(dE)+(-12cm,0)$);
   \ifnum#1<0
     % the local factors, written once, on layer 3; every layer has the same pattern
     \path (zb4) -- node[lab]{$\mathbf v_4$} (hb3);
     \path (d4) -- node[lab,above=1pt,fill=none]{$W_4^{\top}$} (hb3);
     \path (hb3) -- node[lab,above=1pt,fill=none]{$\odot\tanh'_3$} (d3);
-    \node[font=\bfseries,anchor=west] at (-.6,4.7) {The backward pass: each layer's $\boldsymbol{\delta}$, and the gradients made from it};
-    \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
-      A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\boldsymbol{\delta}_l=\bar{\boldsymbol{\zeta}}_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward $\mathbf x$, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
+    \node[font=\bfseries,anchor=west,inner xsep=0pt] at (tl |- 0,4.7) {The backward pass: each layer's $\boldsymbol{\delta}$, and the gradients made from it};
+    \node[align=left,anchor=north west,font=\small,text width=24cm,inner xsep=0pt] at (tl |- 0,-3.4) {%
+      A bar is the loss's derivative: $\bar u\equiv\partial\mathcal L/\partial u$, so $\boldsymbol{\delta}_l=\bar{\boldsymbol{\zeta}}_l$. Arrows point the way derivatives flow, from $\mathcal L$ back toward the input, and are labeled on layer 3 only, where $\tanh'_l\equiv1-\mathbf h_l^{2}$.\\[3pt]
       $\bar z_{l+1}=\dfrac{\alpha_{l+1}}{B}(o_{l+1}-y)$ is known once the forward pass is done.
       Then, from $l=n_\text{layers}-1$ down to $0$:\quad
       $\bar{\mathbf h}_l=\bar z_{l+1}\,\mathbf v_{l+1}+W_{l+1}^{\top}\boldsymbol{\delta}_{l+1}$ \;(no second term for $l=n_\text{layers}-1$),\qquad
@@ -244,11 +246,11 @@
   \else
     \pgfmathtruncatemacro\n{6-#1} \pgfmathtruncatemacro\u{#1+1} \pgfmathtruncatemacro\v{#1+2}
     \ifnum#1=5
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
+      \node[font=\bfseries,anchor=west,inner xsep=0pt] at (tl |- 0,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\mathbf h_{#1}$ feeds only head \u, so $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
     \else
-      \node[font=\bfseries,anchor=west] at (-.6,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\boldsymbol{\delta}_{\u}$: its own head, plus everything above it, already collected in $\boldsymbol{\delta}_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
+      \node[font=\bfseries,anchor=west,inner xsep=0pt] at (tl |- 0,4.7) {Step \n\ of 6: $\boldsymbol{\delta}_{#1}$.\quad\mdseries $\bar{\mathbf h}_{#1}=\bar z_{\u}\,\mathbf v_{\u}+W_{\u}^{\top}\boldsymbol{\delta}_{\u}$: its own head, plus everything above it, already collected in $\boldsymbol{\delta}_{\u}$. Then $\boldsymbol{\delta}_{#1}$ gives $\bar W_{#1}$ and $\bar{\mathbf b}_{#1}$.};
     \fi
-    \node[align=left,anchor=north west,font=\small,text width=24cm] at (-.8,-3.4) {%
+    \node[align=left,anchor=north west,font=\small,text width=24cm,inner xsep=0pt] at (tl |- 0,-3.4) {%
       \tikz[baseline=-.6ex]\node[b-cur,minimum size=4mm,anchor=center]{}; Computed in this step\quad
       \tikz[baseline=-.6ex]\node[b-done,minimum size=4mm,anchor=center]{}; Computed in earlier steps\quad
       \tikz[baseline=-.6ex]\node[b-fut,minimum size=4mm,anchor=center]{}; Not yet computed\quad
