@@ -145,10 +145,31 @@ svg.arch { position: relative; z-index: 1; }
 .code-tip .main dd:first-of-type { font-weight: 500; font-size: .86rem; }
 .code-tip a { color: var(--accent); }
 .code-tip p { margin-top: 8px; color: var(--muted); font-size: .76rem; }
+/* parameter-count links and their tooltip; .hl-* match the marks drawn in the diagram (HL in the script) */
+:root { --hl-e: var(--added); --hl-n: var(--dropped); }
+.pcount text { fill: var(--accent); text-decoration: underline; }
+.pcount { outline: none; }
+.pcount:focus-visible text { font-weight: 600; }
+.count-tip { background: var(--panel); max-width: none; }
+.count-eq { display: flex; gap: 8px; align-items: flex-start; text-align: center; }
+.count-eq > div { display: flex; flex-direction: column; align-items: center; }
+.count-eq :is(.term, .op) { display: flex; flex-direction: column; align-items: center; padding: 3px 10px; border: 2px solid transparent; }
+.count-eq .op { padding-inline: 0; }
+.count-eq .sym { font-family: "STIX Two Text", "Cambria Math", "Times New Roman", serif; font-size: 1.3rem; line-height: 30px; height: 30px; white-space: nowrap; }
+.count-eq .sym :is(sub, sup) { font-size: .68em; line-height: 1; }
+.count-eq .ss { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: left; line-height: 1; margin-left: 1px; }
+.count-eq .ss :is(sub, sup) { position: static; vertical-align: baseline; }
+.count-eq .val { font-family: var(--f-mono); font-size: .84rem; }
+.count-eq .what { color: var(--muted); font-size: .74rem; line-height: 1.3; margin-top: 4px; }
+.count-eq .hl-p { border: 2px dotted var(--ink); border-radius: 14px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.count-eq .hl-e { border: 2px dashed var(--hl-e); border-radius: 8px; background: color-mix(in srgb, var(--hl-e) 10%, transparent); }
+.count-eq .hl-n { border: 2px solid var(--hl-n); background: color-mix(in srgb, var(--hl-n) 10%, transparent); }
 /* equations (MathJax) and the training details */
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding-block: 2px; margin: 4px 0 !important; }
 .eqs { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
 .where { font-size: .84rem; color: var(--muted); }
+ul.where { margin: 0; padding-left: 1.3em; }
+.eq-h { margin: 14px 0 0; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; scroll-margin-top: 12px; }
 /* subsections: collapsed by default; a collapsed one says how many errata it holds */
 details.sub { border-top: 1px solid var(--line); padding-top: 10px; }
 .sub-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 12px; }
@@ -168,7 +189,10 @@ details[open] > summary .err-count { display: none; }
 .card p { font-size: .88rem; }
 .idx table { width: auto; min-width: 0; }
 .idx th, .idx td { white-space: nowrap; }
-.idx td:last-child { white-space: normal; }
+.idx tbody :is(th, td) { vertical-align: top; }
+.idx tbody :is(th, td) > div { line-height: 1.75; }
+.idx tbody th, .idx td:last-child { white-space: normal; }
+.idx tbody th { min-width: 300px; } .idx td:last-child { min-width: 240px; }
 .idx tbody th { font: inherit; color: inherit; letter-spacing: normal; }
 .card table { min-width: 0; font-size: .82rem; }
 .card th, .card td { padding: 5px 6px; }
@@ -201,17 +225,42 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
   </header>
 
   <section id="indices">
-    <h2>Indices</h2>
+    <h2>Array indices and shapes</h2>
     <p class="note">The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Within one equation, an index takes the same value everywhere it appears — such as \(i_2\), whether it is written \(i_{l-1}\) with \(l=3\) or \(i_{m-1}\) with \(m=3\). A summed index is local to its sum. If an expression involving indices \(a\) and \(b\) (for example) is multiplied by \([a{=}b]\) — a Kronecker delta in Iverson bracket notation, equal to 1 if \(a=b\) or 0 otherwise — then every instance of the product for which \(a\neq b\) is zero.</p>
     <div class="scroll idx" id="index-table"></div>
-    <script src="index_table.js"></script>
-    <script>document.getElementById('index-table').innerHTML = indexTable(t => '\\(' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '\\)');</script>
-    <p class="note">\(\boldsymbol{\zeta}_l\) is the \(l^{\text{th}}\) layer's pre-activation, so \(\mathbf{h}_l = \tanh\boldsymbol{\zeta}_l\), and \(N_l\) is its number of nodes. The Reactome mask \(M_l\) and the dropout mask \(\mathbf{d}_l\) share the indices of \(W_l\) and \(\mathbf{h}_l\). The sample index \(k\) appears only in sums over samples, as in \(y[k]\), sample \(k\)'s label.</p>
+    <script>
+    // Each row: quantities, indices, shape, what each index runs over. A cell with several entries puts each on its own line.
+    // $...$ is TeX and the rest is plain text.
+    {
+      const ROWS = [
+        [['The layers themselves', '$N_l$ (node count)', '$E_l$ (incoming edge count, which is also the number of trainable weights)', '$N_l^{\\text{params}}$ (parameter count)', '$\\rho_l$ (dropout rate; $l\\le 4$)'], ['$l$'], ['one value per layer'], ['$0,\\dots,5$ ($-1$ for the inputs, which have only $N_{-1}$)']],
+        [['$\\mathbf x\\equiv\\mathbf h_{-1}$ (the inputs)'], ['$i_{-1}$'], ['$N_{-1}=27{,}687$'], ['$1,\\dots,N_{-1}$ (inputs: three per gene)']],
+        [['$x_{i_0,t}$ (the same inputs, by gene and data type)', '$w_{i_0,t}$ (their weights)'], ['$i_0$', '$t$'], ['$N_0\\times 3$'], ['$1,\\dots,N_0$ (genes)', 'mut, del, amp (data types)']],
+        [['$\\boldsymbol{\\zeta}_l=W_l\\mathbf h_{l-1}+\\mathbf b_l$ (pre-activation)'], ['$j_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
+        [['$\\mathbf h_l=\\tanh(\\boldsymbol{\\zeta}_l)$ (activation)', '$\\mathbf d_l$ (dropout mask)', '$\\tilde{\\mathbf h}_l$ (activation after dropout)', '$s_{i_l}$ (DeepLIFT importance)'], ['$i_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
+        [['$W_l$ (weight matrix, 0 where there is no edge)', '$M_l$ (Reactome mask: 1 where there is an edge, else 0)'], ['$p_l$', '$i_{l-1}$'], ['$N_l\\times N_{l-1}$'], ['$1,\\dots,N_l$ (rows: layer $l$\'s nodes)', '$1,\\dots,N_{l-1}$ (columns: the nodes they read)']],
+        [['$\\mathbf w_l$ (trainable weights, as P-NET stores them)'], ['$q_l$'], ['$E_l$'], ['$1,\\dots,E_l$ (layer $l$\'s incoming edges)']],
+        [['$Q_l$ (edge list: the mask, as P-NET stores it)'], ['$q_l$', 'column (no symbol)'], ['$E_l\\times 2$'], ['$1,\\dots,E_l$ (rows: layer $l$\'s incoming edges)', '1 (the edge\'s input, $i_{l-1}$), 2 (its node, $p_l$)']],
+        [['$\\mathbf b_l$ (biases)', '$\\boldsymbol{\\delta}_l$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l$)'], ['$p_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
+        [['The side heads themselves', '$z_m$ (pre-activation)', '$o_m$ (output)', '$c_m$ (bias)', '$\\alpha_m$ (loss coefficient)', '$\\mu_m$ (L2 coefficient)'], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
+        [['$\\mathbf v_m$ (weights)'], ['$i_{m-1}$'], ['$N_{m-1}$'], ['$1,\\dots,N_{m-1}$ (nodes of the layer the head reads)']],
+        [['Samples, as in $y[k]$ (sample $k$\'s label)'], ['$k$'], ['one value per sample'], ['$1,\\dots,B$ (a batch, $B=50$), or all 807 training samples']],
+        [['$\\kappa_y$ (class weight)', '$N_y$ (training samples in the class)'], ['$y$'], ['one value per class'], ['0 (primary), 1 (metastatic)']],
+        [['$\\eta_e$ (learning rate)'], ['$e$'], ['one value per epoch'], ['$1,\\dots,300$ (epochs)']],
+        [['$\\hat y$ (overall prediction)', '$\\theta$ (decision threshold)', '$\\mathcal L$ (loss)', '$\\Omega$ (L2 penalty)', '$\\lambda$ (L2 coefficient of the layers)'], ['none'], ['scalars'], ['N/A']],
+      ];
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const cell = lines => lines.map(s => `<div>\u200b${s.split('$').map((t, i) => i % 2 ? '\\(' + esc(t) + '\\)' : esc(t)).join('')}</div>`).join('');
+      document.getElementById('index-table').innerHTML = '<table class="index-table"><thead><tr>' + ['Quantity', 'Index', 'Shape', 'Runs over'].map(h => `<th scope="col">${h}</th>`).join('') + '</tr></thead><tbody>' +
+        ROWS.map(([q, ...rest]) => `<tr><th scope="row">${cell(q)}</th>${rest.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+    }
+    </script>
+    <p class="note"><a href="#stored-weights">How P-NET stores the mask and weights</a> relates \(Q_l\) and \(\mathbf{w}_l\) to \(M_l\) and \(W_l\), and <a href="#param-count">Parameter count</a> gives the formula for \(N_l^{\text{params}}\). The sample index \(k\) is written only where samples are told apart, as in \(y[k]\).</p>
   </section>
 
   <section>
     <h2>Layer by layer</h2>
-    <p class="note">Hover over, tap or Tab to any vector or matrix in the diagram to see the code that creates it. The tooltip follows the cursor. Click to hold it in place and use its links, and click the same part again to let it go. With the keyboard, the left and right arrow keys move between parts.</p>
+    <p class="note">Hover over, tap or Tab to any vector or matrix in the diagram to see the code that creates it. The tooltip follows the cursor. Click to hold it in place and use its links, and click the same part again to let it go. With the keyboard, the left and right arrow keys move between parts. Hover over or Tab to a parameter count to see how it's calculated, and click it to go to the formula.</p>
     <figure class="arch-fig">
       <div class="scroll" id="arch-scroll">
       <div class="stage" id="arch-stage">
@@ -249,11 +298,14 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <g id="arch-cols"></g>
         <g id="arch-heads"></g>
         <g id="arch-reg"></g>
+        <g id="arch-params"></g>
+        <g id="arch-hl" pointer-events="none"></g>
       </svg>
       <svg class="callout" id="callout" aria-hidden="true"></svg>
       </div>
       </div>
       <div class="code-tip" id="code-tip" role="tooltip" hidden></div>
+      <div class="code-tip count-tip" id="count-tip" role="tooltip" hidden></div>
       <figcaption>Bar heights are on a log scale (node count). The counts row gives each layer's nodes and parameters: one weight per incoming edge plus one bias per node. Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed boxes mark the parts magnified in the panels above the diagram: the first gene with its three inputs, and head o6 with its 26 weights from h5. Regularization is marked in violet: <span class="lam">L2</span> marks the weights the L2 penalty Ω includes, followed by their coefficient (λ for the layers' masked weights, μ<sub>1</sub>–μ<sub>6</sub> for the heads' weights; see <a href="#reg-h">Regularization</a> below), and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output, drawn where the band enters the next layer. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">Erratum 4</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. Columns are indexed so that layer <i>l</i> and head <i>m</i> share a column when <i>l</i> = <i>m</i>. Head o<sub><i>m</i></sub> reads h<sub><i>m</i>−1</sub>, the layer one column to its left, so o1 reads h0 and o6 reads h5. The translucent band from the layer to the head stands for its n connections. It is drawn like the masked bands, but nothing is masked: it is 100% dense. There is no hidden layer inside a head and no one-to-one wiring. The heads' losses are scaled by α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
     </figure>
 
@@ -341,7 +393,23 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         \hat{y} &= \tfrac{1}{6}\textstyle\sum_{m=1}^{6} o_m, \qquad \text{predict metastatic if } \hat{y} \ge \theta
       \end{aligned} \]
       <p class="where">\(i_0\) indexes the gene nodes of \(\mathbf{h}_0\), \(l\) the layers and \(m\) the heads. \(x_{i_0,t}\) is gene \(i_0\)'s input of data type \(t\), 0 or 1, and \(w_{i_0,t}\) is its weight, the entry of \(W_0\) that links them. \(W_l\) has a row for each node of layer \(l\) and a column for each node of layer \(l-1\). The \(l^{\text{th}}\) layer's Reactome mask \(M_l\), the same shape, is 1 where a gene or pathway belongs to the parent pathway and 0 elsewhere, and \(W_l\) is 0 wherever \(M_l\) is: those entries are not parameters, so training never changes them. \(\tilde{\mathbf{h}}\) is the layer after dropout. Dropout is never applied (<a href="#err-dropout">Erratum 4</a>), so \(\tilde{\mathbf{h}} = \mathbf{h}\). The heads would read \(\mathbf{h}\) before dropout.</p>
-      <p class="where"><strong>How P-NET keeps the masked-out entries at 0.</strong> It never stores a full \(W_l\). Each masked layer's only trainable variable is a flat vector of the kept weights, one per edge (15,651 for \(W_1\), not \(1{,}387 \times 9{,}229\)), and every forward pass writes them into a full-size matrix with zeros elsewhere (<span class="mono">tf.scatter_nd</span> in <span class="mono">SparseTF</span>; the gene layer's <span class="mono">Diagonal</span> stores its 27,687 weights the same way). The zeros are rebuilt on each pass rather than stored, so the optimizer has nothing there to update, and gradients reach only the kept weights. A full trainable matrix would not stay masked on its own: the gradient at a zero entry, \(\sum_k (\boldsymbol{\delta}_l[k])_{p_l}(\mathbf{h}_{l-1}[k])_{i_{l-1}}\), is generally not zero, so the first update would fill it in, and only multiplying by \(M_l\) on every pass would keep it out.</p>
+      <h3 class="eq-h" id="stored-weights">How P-NET stores the mask and weights</h3>
+      <p class="where">P-NET never stores a full \(W_l\). For each layer it keeps two arrays, both with one entry per incoming edge:</p>
+      <ul class="where">
+        <li>\(\mathbf{w}_l \in \mathbb{R}^{E_l}\), the trainable weights (<span class="mono">kernel_vector</span> in the code, or <span class="mono">kernel</span> for the gene layer). Its length is the layer's edge count: 15,651 for \(\mathbf{w}_1\), against \(1{,}387 \times 9{,}229 = 12{,}800{,}623\) entries in \(W_1\).</li>
+        <li>\(Q_l\), an \(E_l \times 2\) list of edges (<span class="mono">nonzero_ind</span>). Its \(q_l^{\text{th}}\) row holds the input \(i_{l-1}\) and the node \(p_l\) that the weight \((\mathbf{w}_l)_{q_l}\) connects. It is fixed, not trained.</li>
+      </ul>
+      \[ \begin{aligned}
+        (M_l)_{p_l,\,i_{l-1}} &= \sum_{q_l=1}^{E_l} \big[(Q_l)_{q_l} = (i_{l-1},\, p_l)\big] \\
+        (W_l)_{p_l,\,i_{l-1}} &= \sum_{q_l=1}^{E_l} (\mathbf{w}_l)_{q_l}\, \big[(Q_l)_{q_l} = (i_{l-1},\, p_l)\big] \\
+        E_l &= \sum_{p_l=1}^{N_l} \sum_{i_{l-1}=1}^{N_{l-1}} (M_l)_{p_l,\,i_{l-1}}
+      \end{aligned} \]
+      <p class="where">Each edge is listed once, so at most one term of each sum is nonzero: an entry of \(W_l\) is its edge's weight if the edge exists and 0 otherwise, and \(W_l = M_l \odot W_l\).</p>
+      <p class="where">For h1–h5 (<span class="mono">SparseTF</span>), the code works with the transposes. It is given \(M_l^{\top}\), reads \(Q_l\) from it once (<span class="mono">np.nonzero</span>), and on every forward pass builds \(W_l^{\top}\) from \(Q_l\) and \(\mathbf{w}_l\) (<span class="mono">tf.scatter_nd</span>). The gene layer (<span class="mono">Diagonal</span>) needs no mask, because gene \(p_0\) always reads inputs \(3p_0 - 2\) to \(3p_0\), so \((Q_0)_{q_0} = (q_0, \lceil q_0/3 \rceil)\). It multiplies the inputs by \(\mathbf{w}_0\) one by one and adds up each run of three, which gives the same result as \(W_0\mathbf{x}\) without building \(W_0\). (The code counts from 0, not 1.)</p>
+      <p class="where">This is what keeps the masked-out entries at 0. They are never stored as variables, so the optimizer has nothing there to update, and gradients reach only \(\mathbf{w}_l\). A full trainable matrix would not stay masked on its own: the gradient at a zero entry, \(\sum_k (\boldsymbol{\delta}_l[k])_{p_l}(\mathbf{h}_{l-1}[k])_{i_{l-1}}\), is generally not zero, so the first update would fill it in, and only multiplying by \(M_l\) on every pass would keep it out.</p>
+      <h3 class="eq-h" id="param-count">Parameter count</h3>
+      \[ N_l^{\text{params}} \;=\; \underbrace{E_l}_{\text{weights } \mathbf{w}_l} \;+\; \underbrace{N_l}_{\text{biases } \mathbf{b}_l} \qquad\qquad \text{for example,}\quad N_1^{\text{params}} = 15{,}651 + 1{,}387 = 17{,}038 \]
+      <p class="where">A layer has one trainable weight per incoming edge and one bias per node. The zeros of \(W_l\) and the edge list \(Q_l\) are not parameters. Side heads are counted separately: the \(m^{\text{th}}\) head has \(N_{m-1}\) weights and one bias.</p>
     </div>
 
     <details class="sub">
@@ -575,7 +643,7 @@ const rowLabel = (r, lines) => {
 };
 const L_ = ['l', 'mi'], M_ = ['m', 'mi'];
 rowLabel(0, [['Index of layer (', L_, ') and head (', M_, ')'], ['(aligned so ', L_, ' = ', M_, ')']]);
-rowLabel(1, [['Node & parameter counts']]);
+rowLabel(1, [[L_, ['th', '^'], ' layer'], ['node count (', ['N', 'mi'], ['l', 'mi_'], ') & parameter count']]);
 rowLabel(2, [[L_, ['th', '^'], ' layer activation ', ['h', 'mb'], ['l', 'mi_']]]);
 rowLabel(3, [[L_, ['th', '^'], ' layer']]);
 rowLabel(5, [[M_, ['th', '^'], ' side head and'], ['activation (i.e. prediction) ', ['o', 'mi'], ['m', 'mi_']]]);
@@ -584,6 +652,8 @@ rowLabel(7, [['Binary classification,'], ['given threshold ', ['θ', 'mi']]]);
 // the index row's value for column 7 (index 6), which has a head but no layer
 rich(gC, cx(7), 30, 14, [['6', 'm']], { 'text-anchor': 'middle', fill: 'var(--ink)' });
 
+// the texts a layer's parameter-count formula refers to, by column
+const nodeText = [], edgeText = [], paramText = [], gP = document.getElementById('arch-params');
 cols.forEach((c, i) => {
   const h = hgt(c.n);
   if (i < cols.length - 1) {
@@ -591,25 +661,22 @@ cols.forEach((c, i) => {
     const pW = part(gB, 'W' + i);
     pW.appendChild(el('polygon', { points: `${x1},${CY - h / 2} ${x2},${CY - h2 / 2} ${x2},${CY + h2 / 2} ${x1},${CY + h / 2}`, fill: 'var(--band)', class: 'shape' }));
     const mx = (x1 + x2) / 2;
-    gBL.appendChild(el('text', { x: mx, y: CY - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, links[i][0]));
+    edgeText[i + 1] = gBL.appendChild(el('text', { x: mx, y: CY - 3, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, links[i][0]));
     gBL.appendChild(el('text', { x: mx, y: CY + 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, links[i][1]));
   }
   const pH = part(gC, 'h' + (i - 1));
   // index row: the index, then what the layer's nodes are
   rich(pH, cx(i), 30, 14, [[String(i - 1).replace('-', '−'), 'm']], { 'text-anchor': 'middle', fill: 'var(--ink)' });
   pH.appendChild(el('text', { x: cx(i), y: 48, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, c.sub));
-  // counts row
-  pH.appendChild(el('text', { x: cx(i), y: 81, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n) + ' nodes'));
-  if (c.w) {  // numbers right-aligned on the column's center line, words left-aligned after them
+  // counts row (the parameter count sits outside the vector's group, since it has its own link and tooltip)
+  nodeText[i] = add(pH, 'text', { x: cx(i), y: 92, 'text-anchor': 'middle', 'font-size': 11.5, fill: 'var(--ink)', 'font-weight': 500 }, fmt(c.n) + ' nodes');
+  if (c.w) {
     if (c.params !== c.w + c.n) throw new Error(c.name + ': params != weights + biases');
-    [['', c.w, 'weights'], ['+ ', c.n, 'biases'], ['= ', c.params, 'params']].forEach(([op, v, word], r) => {
-      const t = add(pH, 'text', { y: 98 + 14 * r, 'font-size': 10.5, fill: 'var(--muted)' });
-      add(t, 'tspan', { x: cx(i) - 3, 'text-anchor': 'end' }, op + fmt(v));
-      add(t, 'tspan', { x: cx(i) + 3 }, word);
-    });
+    const a = add(gP, 'a', { href: '#param-count', class: 'pcount', 'data-col': i, 'aria-label': `${fmt(c.params)} parameters in ${c.name}: ${fmt(c.w)} edges plus ${fmt(c.n)} nodes. See the formula`, 'aria-describedby': 'count-tip' });
+    paramText[i] = add(a, 'text', { x: cx(i), y: 114, 'text-anchor': 'middle', 'font-size': 11 }, fmt(c.params) + ' parameters');
   } else {  // inputs that are 0 in every training sample
-    pH.appendChild(el('text', { x: cx(i), y: 98, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--dead)' }, '8,595 (31%)'));
-    pH.appendChild(el('text', { x: cx(i), y: 112, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, 'never 1 in training'));
+    pH.appendChild(el('text', { x: cx(i), y: 109, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--dead)' }, '8,595 (31%)'));
+    pH.appendChild(el('text', { x: cx(i), y: 123, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, 'never 1 in training'));
   }
   // activation row: x ≡ h₋₁, h₀, …, h₅
   const sub = String(i - 1).replace('-', '−');
@@ -845,6 +912,38 @@ CODE.pred = { title: 'prediction: mean of the six heads', rows: [
   box.addEventListener('focusout', e => { if (!box.contains(e.relatedTarget)) later(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { if (box.contains(document.activeElement)) open.focus(); hide(); } });
   document.addEventListener('pointerdown', e => { if (open && !box.contains(e.target) && !e.target.closest('.part')) hide(); });
+}
+
+// ---------- parameter counts: the formula as a tooltip, with its quantities marked alike in the tooltip and the diagram ----------
+// each quantity has its own color, corner shape and line style; .hl-* (CSS) is the tooltip's version of the same styles
+{
+  const HL = { p: { rx: 9, stroke: 'var(--ink)', 'stroke-dasharray': '0.1 3.4', 'stroke-linecap': 'round', 'stroke-width': 2 },
+    e: { rx: 6, stroke: 'var(--hl-e)', 'stroke-dasharray': '6 3', 'stroke-width': 1.8 }, n: { rx: 0, stroke: 'var(--hl-n)', 'stroke-width': 1.8 } };
+  const tip = document.getElementById('count-tip'), fig = tip.parentElement, gHL = document.getElementById('arch-hl');
+  const mark = (t, k) => { const b = t.getBBox(); add(gHL, 'rect', { x: b.x - 5, y: b.y - 1.5, width: b.width + 10, height: b.height + 3, fill: HL[k].stroke, 'fill-opacity': 0.1, ...HL[k] }); };
+  const hide = () => { tip.hidden = true; gHL.textContent = ''; };
+  const show = a => {
+    hide();
+    const i = +a.dataset.col, c = cols[i], l = i - 1;
+    const term = (k, sym, v, what) => `<div class="term hl-${k}"><span class="sym">${sym}</span><span class="val">${fmt(v)}</span></div><div class="what">${what}</div>`;
+    const op = t => `<div class="op"><span class="sym">${t}</span><span class="val">${t}</span></div>`;
+    tip.innerHTML = `<h3>Parameter count of layer ${l}</h3><div class="count-eq"><div>${term('p', `<i>N</i><span class="ss"><sup>params</sup><sub>${l}</sub></span>`, c.params, 'parameters')}</div>${op('=')}` +
+      `<div>${term('e', `<i>E</i><sub>${l}</sub>`, c.w, 'incoming edges<br>(one weight each)')}</div>${op('+')}<div>${term('n', `<i>N</i><sub>${l}</sub>`, c.n, 'nodes<br>(one bias each)')}</div></div>`;
+    mark(paramText[i], 'p'); mark(edgeText[i], 'e'); mark(nodeText[i], 'n');
+    tip.hidden = false;
+    // above the node count, or, if there's no room, below the edge count: either way it covers none of the marks
+    const f = fig.getBoundingClientRect(), n = nodeText[i].getBoundingClientRect(), e = edgeText[i].getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(0, Math.min(f.width - w, n.left + n.width / 2 - f.left - w / 2)) + 'px';
+    tip.style.top = (n.top - h - 10 >= 0 ? n.top - h - 10 : e.bottom + 10) - f.top + 'px';
+  };
+  document.querySelectorAll('.pcount').forEach(a => {
+    a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(a); });
+    a.addEventListener('pointerleave', () => { if (document.activeElement !== a || !a.matches(':focus-visible')) hide(); });
+    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) show(a); });
+    a.addEventListener('blur', hide);
+    a.addEventListener('click', hide);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 }
 
 // ---------- side heads: the spec table, and head o6 magnified with its 26 trained weights ----------
