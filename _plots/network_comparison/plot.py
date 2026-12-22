@@ -1,6 +1,6 @@
 """Draw the comparison figures and write scores.csv. Usage: python plot.py REPO_FOLDER runs.npz"""
 import sys; from os.path import dirname, realpath; HERE = dirname(realpath(__file__)); sys.path.insert(0, HERE)
-import itertools, analyze as A, numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+import itertools, analyze as A, numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt, matplotlib.mlab, matplotlib.patheffects
 from sklearn.metrics import roc_curve, precision_recall_curve
 plt.rcParams.update({'font.family': ['Helvetica Neue', 'Arial', 'DejaVu Sans'], 'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.edgecolor': '#c2c2c2', 'text.color': '#191919',
     'axes.labelcolor': '#666666', 'xtick.color': '#666666', 'ytick.color': '#666666', 'axes.grid': True, 'grid.color': '#e7e7e7', 'grid.linewidth': .8, 'axes.axisbelow': True, 'xtick.major.size': 0, 'ytick.major.size': 0,
@@ -73,10 +73,21 @@ save(fig, '1_roc_and_precision_recall.png', 'Original vs longest-route network',
 order = list(NAME); col = lambda c, other='#8a8a8a': BLUE if c == 'original' else ORANGE if c.startswith('longest') else AQUA if c.startswith('single') else PINK if c in ('carry', 'skip') else BROWN if c.startswith(('signed', 'levels', 'no_bias')) else other
 cells = [('Test AUC', S, 0), ('Validation AUC', V, 0), ('Test AUPRC', S, 1), ('Test accuracy', S, 2)]
 import schematics as SC
+def cloud(v, cut=2):
+    """Smoothed distribution of v (a Gaussian kernel, Scott's bandwidth), scaled to a peak of 1 and drawn to cut bandwidths past the data."""
+    kde = matplotlib.mlab.GaussianKDE(v); bw = kde.factor * v.std(ddof=1); x = np.linspace(v.min() - cut * bw, v.max() + cut * bw, 200); d = kde(x); return x, d / d.max()
+def raincloud(a, v, i, u, color, r):
+    """v's distribution and average above, its box plot in the middle, and every value below, around height i. u: inches (the y axis's units) per unit of height."""
+    x, d = cloud(v); base = i + .05 * u
+    a.fill_between(x, base - .28 * u * d, base, color=color, alpha=.3, lw=0, zorder=2); a.plot(x, base - .28 * u * d, color=color, lw=1.1, zorder=2)
+    line = dict(color=color, lw=1.2, solid_capstyle='butt'); a.boxplot(v, positions=[i + .14 * u], widths=.12 * u, orientation='horizontal', showfliers=False, showcaps=False, manage_ticks=False, patch_artist=True, zorder=3,
+        boxprops=dict(facecolor=color, edgecolor=color, lw=.8, alpha=.55), whiskerprops=line, medianprops=dict(color=INK, lw=1.6, solid_capstyle='butt'))
+    a.plot([v.mean()] * 2, [base, i - .26 * u], color=INK, lw=1.4, solid_capstyle='butt', zorder=4)  # the average, up to its number
+    a.scatter(v, i + u * (.31 + r.uniform(-.065, .065, len(v))), s=13, color=color, alpha=.55, lw=0, zorder=2)
 WIDTH = 10.5  # inches, for every figure; type sizes assume it is shrunk to about 6.5 on a page
 def scores(rows, file, title, caption, diagram=None):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py), and a legend below."""
-    label_w, diagram_w, row, sub, foot, u = (2.55, 2.95, 1.12, .74, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12), .9) if diagram else (3.85, 0, .68, .6, .5, .68)
+    label_w, diagram_w, row, sub, foot, u = (2.55, 2.95, 1.12, .74, {'fixes': 1.45, 'longest': .85}.get(diagram[0], 1.12), .9) if diagram else (3.85, 0, .68, .64, .5, .68)
     fig = plt.figure(figsize=(WIDTH, 5)); groups = [list(g) for _, g in itertools.groupby(rows, NAME.get)]  # setups that share a name are listed under it
     names = [fit(fig, NAME[g[0]], 11, label_w - .15) for g in groups]; at, mid, tops, ends, h = {}, [], [], [], 0  # inches below the panels' top: each setup's scores, each group's middle, name and end
     for g, name in zip(groups, names):
@@ -90,7 +101,7 @@ def scores(rows, file, title, caption, diagram=None):
     for e in ends[:-1]: fig.add_artist(matplotlib.lines.Line2D([.15 / WIDTH, 1 - .1 / WIDTH], [Y(e) / hgt] * 2, color='#d9d9d9', lw=.8))  # between setups with different names
     for j, (t, D, k) in enumerate(cells):
         x0 = label_w + j * step; rule([x0 / WIDTH] * 2, [bot - .3 / hgt, 1 - .1 / hgt])  # separators between the panels
-        a = fig.add_axes([(x0 + .1) / WIDTH, bot, (step - .2) / WIDTH, top - bot]); v = np.concatenate([D[c][:, k] for c in rows if c != 'longest_top']); pad = .07 * np.ptp(v); l = v.min() - pad, v.max() + pad
+        a = fig.add_axes([(x0 + .1) / WIDTH, bot, (step - .2) / WIDTH, top - bot]); v = np.concatenate([cloud(D[c][:, k])[0] for c in rows if c != 'longest_top']); pad = .02 * np.ptp(v); l = v.min() - pad, v.max() + pad
         a.axvline(D['original'][:, k].mean(), color=MUTE, lw=1.3, dashes=(4, 2.7), zorder=1); a.set(xlim=l, ylim=(h, 0)); a.set_title(t, size=11); a.grid(axis='y', visible=False)
         a.xaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter('%.2f')); a.tick_params(labelsize=10); a.set_yticks([]); a.spines['left'].set_visible(False)
         half = .21 / (step - .2) * (l[1] - l[0])  # half an average's label, kept inside the panel
@@ -101,8 +112,8 @@ def scores(rows, file, title, caption, diagram=None):
         for c in rows:
             i = at[c]; v = D[c][:, k]; box = dict(fc='white', ec='none', pad=.8)
             if c == 'longest_top': a.text(l[0], i, '\u2190 off the scale\n(average %.2f)' % v.mean(), va='center', size=9.5, color=MUTE, bbox=box, zorder=6); continue
-            a.scatter(v, i + u * (.06 + r.uniform(-.17, .17, len(v))), s=16, color=col(c), alpha=.45, lw=0, zorder=2); a.scatter(v.mean(), i + u * .06, s=65, color=col(c), edgecolor='white', lw=1.6, zorder=4)
-            a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - u * .16, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=5, bbox=box)
+            raincloud(a, v, i, u, col(c), r)
+            a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - u * .25, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=6, path_effects=[matplotlib.patheffects.withStroke(linewidth=2.5, foreground='white', alpha=.85)])
     def label(lines, y):  # right-aligned lines of (text, size, color, height), from y inches down
         for t, size, color, h in lines: fig.text((label_w - .08) / WIDTH, y / hgt, t, ha='right', va='top', size=size, color=color); y -= h
     for g, name, t in zip(groups, names, tops):  # each name, with its loss coefficients below it: one line for a lone setup, one entry beside each row of scores for variants
@@ -121,7 +132,10 @@ def scores(rows, file, title, caption, diagram=None):
         if long: SC.size_key(fig.add_axes([(WIDTH - dw - .08) / WIDTH, .05 / hgt, dw / WIDTH, (foot - .05) / hgt]))  # in the diagrams' column, so it doesn't seem to describe the scores
         else: rule([.15 / WIDTH, 1 - .1 / WIDTH], [(foot - .5) / hgt] * 2); SC.legend(fig.add_axes([.2 / WIDTH, .05 / hgt, (WIDTH - .3) / WIDTH, (foot - .6) / hgt]), diagram[0], diagram[1], dw / SC.W)
     save(fig, file, title, caption)
-dots = 'Small dots: one training each (20 per setup). Large dots: their average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; setups listed under one name differ only in α.'
+dots = 'Small dots: one training each (20 per setup). Above them: a box plot (box: middle half of the trainings; black line: median; whiskers: the rest, up to 1.5 box lengths away) and the trainings’ smoothed distribution, whose tails extend a little past the actual scores; every peak is drawn at the same height. Vertical line and number: average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; setups listed under one name differ only in α. ' \
+    'Smoothed distributions: Gaussian kernel density estimates of each setup’s 20 scores, from matplotlib.mlab.GaussianKDE(scores) with its default bw_method=None, which is Scott’s rule: ' \
+    'the kernel’s standard deviation is n^(−1/5) (0.549 for n = 20) times the scores’ sample standard deviation (n − 1 in the denominator). Each estimate is evaluated at 200 evenly spaced points (numpy.linspace), ' \
+    'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
 GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes',
            'Errata 2\u20134 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 2) act only on the training loss: '
