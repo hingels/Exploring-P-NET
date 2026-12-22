@@ -1,0 +1,98 @@
+% Which indices each of P-NET's quantities uses, in the notation of pnet_one_file_manual.py.
+% Build: pdflatex index_matrix.tex && pdftoppm -r 300 -png -singlefile index_matrix.pdf index_matrix
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage[scaled=.92]{helvet}
+\renewcommand\familydefault{\sfdefault}
+% one color per index that is a dimension of an array; the same color marks its size in the Shape column
+\definecolor{head}{HTML}{DFE3E8}  % header band
+\definecolor{ck}{HTML}{F9D9A8}  % sample
+\definecolor{cn}{HTML}{B9D7F2}  % node
+\definecolor{cp}{HTML}{BFE3C6}  % input node
+\definecolor{cq}{HTML}{DCCBEF}  % edge
+\renewcommand\to{\mkern1.5mu.\mkern-1mu.\mkern-1mu.\mkern1.5mu}  % a compact "..." for ranges
+\newcommand\nl{n_\text{layers}}
+\newlength\rh \setlength\rh{.53cm}
+\tikzset{
+  every node/.style={inner sep=0pt,font=\small},
+  chip/.style={rounded corners=2.5pt,text height=.27cm,text depth=.13cm,inner xsep=2.5pt},
+  dim/.style={chip,minimum width=.8cm},                      % a dimension of the array
+  sel/.style={chip,minimum width=.8cm,draw=black!60,fill=white}, % picks which array
+  hl/.style={anchor=base,font=\small\bfseries}, % column headings
+  gl/.style={anchor=base,font=\scriptsize\bfseries,text=black!60}, % group labels
+}
+% sizes, for the Shape column
+\newcommand\sz[2]{\tikz[baseline=(s.base)]\node[chip,fill=#1] (s) {$#2$};}
+\newcommand\SB{\sz{ck}{B}} \newcommand\SN{\sz{cn}{N_l}} \newcommand\SP[1]{\sz{cp}{N_{#1}}} \newcommand\SE{\sz{cq}{E_l}}
+\newcommand\by{$\,{\times}\,$}
+% column centers
+\def\xl{6.95} \def\xm{8.5} \def\xk{9.75} \def\xn{10.85} \def\xp{12.05} \def\xq{13.15} \def\xs{13.95} \def\xe{15.95}
+\newcounter{r}
+\newcommand\cel[4]{\if\relax\detokenize{#4}\relax \fill[black!18] (#2,\yy) circle (1pt);\else\node[#1,#3] at (#2,\yy) {$#4$};\fi}
+% \row{symbol}{description}{l}{m}{k}{node}{input node}{edge}{shape}
+\newcommand\row[9]{%
+  \pgfmathsetlengthmacro\yy{-\value{r}*\rh}
+  \ifodd\value{r}\relax\else\fill[black!4] (-.1,\yy-.5\rh) rectangle (\xe,\yy+.5\rh);\fi
+  \node[anchor=base west] at (0,\yy-.1cm) {$#1$};
+  \node[anchor=base west] at (1.0,\yy-.1cm) {#2};
+  \cel{sel}{\xl}{}{#3}\cel{sel}{\xm}{}{#4}%
+  \cel{dim}{\xk}{fill=ck}{#5}\cel{dim}{\xn}{fill=cn}{#6}\cel{dim}{\xp}{fill=cp}{#7}\cel{dim}{\xq}{fill=cq}{#8}%
+  \node[anchor=base west] at (\xs,\yy-.1cm) {#9};
+  \stepcounter{r}}
+\newcommand\group[1]{%
+  \pgfmathsetlengthmacro\yy{-\value{r}*\rh}
+  \draw[black!45] (-.1,\yy+.5\rh) -- (\xe,\yy+.5\rh);
+  \node[gl,anchor=base west] at (0,\yy-.1cm) {#1};
+  \stepcounter{r}}
+% \irow{what the row says about each index}{cells}
+\newcommand\irow[2]{%
+  \pgfmathsetlengthmacro\yy{-\value{r}*\rh}
+  \node[anchor=base east,font=\footnotesize,text=black!65] at (6.0,\yy-.1cm) {#1};
+  #2\stepcounter{r}}
+\newcommand\txt[2]{\node[anchor=base,font=\footnotesize] at (#1,\yy-.1cm) {#2};}
+\newcommand\scalar{\textcolor{black!55}{scalar}}
+\begin{document}
+\begin{tikzpicture}
+  % the indices themselves, in the header; their cells double as the color key
+  \setcounter{r}{0}
+  \fill[head] (-.1,.5\rh) rectangle (\xe,-3.5\rh);
+  \pgfmathsetlengthmacro\yy{0}\stepcounter{r}
+  \node[hl] at (\xl*.5+\xm*.5,\yy-.1cm) {Which array};
+  \node[hl] at (\xk*.5+\xq*.5,\yy-.1cm) {Position within the array};
+  \irow{index}{\cel{sel}{\xl}{}{l}\cel{sel}{\xm}{}{m}\cel{dim}{\xk}{fill=ck}{k}\cel{dim}{\xn}{fill=cn}{i_l,j_l,p_l}\cel{dim}{\xp}{fill=cp}{i_{l-1}}\cel{dim}{\xq}{fill=cq}{q_l}}
+  \irow{what it numbers}{\txt{\xl}{layer}\txt{\xm}{head}\txt{\xk}{sample}\txt{\xn}{node}\txt{\xp}{input node}\txt{\xq}{edge}}
+  \irow{range}{\txt{\xl}{$0\to\nl{-}1$}\txt{\xm}{$1\to\nl$}\txt{\xk}{$1\to B$}\txt{\xn}{$1\to N_l$}\txt{\xp}{$1\to N_{l-1}$}\txt{\xq}{$1\to E_l$}}
+  \node[hl,anchor=base west] at (0,\yy-.1cm) {Quantity};
+  \node[hl,anchor=base west] at (\xs,\yy-.1cm) {Shape};
+  \group{Data}
+  \draw[line width=1pt] (-.1,\yy+.5\rh) -- (\xe,\yy+.5\rh);
+  \row{\mathbf x}{inputs, $\equiv\mathbf h_{-1}$ (three per gene)}{}{}{k}{i_{-1}}{}{}{\SB\by\sz{cn}{N_{-1}}}
+  \row{y}{label: 0 primary, 1 metastatic}{}{}{k}{}{}{}{\SB}
+  \group{Network structure (fixed)}
+  \row{M_l}{mask: 1 where an edge exists, else 0}{l}{}{}{p_l}{i_{l-1}}{}{\SN\by\SP{l-1}}
+  \row{Q_l}{edge list: each edge's input and node}{l}{}{}{}{}{q_l}{\SE\by$2$}
+  \group{Trained parameters}
+  \row{\mathbf w_l}{weights, one per edge}{l}{}{}{}{}{q_l}{\SE}
+  \row{W_l}{the same weights as a matrix}{l}{}{}{p_l}{i_{l-1}}{}{\SN\by\SP{l-1}}
+  \row{\mathbf b_l}{biases}{l}{}{}{p_l}{}{}{\SN}
+  \row{\mathbf v_m}{head weights}{}{m}{}{}{i_{m-1}}{}{\SP{m-1}}
+  \row{c_m}{head bias}{}{m}{}{}{}{}{\scalar}
+  \group{Forward pass}
+  \row{\boldsymbol\zeta_l}{pre-activations, $W_l\mathbf h_{l-1}+\mathbf b_l$}{l}{}{k}{j_l}{}{}{\SB\by\SN}
+  \row{\mathbf h_l}{activations, $\tanh(\boldsymbol\zeta_l)$}{l}{}{k}{i_l}{}{}{\SB\by\SN}
+  \row{z_m}{head pre-activation, $\mathbf v_m^\top\mathbf h_{m-1}+c_m$}{}{m}{k}{}{}{}{\SB}
+  \row{o_m}{head output, $\sigma(z_m)$}{}{m}{k}{}{}{}{\SB}
+  \row{\hat y}{prediction: mean of the head outputs}{}{}{k}{}{}{}{\SB}
+  \group{Loss}
+  \row{\mathcal L_m}{head loss, averaged over the batch}{}{m}{}{}{}{}{\scalar}
+  \row{\alpha_m}{loss coefficient}{}{m}{}{}{}{}{\scalar}
+  \row{\mu_m}{L2 coefficient for $\mathbf v_m$}{}{m}{}{}{}{}{\scalar}
+  \row{\lambda}{L2 coefficient for every $\mathbf w_l$}{}{}{}{}{}{}{\scalar}
+  \row{\Omega}{L2 penalty}{}{}{}{}{}{}{\scalar}
+  \row{\mathcal L}{total loss, $\sum_m\alpha_m\mathcal L_m+\Omega$}{}{}{}{}{}{}{\scalar}
+  \group{Backward pass}
+  \row{\boldsymbol\delta_l}{gradients, $\partial\mathcal L/\partial\boldsymbol\zeta_l$}{l}{}{k}{j_l}{}{}{\SB\by\SN}
+  \pgfmathsetlengthmacro\yy{-\value{r}*\rh}
+  \draw[black!45] (-.1,\yy+.5\rh) -- (\xe,\yy+.5\rh);
+\end{tikzpicture}
+\end{document}
