@@ -243,6 +243,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <g id="arch-grid"></g>
         <g id="arch-rows"></g>
         <g id="arch-bands"></g>
+        <g id="arch-focus" pointer-events="none"></g>
         <g id="arch-hbands"></g>
         <g id="arch-blabels"></g>
         <g id="arch-cols"></g>
@@ -678,6 +679,7 @@ const l2Coef = (x, y, sym, sub, val) => {
   const t = add(gR, 'text', { x: x0 + 21, y, 'font-size': 10, fill: 'var(--muted)' }, sym);
   if (sub) { add(t, 'tspan', { dy: 3, 'font-size': 7.5 }, sub); add(t, 'tspan', { dy: -3 }, ' = ' + val); } else add(t, 'tspan', {}, ' = ' + val);
 };
+let headCoef = [];
 cols.forEach((c, i) => {
   if (i < cols.length - 1) {  // L2 on the weight matrix this band stands for
     const mx = (cx(i) + cx(i + 1)) / 2;
@@ -692,7 +694,9 @@ cols.forEach((c, i) => {
   }
   if (i > 0) {  // L2 on each head's weights, placed on its band like the masked bands' badge
     const L = hLab(i);
+    const n0 = gR.children.length;
     l2Coef(L.x, L.y + 29, 'μ', String(i), String(HEAD_REG[i - 1][0]));
+    headCoef = [...gR.children].slice(n0);  // ends as head o6's, whose label gets a halo below
   }
 });
 // key, and the first gene with its three inputs (magnified in a panel above the diagram)
@@ -706,11 +710,19 @@ const top0 = CY - hgt(cols[0].n) / 2, top1 = CY - hgt(cols[1].n) / 2;
 const focus = el('rect', { x: cx(0) - BW / 2 - 4, y: top0 - 4, width: cx(1) - cx(0) + BW + 8, height: top1 - top0 + 12, rx: 3, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2' });
 gR.appendChild(focus);
 gR.appendChild(el('text', { x: (cx(0) + cx(1)) / 2, y: top1 + 22, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink)' }, 'gene 1: RNF14'));
-// h5, its band and head o6, magnified in the other panel. The outline steps around head o5 and its labels.
-const FH = { l: cx(6) - BW / 2 - 2.5, t: CY - hgt(26) / 2 - 4, b: CY + hgt(26) / 2 + 4, r: cx(7) - 5, m: HY - HR - 6, e: HY + HR + 8 };
-gR.appendChild(el('polygon', { points: `${FH.l},${FH.t} ${FH.r},${FH.t} ${FH.r},${FH.m} ${AW - 3},${FH.m} ${AW - 3},${FH.e} ${cx(7) - HR - 6},${FH.e} ${cx(7) - HR - 6},${FH.m} ${FH.l + 66},${FH.m} ${FH.l + 66},${RY[4] + 24} ${FH.l},${FH.b}`,
-  fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2', 'stroke-linejoin': 'round' }));
-const focusHead = add(gR, 'line', { x1: FH.l, y1: FH.t, x2: FH.r, y2: FH.t, stroke: 'none' });  // its top edge, where the magnifier's line lands
+// h5, its band and head o6, magnified in the other panel. The outline follows the band and ignores the band's label:
+// it's drawn behind the bands, and a halo in the background color, between the two, breaks it around the label.
+const gF = document.getElementById('arch-focus');
+const FH = { l: cx(6) - BW / 2 - 2.5, r: cx(6) + BW / 2 + 4, t: CY - hgt(26) / 2 - 4, b: CY + hgt(26) / 2 + 4, x: cx(7) - 4, m: HY - HR - 6, e: HY + HR + 8 };
+add(gF, 'polygon', { points: `${FH.l},${FH.t} ${FH.r},${FH.t} ${FH.x},${FH.m} ${AW - 3},${FH.m} ${AW - 3},${FH.e} ${cx(7) - HR - 6},${FH.e} ${cx(7) - HR - 6},${FH.m + 10} ${FH.r - 11},${FH.b} ${FH.l},${FH.b}`,
+  fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2', 'stroke-linejoin': 'round' });
+[...gHB.querySelectorAll('[data-part="v6"] text'), ...headCoef].forEach(n => {
+  const c = gF.appendChild(n.cloneNode(true));
+  [c, ...c.querySelectorAll('*')].forEach(q => q.setAttribute('fill', 'var(--bg)'));
+  for (const [k, v] of [['stroke', 'var(--bg)'], ['stroke-width', 11], ['stroke-linejoin', 'round']]) c.setAttribute(k, v);
+});
+// the upper part of its slanted edge, where the magnifier's line lands
+const slant = 60, focusHead = add(gF, 'line', { x1: FH.r, y1: FH.t, x2: FH.r + slant, y2: FH.t + slant * (FH.m - FH.t) / (FH.x - FH.r), stroke: 'none' });
 const regBody = document.getElementById('reg-body');
 const regRow = cells => { const tr = document.createElement('tr'); cells.forEach(([t, cls, html]) => { const td = document.createElement('td'); if (html) td.innerHTML = html; else td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); }); regBody.appendChild(tr); };
 REG.forEach(r => regRow([[r.part, 'mono'], ['', 'n', 'λ = ' + r.lam], [fmt(r.n), 'n'], [r.ss.toFixed(1), 'n'], [(r.lam * r.ss).toFixed(3), 'n'], [r.drop]]));
@@ -1007,7 +1019,8 @@ function drawCallout(box, panel) {
   for (const [a, b] of blocks) { if (a - at > best[1] - best[0]) best = [at, a]; at = Math.max(at, b); }
   if (f.right - at > best[1] - best[0]) best = [at, f.right];
   const x = (best[0] + best[1]) / 2 - g.left;
-  callout.appendChild(el('line', { x1: x, y1: bot - g.top, x2: x, y2: top - g.top, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
+  const y = box.tagName === 'line' ? bot + f.height * (x + g.left - f.left) / f.width : bot;  // a slanted edge: where the line meets it
+  callout.appendChild(el('line', { x1: x, y1: y - g.top, x2: x, y2: top - g.top, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
 }
 new ResizeObserver(drawCallouts).observe(stage);
 if (document.fonts) document.fonts.ready.then(drawCallouts);
