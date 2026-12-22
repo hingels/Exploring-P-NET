@@ -1,6 +1,6 @@
 # P-NET, with interactive network maps
 
-This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, optional fixes for errors in the original code, and fixes that let the training environment install on current Macs. It is not affiliated with or endorsed by the original authors.
+This repository is a modified copy of [marakeby/pnet_prostate_paper](https://github.com/marakeby/pnet_prostate_paper), the code for P-NET by Elmarakeby et al. It adds two interactive visualizations, the scripts that generate their data, diagrams of its gradients, a table of the notation, a comparison with other networks, optional fixes for errors in the original code, and fixes that let the training environment install on current Macs. It is not affiliated with or endorsed by the original authors.
 
 > **Where the original README starts:** this section covers only what this copy adds. Everything below the [**ORIGINAL README**](#original-readme) banner was written by the original authors and is unchanged.
 
@@ -53,6 +53,14 @@ python pnet_one_file.py --weights my_model.h5   # score saved weights
 
 - **P-NET Layer Map** ([`_plots/layer_map`](_plots/layer_map)) shows every node and every masked connection in P-NET, with Reactome pathway names. It can also show alternative networks, including one that places Reactome's reactions between the genes and the pathways.
 - **Reactome Reaction Graph** ([`_plots/reaction_graph`](_plots/reaction_graph)) is a force-directed graph of Reactome's 11,653 human reactions (release 65). Links show reaction order and shared molecules.
+
+**Added: dependency graph and index table**
+
+[`_plots/dependency_graph`](_plots/dependency_graph) has diagrams ([PDF](_plots/dependency_graph/dependency_graph.pdf), [LaTeX source](_plots/dependency_graph/dependency_graph.tex)) of how P-NET's loss depends on each of its parameters. Page 1 shows one layer, with the derivative on each arrow. Page 2 shows the whole network, and pages 3–9 follow the backward pass from the last layer to the first. `index.html` is an interactive version: hover over a quantity to see how the loss depends on it, or step through the backward pass ([how to open it](#run-the-visualizations-locally)).
+
+[`_plots/index_matrix`](_plots/index_matrix) has a one-page table ([PDF](_plots/index_matrix/index_matrix.pdf), [LaTeX source](_plots/index_matrix/index_matrix.tex)) of the quantities in P-NET's equations. It gives each one's meaning, shape and indices, and the range of each index. Outlined cells pick which array is meant, such as one layer's weights. Colored cells pick a position within that array, and the matching color in the Shape column marks the dimension they run over. *i<sub>l</sub>*, *j<sub>l</sub>* and *p<sub>l</sub>* all number the nodes of layer *l*; the different letters keep them apart within an equation.
+
+<img src="_plots/index_matrix/index_matrix.png" alt="Table of the quantities in P-NET's equations, with the indices each one uses, its shape and a brief description" width="700">
 
 <a id="network-comparison"></a>**Added: network comparison**
 
@@ -145,9 +153,10 @@ You need Python 3 (only to serve the files) and a browser with WebGL. The data i
    ```sh
    python3 -m http.server 8000 --bind 127.0.0.1
    ```
-3. Open either page:
+3. Open any of these pages:
    - Layer map: <http://localhost:8000/_plots/layer_map/>
    - Reaction graph: <http://localhost:8000/_plots/reaction_graph/>
+   - Dependency graph: <http://localhost:8000/_plots/dependency_graph/>
 4. Press `Ctrl+C` in the terminal to stop the server.
 
 Opening the `index.html` files directly doesn't work, because browsers block pages opened that way from loading their data files. You also need an internet connection: the reaction graph loads VivaGraphJS from cdnjs, and both pages load fonts from Google Fonts.
