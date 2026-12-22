@@ -281,35 +281,41 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       </div>
       <div class="code-tip" id="code-tip" role="tooltip" hidden></div>
       <div class="code-tip count-tip" id="count-tip" role="tooltip" hidden></div>
-      <figcaption>Bar heights are on a log scale (node count). “Dense” percentages compare the edges a layer has with the edges it would have if every node were connected to every node before it. Dropout, if it were applied, would change what the next layer sees during training, but not what the layer's own head sees. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
+      <figcaption>Bar heights are on a log scale (node count). “Dense” percentages compare the edges a layer has with the edges it would have if every node were connected to every node before it. Dropout, if it were applied, would change what the next layer sees during training, but not what the layer's own head sees. The diagram follows one sample; for a batch, a layer's activations are a \(B \times N_l\) array and each head has \(B\) outputs (<a href="#indices">array shapes</a>). The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
     </figure>
     <div class="details">
       <details class="card wide" id="indices">
         <summary><h3>Array indices and shapes</h3></summary>
         <div class="sub-body">
-    <p>The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Within one equation, an index takes the same value everywhere it appears — such as \(i_2\), whether it is written \(i_{l-1}\) with \(l=3\) or \(i_{m-1}\) with \(m=3\). A summed index is local to its sum. <span class="no-tip">If an expression involving indices \(a\) and \(b\) (for example) is multiplied by \([a{=}b]\) — a Kronecker delta in Iverson bracket notation, equal to 1 if \(a=b\) or 0 otherwise — then every instance of the product for which \(a\neq b\) is zero.</span></p>
+    <p>The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, n_{\text{layers}}-1\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, n_{\text{layers}}\), where \(n_{\text{layers}} = 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Within one equation, an index takes the same value everywhere it appears — such as \(i_2\), whether it is written \(i_{l-1}\) with \(l=3\) or \(i_{m-1}\) with \(m=3\). A summed index is local to its sum. <span class="no-tip">If an expression involving indices \(a\) and \(b\) (for example) is multiplied by \([a{=}b]\) — a Kronecker delta in Iverson bracket notation, equal to 1 if \(a=b\) or 0 otherwise — then every instance of the product for which \(a\neq b\) is zero.</span></p>
+    <p>Shapes are for a batch of \(B\) samples, with samples first, as in the code. \(\mathbf{h}_l\) is \(B \times N_l\), for example, and \(\mathbf{h}_l[k]\) is the \(k^{\text{th}}\) sample's \(N_l\) values. Quantities listed without \([k]\), such as \(W_l\), are shared by the whole batch. To consider the whole training set instead of one batch, set \(B = N^{\text{samples}} = 807\).</p>
     <div class="scroll idx" id="index-table"></div>
     <script>
     // Each row: quantities, indices, shape, what each index runs over. A cell with several entries puts each on its own line.
     // $...$ is TeX and the rest is plain text.
     {
       const L = '$l^{\\text{th}}$ layer', M = '$m^{\\text{th}}$ head\'s', NODES = '$1,\\dots,N_l$ (' + L + '\'s nodes)';
+      const K = '$k=1,\\dots,B$ (samples)', GENE = ['$i_0=1,\\dots,N_0$ (genes)', '$t=\\text{mut},\\,\\text{del},\\,\\text{amp}$ (data types)'];
       const ROWS = [
-        [['The layers themselves', `$N_l$ (${L} node count)`, `$E_l$ (${L} incoming edge count, which is also its number of trainable weights)`, `$N_l^{\\text{params}}$ (${L} parameter count)`, `$\\rho_l$ (${L} dropout rate; $l\\le 4$)`], ['$l$'], ['one value per layer'], ['$0,\\dots,5$ ($-1$ for the inputs, which have only $N_{-1}$)']],
-        [['$\\mathbf x\\equiv\\mathbf h_{-1}$ (the inputs, numbered as layer $-1$)'], ['$i_{-1}$'], ['$N_{-1}=27{,}687$'], ['$1,\\dots,N_{-1}$ (inputs: three per gene)']],
-        [['$x_{i_0,t}$ (the same inputs: gene $i_0$\'s input of data type $t$)', '$w_{i_0,t}$ (weight of gene $i_0$\'s input of data type $t$)'], ['$(i_0,\\,t)$'], ['$N_0\\times 3$'], ['$i_0=1,\\dots,N_0$ (genes)', '$t=\\text{mut},\\,\\text{del},\\,\\text{amp}$ (data types)']],
-        [[`$\\boldsymbol{\\zeta}_l=W_l\\mathbf h_{l-1}+\\mathbf b_l$ (${L} pre-activation)`], ['$j_l$'], ['$N_l$'], [NODES]],
-        [[`$\\mathbf h_l=\\tanh(\\boldsymbol{\\zeta}_l)$ (${L} activation)`, `$\\mathbf d_l$ (${L} dropout mask)`, `$\\tilde{\\mathbf h}_l=\\mathbf d_l\\odot\\mathbf h_l/(1-\\rho_l)$ (${L} activation after dropout, if it were applied)`, `$s_{i_l}$ (DeepLIFT importance of the ${L}'s $i_l^{\\text{th}}$ node)`], ['$i_l$'], ['$N_l$'], [NODES]],
+        [['The layers themselves', `$N_l$ (${L} node count)`, `$E_l$ (${L} incoming edge count, which is also its number of trainable weights)`, `$N_l^{\\text{params}}$ (${L} parameter count)`, `$\\rho_l$ (${L} dropout rate; $l\\le n_{\\text{layers}}-2$)`], ['$l$'], ['one value per layer'], ['$0,\\dots,n_{\\text{layers}}-1$ ($-1$ for the inputs, which have only $N_{-1}$)']],
+        [['$\\mathbf x[k]\\equiv\\mathbf h_{-1}[k]$ (the inputs, numbered as layer $-1$)'], ['$(k,\\,i_{-1})$'], ['$B\\times N_{-1}$'], [K, '$i_{-1}=1,\\dots,N_{-1}$ (inputs: $N_{-1}=3N_0$, three per gene)']],
+        [['$x_{i_0,t}[k]$ (the same inputs: gene $i_0$\'s input of data type $t$)'], ['$(k,\\,i_0,\\,t)$'], ['$B\\times N_0\\times 3$'], [K, ...GENE]],
+        [['$w_{i_0,t}$ (weight of gene $i_0$\'s input of data type $t$)'], ['$(i_0,\\,t)$'], ['$N_0\\times 3$'], GENE],
+        [[`$\\boldsymbol{\\zeta}_l[k]=W_l\\mathbf h_{l-1}[k]+\\mathbf b_l$ (${L} pre-activation)`], ['$(k,\\,j_l)$'], ['$B\\times N_l$'], [K, '$j_l=$ ' + NODES]],
+        [[`$\\mathbf h_l[k]=\\tanh(\\boldsymbol{\\zeta}_l[k])$ (${L} activation)`, `$\\mathbf d_l[k]$ (${L} dropout mask)`, `$\\tilde{\\mathbf h}_l[k]=\\mathbf d_l[k]\\odot\\mathbf h_l[k]/(1-\\rho_l)$ (${L} activation after dropout, if it were applied)`], ['$(k,\\,i_l)$'], ['$B\\times N_l$'], [K, '$i_l=$ ' + NODES]],
+        [[`$s_{i_l}$ (DeepLIFT importance of the ${L}'s $i_l^{\\text{th}}$ node, summed over the training samples)`], ['$i_l$'], ['$N_l$'], [NODES]],
         [[`$W_l$ (${L} weight matrix, 0 where there is no edge)`, `$M_l$ (${L} Reactome mask: 1 where there is an edge, else 0)`], ['$(p_l,\\,i_{l-1})$'], ['$N_l\\times N_{l-1}$'], [`$p_l=1,\\dots,N_l$ (rows: ${L}'s nodes)`, '$i_{l-1}=1,\\dots,N_{l-1}$ (columns: their inputs)']],
         [[`$\\mathbf w_l$ (${L} trainable weights, as P-NET stores them)`], ['$q_l$'], ['$E_l$'], [`$1,\\dots,E_l$ (${L}'s incoming edges)`]],
         [[`$Q_l$ (${L} edge list: its mask, as P-NET stores it)`], ['$(q_l,\\,\\text{column})$'], ['$E_l\\times 2$'], [`$q_l=1,\\dots,E_l$ (rows: ${L}'s incoming edges)`, '$\\text{column}=1$ (the edge\'s input, $i_{l-1}$), $2$ (its node, $p_l$)']],
-        [[`$\\mathbf b_l$ (${L} biases)`, '$\\boldsymbol{\\delta}_l$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l$, the ' + L + ' pre-activation)'], ['$p_l$'], ['$N_l$'], [NODES]],
-        [['The side heads themselves', `$z_m$ (${M} pre-activation)`, `$o_m$ (${M} output)`, `$c_m$ (${M} bias)`, `$\\mathcal L_m$ (${M} loss, for one sample)`, `$\\alpha_m$ (${M} loss coefficient)`, `$\\mu_m$ (${M} L2 coefficient)`], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
+        [[`$\\mathbf b_l$ (${L} biases)`], ['$p_l$'], ['$N_l$'], [NODES]],
+        [['$\\boldsymbol{\\delta}_l[k]$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l[k]$, the ' + L + ' pre-activation)'], ['$(k,\\,p_l)$'], ['$B\\times N_l$'], [K, '$p_l=$ ' + NODES]],
+        [['The side heads themselves', `$c_m$ (${M} bias)`, `$\\mathcal L_m$ (${M} loss, averaged over the batch)`, `$\\alpha_m$ (${M} loss coefficient)`, `$\\mu_m$ (${M} L2 coefficient)`], ['$m$'], ['one value per head'], ['$1,\\dots,n_{\\text{layers}}$']],
+        [[`$z_m[k]$ (${M} pre-activation)`, `$o_m[k]$ (${M} output)`], ['$(k,\\,m)$'], ['$B\\times n_{\\text{layers}}$'], [K, '$m=1,\\dots,n_{\\text{layers}}$ (heads)']],
         [[`$\\mathbf v_m$ (${M} weights)`], ['$i_{m-1}$'], ['$N_{m-1}$'], ['$1,\\dots,N_{m-1}$ (nodes of the layer the head reads)']],
-        [['Samples, as in $y[k]$ ($k^{\\text{th}}$ sample\'s label, which is its class $r$)'], ['$k$'], ['one value per sample'], ['$1,\\dots,B$ (a batch, $B=50$), or all 807 training samples']],
-        [['$\\kappa_r$ (weight of class $r$)', '$N_r^{\\text{samples}}$ (number of training samples in class $r$)'], ['$r$'], ['one value per class'], ['0 (primary), 1 (metastatic)']],
-        [['$\\eta_e$ ($e^{\\text{th}}$ epoch\'s learning rate)'], ['$e$'], ['one value per epoch'], ['$1,\\dots,300$ (epochs)']],
-        [['$\\hat y$ (overall prediction)', '$\\theta$ (decision threshold)', '$\\mathcal L$ (loss)', '$\\Omega$ (L2 penalty)', '$\\lambda$ (L2 coefficient shared by all layers)'], ['none'], ['scalars'], ['N/A']],
+        [['The samples themselves', '$y[k]$ ($k^{\\text{th}}$ sample\'s label, which is its class $r$)', '$\\hat y[k]$ (overall prediction for the $k^{\\text{th}}$ sample)'], ['$k$'], ['$B$'], ['$1,\\dots,B$ (samples: $B=50$ for a training batch, $B=N^{\\text{samples}}=807$ for the whole training set)']],
+        [['$\\kappa_r$ (weight of class $r$)', '$N_r^{\\text{samples}}$ (number of training samples in class $r$)'], ['$r$'], ['one value per class'], ['0 (primary), 1 (metastatic): $n_{\\text{classes}}=2$']],
+        [['$\\eta_e$ ($e^{\\text{th}}$ epoch\'s learning rate)'], ['$e$'], ['one value per epoch'], ['$1,\\dots,n_{\\text{epochs}}$ ($n_{\\text{epochs}}=300$)']],
+        [['$\\theta$ (decision threshold)', '$\\mathcal L$ (loss, for the whole batch)', '$\\Omega$ (L2 penalty)', '$\\lambda$ (L2 coefficient shared by all layers)'], ['none'], ['scalars'], ['N/A']],
       ];
       const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const cell = lines => lines.map(s => `<div>\u200b${s.split('$').map((t, i) => i % 2 ? '\\(' + esc(t) + '\\)' : esc(t)).join('')}</div>`).join('');
@@ -317,7 +323,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         ROWS.map(([q, ...rest]) => `<tr><th scope="row">${cell(q)}</th>${rest.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
     }
     </script>
-    <p><a href="#stored-weights">How P-NET stores the mask and weights</a> relates \(Q_l\) and \(\mathbf{w}_l\) to \(M_l\) and \(W_l\), and <a href="#param-count">Parameter count</a> gives the formula for \(N_l^{\text{params}}\). The sample index \(k\) is written only where samples are told apart, as in \(y[k]\).</p>
+    <p><a href="#stored-weights">How P-NET stores the mask and weights</a> relates \(Q_l\) and \(\mathbf{w}_l\) to \(M_l\) and \(W_l\), and <a href="#param-count">Parameter count</a> gives the formula for \(N_l^{\text{params}}\).</p>
         </div>
       </details>
       <details class="card wide" id="forward">
@@ -325,12 +331,12 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <div class="sub-body">
 
       \[ \begin{aligned}
-        (\mathbf{h}_0)_{i_0} &= \tanh\big(w_{i_0,\text{mut}}\,x_{i_0,\text{mut}} + w_{i_0,\text{del}}\,x_{i_0,\text{del}} + w_{i_0,\text{amp}}\,x_{i_0,\text{amp}} + (\mathbf{b}_0)_{i_0}\big) && i_0 = 1,\dots,9229 \\
-        \mathbf{h}_l &= \tanh\big(W_l\,\tilde{\mathbf{h}}_{l-1} + \mathbf{b}_l\big) && l = 1,\dots,5 \\
-        o_m &= \sigma\big(\mathbf{v}_m^{\top}\,\mathbf{h}_{m-1} + c_m\big) && m = 1,\dots,6 \\
-        \hat{y} &= \tfrac{1}{6}\textstyle\sum_{m=1}^{6} o_m, \qquad \text{predict metastatic if } \hat{y} \ge \theta
+        (\mathbf{h}_0[k])_{i_0} &= \tanh\big(w_{i_0,\text{mut}}\,x_{i_0,\text{mut}}[k] + w_{i_0,\text{del}}\,x_{i_0,\text{del}}[k] + w_{i_0,\text{amp}}\,x_{i_0,\text{amp}}[k] + (\mathbf{b}_0)_{i_0}\big) && i_0 = 1,\dots,N_0 \\
+        \mathbf{h}_l[k] &= \tanh\big(W_l\,\tilde{\mathbf{h}}_{l-1}[k] + \mathbf{b}_l\big) && l = 1,\dots,n_{\text{layers}}-1 \\
+        o_m[k] &= \sigma\big(\mathbf{v}_m^{\top}\,\mathbf{h}_{m-1}[k] + c_m\big) && m = 1,\dots,n_{\text{layers}} \\
+        \hat{y}[k] &= \frac{1}{n_{\text{layers}}}\textstyle\sum_{m=1}^{n_{\text{layers}}} o_m[k], \qquad \text{predict metastatic if } \hat{y}[k] \ge \theta
       \end{aligned} \]
-      <p>\(W_l\) is 0 wherever the mask \(M_l\) is. Those entries are not parameters, so training never changes them (<a href="#stored-weights">how P-NET stores them</a>). \(\tilde{\mathbf{h}}_l\) is the layer after dropout, which is never applied (<a href="#err-dropout">Erratum 4</a>), so \(\tilde{\mathbf{h}}_l = \mathbf{h}_l\).</p>
+      <p>Each sample \(k = 1, \dots, B\) passes through the network independently, with the same weights and biases. \(W_l\) is 0 wherever the mask \(M_l\) is. Those entries are not parameters, so training never changes them (<a href="#stored-weights">how P-NET stores them</a>). \(\tilde{\mathbf{h}}_l\) is the layer after dropout, which is never applied (<a href="#err-dropout">Erratum 4</a>), so \(\tilde{\mathbf{h}}_l[k] = \mathbf{h}_l[k]\).</p>
         </div>
       </details>
       <details class="card wide" id="stored-weights">
@@ -338,7 +344,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <div class="sub-body">
       <p>P-NET never stores a full \(W_l\). For each layer it keeps two arrays, both with one entry per incoming edge:</p>
       <ul>
-        <li>\(\mathbf{w}_l \in \mathbb{R}^{E_l}\), the trainable weights (<span class="mono">kernel_vector</span> in the code, or <span class="mono">kernel</span> for the gene layer). Its length is the layer's edge count: 15,651 for \(\mathbf{w}_1\), against \(1{,}387 \times 9{,}229 = 12{,}800{,}623\) entries in \(W_1\).</li>
+        <li>\(\mathbf{w}_l \in \mathbb{R}^{E_l}\), the trainable weights (<span class="mono">kernel_vector</span> in the code, or <span class="mono">kernel</span> for the gene layer). Its length is the layer's edge count: \(E_1 = 15{,}651\) for \(\mathbf{w}_1\), against \(N_1 \times N_0 = 12{,}800{,}623\) entries in \(W_1\).</li>
         <li>\(Q_l\), an \(E_l \times 2\) list of edges (<span class="mono">nonzero_ind</span>). Its \(q_l^{\text{th}}\) row holds the input \(i_{l-1}\) and the node \(p_l\) that the weight \((\mathbf{w}_l)_{q_l}\) connects. It is not trained.</li>
       </ul>
       \[ \begin{aligned}
@@ -347,8 +353,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         E_l &= \sum_{p_l=1}^{N_l} \sum_{i_{l-1}=1}^{N_{l-1}} (M_l)_{p_l,\,i_{l-1}}
       \end{aligned} \]
       <p>Each edge is listed once, so at most one term of each sum is nonzero: an entry of \(W_l\) is its edge's weight if the edge exists and 0 otherwise, and \(W_l = M_l \odot W_l\).</p>
-      <p>For h1–h5 (<span class="mono">SparseTF</span>), the code works with the transposes. It is given \(M_l^{\top}\), reads \(Q_l\) from it once (<span class="mono">np.nonzero</span>), and on every forward pass builds \(W_l^{\top}\) from \(Q_l\) and \(\mathbf{w}_l\) (<span class="mono">tf.scatter_nd</span>). The gene layer (<span class="mono">Diagonal</span>) needs no mask, because gene \(p_0\) always reads inputs \(3p_0 - 2\) to \(3p_0\), so \((Q_0)_{q_0} = (q_0, \lceil q_0/3 \rceil)\). It multiplies the inputs by \(\mathbf{w}_0\) one by one and adds up each run of three, which gives the same result as \(W_0\mathbf{x}\) without building \(W_0\). (The code counts from 0, not 1.)</p>
-      <p>This is what keeps the masked-out entries at 0. They are never stored as variables, so the optimizer has nothing there to update, and gradients reach only \(\mathbf{w}_l\). A full trainable matrix would not stay masked on its own: the gradient at a zero entry, \(\sum_k (\boldsymbol{\delta}_l[k])_{p_l}(\mathbf{h}_{l-1}[k])_{i_{l-1}}\), is generally not zero, so the first update would fill it in, and only multiplying by \(M_l\) on every pass would keep it out.</p>
+      <p>For h1–h5 (<span class="mono">SparseTF</span>), the code works with the transposes. It is given \(M_l^{\top}\), reads \(Q_l\) from it once (<span class="mono">np.nonzero</span>), and on every forward pass builds \(W_l^{\top}\) from \(Q_l\) and \(\mathbf{w}_l\) (<span class="mono">tf.scatter_nd</span>). The gene layer (<span class="mono">Diagonal</span>) needs no mask, because gene \(p_0\) always reads inputs \(3p_0 - 2\) to \(3p_0\), so \((Q_0)_{q_0} = (q_0, \lceil q_0/3 \rceil)\). It multiplies the inputs by \(\mathbf{w}_0\) one by one and adds up each run of three, which gives the same result as \(W_0\mathbf{x}[k]\) without building \(W_0\). (The code counts from 0, not 1.)</p>
+      <p>This is what keeps the masked-out entries at 0. They are never stored as variables, so the optimizer has nothing there to update, and gradients reach only \(\mathbf{w}_l\). A full trainable matrix would not stay masked on its own: the gradient at a zero entry, \(\sum_{k=1}^{B} (\boldsymbol{\delta}_l[k])_{p_l}(\mathbf{h}_{l-1}[k])_{i_{l-1}}\), is generally not zero, so the first update would fill it in, and only multiplying by \(M_l\) on every pass would keep it out.</p>
         </div>
       </details>
       <details class="card" id="side-heads">
@@ -365,8 +371,9 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <div class="sub-body">
 
       \[ N_l^{\text{params}} \;=\; \underbrace{E_l}_{\text{weights } \mathbf{w}_l} \;+\; \underbrace{N_l}_{\text{biases } \mathbf{b}_l} \]
-      <p>The zeros of \(W_l\) and the edge list \(Q_l\) are not parameters. The layers have 46,399 weights and 12,302 biases. The side heads are counted separately: the \(m^{\text{th}}\) head has \(N_{m-1}\) weights and one bias, which makes 12,308 for all six. The total is 46,399 + 12,302 + 12,308 = <strong>71,009</strong>.</p>
-      <p>Without the mask, the layers would have 270,348,521 weights. The mask keeps 0.017% of them.</p>
+      <p>The zeros of \(W_l\) and the edge list \(Q_l\) are not parameters. The side heads are counted separately: the \(m^{\text{th}}\) head has \(N_{m-1}\) weights and one bias. The total is <strong>71,009</strong>:</p>
+      \[ \underbrace{\sum_{l=0}^{n_{\text{layers}}-1} E_l}_{46{,}399} \;+\; \underbrace{\sum_{l=0}^{n_{\text{layers}}-1} N_l}_{12{,}302} \;+\; \underbrace{\sum_{m=1}^{n_{\text{layers}}} (N_{m-1} + 1)}_{12{,}308} \]
+      <p>Without the mask, the layers would have \(\sum_l N_l N_{l-1} = 270{,}348{,}521\) weights. The mask keeps 0.017% of them.</p>
         </div>
       </details>
     </div>
@@ -458,8 +465,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Loss</h3></summary>
         <div class="sub-body">
 
-      \[ \begin{aligned} \mathcal{L} &= \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \mathcal{L}_m[k] + \Omega \\ \mathcal{L}_m[k] &= -y[k] \log o_m[k] - (1 - y[k]) \log\big(1 - o_m[k]\big) \end{aligned} \]
-      <p>Every head is scored against the same label. The loss coefficients grow roughly as \(e^m\), so o6 carries 400 of the 631 total (63%), and the shallow heads mostly add extra training signal to the lower layers. At epoch 300 of our retraining, the loss of 59.90 breaks down like this (each head's bar is \(\alpha_m\) × its cross-entropy):</p>
+      \[ \begin{aligned} \mathcal{L} &= \sum_{m=1}^{n_{\text{layers}}} \alpha_m \mathcal{L}_m + \Omega \\ \mathcal{L}_m &= \frac{1}{B} \sum_{k=1}^{B} \Big( -y[k] \log o_m[k] - (1 - y[k]) \log\big(1 - o_m[k]\big) \Big) \end{aligned} \]
+      <p>\(\mathcal{L}_m\) is the \(m^{\text{th}}\) head's cross-entropy, averaged over the batch. Every head is scored against the same labels. The loss coefficients grow roughly as \(e^m\), so o6 carries 400 of the 631 total (63%), and the shallow heads mostly add extra training signal to the lower layers. At epoch 300 of our retraining, the loss of 59.90 breaks down like this (each head's bar is \(\alpha_m \mathcal{L}_m\)):</p>
       <div class="bars" id="loss-bars"></div>
         </div>
       </details>
@@ -467,7 +474,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3><span class="lam">L2</span> Regularization</h3></summary>
         <div class="sub-body">
 
-      \[ \Omega \;=\; \underbrace{\lambda \sum_{l=0}^{5} \big\lVert W_l \big\rVert^2}_{\text{layers}} \;+\; \underbrace{\sum_{m=1}^{6} \mu_m \big\lVert \mathbf{v}_m \big\rVert^2}_{\text{heads}} \]
+      \[ \begin{aligned} \Omega &= \underbrace{\lambda \sum_{l=0}^{n_{\text{layers}}-1} \big\lVert W_l \big\rVert^2}_{\text{layers}} + \underbrace{\sum_{m=1}^{n_{\text{layers}}} \mu_m \big\lVert \mathbf{v}_m \big\rVert^2}_{\text{heads}} \\ &= \lambda \sum_{l=0}^{n_{\text{layers}}-1} \sum_{q_l=1}^{E_l} {(\mathbf{w}_l)_{q_l}}^2 + \sum_{m=1}^{n_{\text{layers}}} \mu_m \sum_{i_{m-1}=1}^{N_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2 \end{aligned} \]
+      <p>\(\lVert W_l \rVert^2\) is the sum of the squared entries of \(W_l\). Its entries without an edge are 0, so only the <a href="#stored-weights">stored weights</a> \(\mathbf{w}_l\) contribute: \(\lVert W_l \rVert^2 = \lVert \mathbf{w}_l \rVert^2\). The code computes the penalty from \(\mathbf{w}_l\). \(\Omega\) doesn't depend on the samples, so it is added once per batch, whatever \(B\) is.</p>
       <p>Biases carry no penalty. In the paper's trained model the penalty comes to 2.58, about 4% of the final <a href="#loss">loss</a>:</p>
       <div class="scroll">
       <table>
@@ -483,8 +491,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Dropout: configured, never applied</h3></summary>
         <div class="sub-body">
 
-      \[ \tilde{\mathbf{h}}_l = \frac{\mathbf{d}_l \odot \mathbf{h}_l}{1 - \rho_l}, \qquad (\mathbf{d}_l)_{i_l} \sim \text{Bernoulli}(1 - \rho_l) \]
-      <p>If dropout were applied, each training step would zero every node of a layer with probability \(\rho_l\) and scale the survivors up so that the expected value is unchanged.</p>
+      \[ \tilde{\mathbf{h}}_l[k] = \frac{\mathbf{d}_l[k] \odot \mathbf{h}_l[k]}{1 - \rho_l}, \qquad (\mathbf{d}_l[k])_{i_l} \sim \text{Bernoulli}(1 - \rho_l) \]
+      <p>If dropout were applied, each training step would zero every node of a layer with probability \(\rho_l\), separately for each sample in the batch, and scale the survivors up so that the expected value is unchanged.</p>
       <div class="erratum" id="err-dropout" role="note"><span class="err-tag">Erratum 4: dropout is never applied (fix available, off by default)</span>The configuration asks for dropout of 0.5 after h0 and 0.1 after h1–h4. It also sets <span class="mono">dropout_testing: False</span>, meaning “no dropout at prediction time”, but <span class="mono">get_pnet</span> passes that value to Keras as <span class="mono">training=False</span>, which turns dropout off during training too. In a check on the real model, the dropout layers changed no values in training mode. Training with <span class="mono">train/run_me.py --fix-dropout</span> applies dropout during training only. Over 20 trainings with and without it, the fix raised the average AUC on the 102 test samples from 0.938 to 0.948 but lowered it on the 102 validation samples from 0.927 to 0.919, so it shows no clear gain on new samples. The AUC on the training samples fell from 0.994 to 0.973, so the model fits its training data less closely. These trainings used a faster reimplementation of the code.</div>
       <div class="erratum" id="err-single-dropout" role="note"><span class="err-tag">Erratum 8: a single dropout value becomes the wrong rate (not fixed; this model is unaffected)</span>If <span class="mono">dropout</span> is one number instead of a list, <span class="mono">get_pnet</span> replaces it with copies of the heads' L2 setting instead of the dropout rate. Keras would then apply no dropout, even with the fix for Erratum 4. Every P-NET configuration in the repository passes a list.</div>
         </div>
@@ -493,7 +501,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Learning-rate schedule</h3></summary>
         <div class="sub-body">
 
-        \[ \eta_e = 10^{-3} \cdot 0.25^{\lfloor e/50 \rfloor}, \qquad e = 1, \dots, 300 \]
+        \[ \eta_e = 10^{-3} \cdot 0.25^{\lfloor e/50 \rfloor}, \qquad e = 1, \dots, n_{\text{epochs}} \]
         <p>The optimizer is Adam (β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁷). After epoch 200 the rate is below 1/250 of the start, so most of the learning happens early. These steps match the rates in our training log (bar length on a log scale):</p>
         <div class="bars" id="lr-bars"></div>
         </div>
@@ -502,10 +510,10 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Class weights: computed, then ignored</h3></summary>
         <div class="sub-body">
 
-        \[ \kappa_r = \frac{N^{\text{samples}}}{2\,N_r^{\text{samples}}}, \qquad \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \]
+        \[ \begin{gathered} \kappa_r = \frac{N^{\text{samples}}}{n_{\text{classes}}\,N_r^{\text{samples}}} \\[6pt] \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \end{gathered} \]
         <p>The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes these values and passes them to Keras.</p>
         <div class="erratum" id="err-class-weights" role="note"><span class="err-tag">Erratum 2: class weights have no effect (fix available, off by default)</span>For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5). Training with <span class="mono">train/run_me.py --fix-class-weights</span> applies the weights.</div>
-        <p>With the fix, every \(\mathcal{L}_m[k]\) in the <a href="#loss">loss</a> is multiplied by \(\kappa_{y[k]}\), the weight of that sample's class. The factor is the same for all six heads, so the heads' shares of the loss don't shift against each other. Predictions, the decision threshold, and the validation and test scores stay unweighted.</p>
+        <p>With the fix, the \(k^{\text{th}}\) sample's term in every <a href="#loss">head's loss</a> \(\mathcal{L}_m\) is multiplied by \(\kappa_{y[k]}\), the weight of that sample's class. The factor is the same for all six heads, so the heads' shares of the loss don't shift against each other. Predictions, the decision threshold, and the validation and test scores stay unweighted.</p>
         </div>
       </details>
       <details class="card" id="initial-weights">
@@ -534,7 +542,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
           <tbody>
             <tr><td>Samples</td><td>807 train · 102 validation · 102 test, from the repository's fixed split files</td></tr>
             <tr><td>Validation</td><td>Monitored each epoch only: no early stopping, and the final epoch's weights are kept</td></tr>
-            <tr><td>Batches</td><td>50 samples, reshuffled every epoch: 17 updates per epoch, 5,100 in 300 epochs</td></tr>
+            <tr><td>Batches</td><td>\(B = 50\) samples, reshuffled every epoch: 17 updates per epoch (the last one on the 7 samples left over), 5,100 in \(n_{\text{epochs}} = 300\) epochs</td></tr>
           </tbody>
         </table>
         <div class="erratum" id="err-test-metrics" role="note"><span class="err-tag">Erratum 5: “test” metrics include the validation set (fix available, off by default)</span>With <span class="mono">eval_dataset: 'test'</span>, the code joins the 102 test and 102 validation samples and scores all 204 together. Validation samples are not used to fit the weights or choose the threshold. Running <span class="mono">train/run_me.py --fix-test-metrics</span> scores the 102 test samples alone.</div>
@@ -544,7 +552,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Input sparsity</h3></summary>
         <div class="sub-body">
 
-        \[ \frac{\partial \mathcal{L}}{\partial w_{i_0,t}} = \sum_{k} \frac{\partial \mathcal{L}}{\partial (\boldsymbol{\zeta}_0[k])_{i_0}}\,x_{i_0,t}[k] + 2\lambda\, w_{i_0,t} \]
+        \[ \frac{\partial \mathcal{L}}{\partial w_{i_0,t}} = \sum_{k=1}^{B} \frac{\partial \mathcal{L}}{\partial (\boldsymbol{\zeta}_0[k])_{i_0}}\,x_{i_0,t}[k] + 2\lambda\, w_{i_0,t} \]
         <p>Every input is 0 or 1, and very few are 1. Copy-number inputs mark only deep deletions and high-level amplifications (<span class="mono">cnv_levels = 3</span>). When an input is 0 in every training sample, the first term vanishes and only the <a href="#reg-h">L2 term</a> moves its weight, toward zero.</p>
         <div class="scroll">
         <table>
@@ -564,15 +572,15 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <div class="sub-body">
 
         \[ \theta^{*} = \operatorname*{arg\,max}_{\theta \,\in\, \{0.10,\, 0.11,\, \dots,\, 0.89\}} \; F_1\big(\mathbf{y}_{\text{train}},\; [\hat{\mathbf{y}}_{\text{train}} > \theta]\big) \]
-        <p>The threshold is chosen after training, on the 807 training samples. In our retraining it was <strong>0.35</strong>, not 0.5. Accuracy, precision, recall and F1 depend on it. AUC and AUPRC do not, because they use the scores \(\hat{y}\) directly.</p>
+        <p>The threshold is chosen after training, on all \(N^{\text{samples}} = 807\) training samples. In our retraining it was <strong>0.35</strong>, not 0.5. Accuracy, precision, recall and F1 depend on it. AUC and AUPRC do not, because they use the scores \(\hat{y}[k]\) directly.</p>
         </div>
       </details>
       <details class="card wide" id="deeplift">
         <summary><h3>Feature importance: DeepLIFT</h3></summary>
         <div class="sub-body">
 
-        \[ \begin{gathered} \sum_{i_l} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_6}(\mathbf{x}) = o_6(\mathbf{x}) - o_6(\mathbf{x}^{\text{ref}}), \qquad \mathbf{x}^{\text{ref}} = \mathbf{0} \\ s_{i_l} = \sum_{k \,\in\, \text{train}} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_6}(\mathbf{x}[k]) \end{gathered} \]
-        <p>DeepLIFT splits each sample's output change, from the reference input with no events to the actual input, among the nodes of a layer. tanh and sigmoid pass on Δoutput / Δinput (the rescale rule) rather than their gradient. The explained output is head o6, not the averaged prediction \(\hat{y}\). The scores \(s_{i_l}\) are the gene and pathway rankings in the paper. Top genes (h0), from the paper's model:</p>
+        \[ \begin{gathered} \sum_{i_l=1}^{N_l} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_{n_{\text{layers}}}}(\mathbf{x}) = o_{n_{\text{layers}}}(\mathbf{x}) - o_{n_{\text{layers}}}(\mathbf{x}^{\text{ref}}), \qquad \mathbf{x}^{\text{ref}} = \mathbf{0} \\ s_{i_l} = \sum_{k=1}^{N^{\text{samples}}} C_{\Delta (\mathbf{h}_l)_{i_l} \to \Delta o_{n_{\text{layers}}}}(\mathbf{x}[k]) \end{gathered} \]
+        <p>DeepLIFT splits each sample's output change, from the reference input with no events to the actual input, among the nodes of a layer. tanh and sigmoid pass on Δoutput / Δinput (the rescale rule) rather than their gradient. The explained output is head o6 (\(m = n_{\text{layers}}\)), not the averaged prediction \(\hat{y}[k]\). The scores \(s_{i_l}\) are the gene and pathway rankings in the paper. Top genes (h0), from the paper's model:</p>
         <div class="bars" id="dl-bars"></div>
         <p class="note">Our retraining ranks the same top four with nearly the same scores: AR 58.30, TP53 20.61, PTEN 12.87, RB1 3.07.</p>
         </div>
@@ -810,8 +818,8 @@ const FILES = { layers: 'model/layers_custom.py', build: 'model/builders/builder
 const CODE = {}, LOOP = 'h1–h5, their dropouts and heads o2–o6 all come from the same lines, in the loop at builders_utils.py:202.';
 const OFF = 'The call passes training=False, so the layer does nothing, even during training. <a href="#err-dropout">See Erratum 4</a>.';
 const DIAG = 'model.layers_custom.Diagonal', SPARSE = 'model.layers_custom.SparseTF', ADDW = 'keras.engine.Layer.add_weight', L2 = 'keras.regularizers.l2';
-CODE['h-1'] = { title: 'inputs: vector of 27,687 values', rows: [
-  ['The vector (a placeholder with no data yet)', 'keras.Input', 'model', 140],
+CODE['h-1'] = { title: 'inputs: 27,687 values per sample', rows: [
+  ['The input array (a placeholder with no data yet)', 'keras.Input', 'model', 140],
   ['The data, read from the files', 'data.data_access.Data', 'run', 137],
   ['Training, which feeds the data in', 'keras.engine.Model.fit', 'nn', 238, 'self.model.fit']] };
 CODE.W0 = { title: 'W0: weights from inputs to h0', rows: [
@@ -820,9 +828,9 @@ CODE.W0 = { title: 'W0: weights from inputs to h0', rows: [
   ['Which input goes to which gene (three in a row each)', 'numpy.repeat', 'layers', 161],
   ['Adding up each gene\'s three products, w · x', 'keras.backend.sum', 'layers', 194],
   ['L2 penalty on these weights (λ = 0.001)', L2, 'build', 129]] };
-CODE.h0 = { title: 'h0: vector of 9,229 gene activations', rows: [
+CODE.h0 = { title: 'h0: 9,229 gene activations per sample', rows: [
   ['The layer object', DIAG, 'build', 129],
-  ['The output vector, made by calling that object', DIAG + '.__call__', 'build', 143, 'layer1'],
+  ['The outputs, made by calling that object', DIAG + '.__call__', 'build', 143, 'layer1'],
   ['Bias vector', ADDW, 'layers', 177, 'self.add_weight'],
   ['tanh', 'keras.activations.tanh', 'layers', 200, 'self.activation_fn']] };
 CODE.d0 = { title: 'Dropout on h0 (rate 0.5, never applied)', note: OFF, rows: [
@@ -836,9 +844,9 @@ for (let i = 1; i <= 5; i++) {
     ['The full matrix, with zeros where the mask has no edge', 'tensorflow.scatter_nd', 'layers', 334],
     ['Multiplying the previous layer by it', 'keras.backend.dot', 'layers', 344],
     ['L2 penalty on these weights (λ = 0.001)', L2, 'build', 218, 'reg_l']] };
-  CODE['h' + i] = { title: `h${i}: vector of ${fmt(cols[i + 1].n)} pathway activations`, loop: true, rows: [
+  CODE['h' + i] = { title: `h${i}: ${fmt(cols[i + 1].n)} pathway activations per sample`, loop: true, rows: [
     ['The layer object', SPARSE, 'build', 218],
-    ['The output vector, made by calling that object', SPARSE + '.__call__', 'build', 225, 'hidden_layer'],
+    ['The outputs, made by calling that object', SPARSE + '.__call__', 'build', 225, 'hidden_layer'],
     ['Bias vector', ADDW, 'layers', 313, 'self.add_weight'],
     ['tanh', 'keras.activations.tanh', 'layers', 351, 'self.activation_fn']] };
   if (i < 5) CODE['d' + i] = { title: `Dropout on h${i} (rate 0.1, never applied)`, note: OFF, loop: true, rows: [
@@ -850,7 +858,7 @@ for (let k = 1; k <= 6; k++) {
   CODE['v' + k] = { title: `v${k}: weight vector from h${k - 1} to head o${k}`, loop: !one, rows: [
     [`The layer object (Keras creates its ${fmt(HEAD_REG[k - 1][1])} weights and one bias)`, 'keras.layers.Dense', 'build', one ? 169 : 235],
     [`L2 penalty on these weights (μ<sub>${k}</sub> = ${HEAD_REG[k - 1][0]})`, L2, 'build', one ? 170 : 236, 'reg_l']] };
-  CODE['o' + k] = { title: `o${k}: output of one side head`, loop: !one, rows: [
+  CODE['o' + k] = { title: `o${k}: output of one side head, one value per sample`, loop: !one, rows: [
     ['The sigmoid (σ)', 'keras.layers.Activation', 'build', one ? 183 : 242],
     ['The weighted sum that goes into it', 'keras.layers.Dense', 'build', one ? 169 : 235],
     [`Loss coefficient (α<sub>${k}</sub> = ${heads[k - 1][2]}), passed in here as Keras's <code>loss_weights</code>`, 'keras.engine.Model.compile', 'model', 189, 'model.compile']] };
@@ -2016,30 +2024,32 @@ const QTIP = (() => {
   const vals = (T, s, what) => { if (s in T) return ['Value', f(T[s])]; const k = Object.keys(T).filter(x => x !== '-1').sort((a, b) => a - b); return ['Values', `${k.map(x => f(T[x])).join(' · ')} (${what} ${k[0]}–${k[k.length - 1]})`]; };
   const nodes = s => ['Range', s === '-1' ? '1 to 27,687' : `1 to $N_{${s || 'l'}}$${s in N ? ' = ' + f(N[s]) : ''}`];
   const perNode = s => ['Shape', `one value per node: $N_{${s || 'l'}}$${s in N ? ' = ' + f(N[s]) : ''}`];
+  const perSample = s => ['Shape', `$B \\times N_{${s || 'l'}}$${s in N ? ` = $B$ × ${f(N[s])}` : ''}: one value per sample and node`];
   const node = (s, role = '') => [s === '-1' ? 'index of an input' : `index of a node in ${lay(s)}${role}`, nodes(s)];
   const T = '\\text', B = '\\mathbf', BS = '\\boldsymbol';
   const DEF = {
-    l: () => ['layer number', ['Range', '0 (genes) to 5 (top-level pathways); −1 is the inputs']],
-    m: () => ['side head number', ['Range', '1 to 6; head $m$ reads layer $m-1$']],
-    k: () => ['sample number', ['Range', '1 to $B$ in a batch, or all 807 training samples']],
+    l: () => ['layer number', ['Range', '0 (genes) to $n_{\\text{layers}}-1$ = 5 (top-level pathways); −1 is the inputs']],
+    m: () => ['side head number', ['Range', '1 to $n_{\\text{layers}}$ = 6; head $m$ reads layer $m-1$']],
+    k: () => ['sample number', ['Range', '1 to $B$, the number of samples in the batch']],
     t: () => ['data type of an input', ['Range', 'mutation, deletion or amplification']],
     r: () => ['class', ['Range', '0 (primary) or 1 (metastatic)']],
-    e: (s, p) => p ? [`Euler's number (2.718…) to the power $${p}$`, ...(p === 'm' ? [['Values', '2.7 · 7.4 · 20 · 55 · 148 · 403 ($m$ = 1–6)']] : [])] : ['epoch number', ['Range', '1 to 300']],
+    e: (s, p) => p ? [`Euler's number (2.718…) to the power $${p}$`, ...(p === 'm' ? [['Values', '2.7 · 7.4 · 20 · 55 · 148 · 403 ($m$ = 1–6)']] : [])] : ['epoch number', ['Range', '1 to $n_{\\text{epochs}}$ = 300']],
     i: s => node(s), j: s => node(s), p: s => node(s, ', as a row of $W_{' + (s || 'l') + '}$'),
     q: s => [`index of an edge into ${lay(s)}`, ['Range', `1 to $E_{${s || 'l'}}$`]],
     [T + '{mut}']: () => ['mutation'], [T + '{del}']: () => ['deep deletion'], [T + '{amp}']: () => ['high-level amplification'],
     N: (s, p) => p === T + '{params}' ? [`number of trainable parameters in ${lay(s)}`, vals(P, s, 'layers')]
       : p === T + '{samples}' ? (s ? ['number of training samples in class ' + (/\d/.test(s) ? s : `$${s}$`), ['Values', '541 primary, 266 metastatic']] : ['number of training samples', ['Value', '807']])
       : s === '-1' ? ['number of inputs', ['Value', '27,687 (9,229 genes × 3 data types)']] : [`number of nodes in ${lay(s)}`, vals(N, s === 'm-1' || s === 'l-1' ? '' : s, 'layers')],
+    n: s => /layers/.test(s) ? ['number of layers, and so of side heads', ['Value', '6 (h0–h5, heads o1–o6)']] : /epochs/.test(s) ? ['number of training epochs', ['Value', '300']] : ['number of classes', ['Value', '2 (primary, metastatic)']],
     E: s => [`number of edges into ${lay(s)}, and so its number of weights`, vals(E, s, 'layers')],
     'ρ': s => [`configured dropout rate of ${lay(s)} (never applied)`, vals(RHO, s, 'layers')],
-    [B + '{x}']: (s, p) => p ? ['DeepLIFT\'s reference input: no events in any gene', ['Value', 'all zeros']] : ['the inputs: one 0 or 1 per gene and data type', ['Shape', '27,687 values']],
+    [B + '{x}']: (s, p) => p ? ['DeepLIFT\'s reference input: no events in any gene', ['Value', 'all zeros']] : ['the inputs: one 0 or 1 per sample, gene and data type', ['Shape', '$B \\times N_{-1}$ = $B$ × 27,687']],
     x: () => ['one input: 1 if the gene has an event of this data type, else 0', ['Indices', 'gene $i_0$, data type $t$']],
     w: s => s ? ['weight of one input into its gene\'s node; an entry of $W_0$', ['Indices', 'gene $i_0$, data type $t$']] : ['any one weight'],
-    [BS + '{ζ}']: s => [`pre-activations of ${lay(s)}: the weighted sums before tanh`, perNode(s)],
-    [B + '{h}']: s => s === '-1' ? ['the inputs, numbered as layer −1', ['Shape', '27,687 values']] : [`activations of ${lay(s)}`, perNode(s), ['Formula', `$\\tanh(${BS}{\\zeta}_{${s || 'l'}})$`]],
-    ['\\tilde{' + B + '{h}}']: s => [`activations after dropout, in ${lay(s)}; the same as $${B}{h}_{${s || 'l'}}$, since dropout is never applied`, perNode(s)],
-    [B + '{d}']: s => [`dropout mask of ${lay(s)}: 0 for dropped nodes, 1 for kept ones`, perNode(s)],
+    [BS + '{ζ}']: s => [`pre-activations of ${lay(s)}: the weighted sums before tanh`, perSample(s)],
+    [B + '{h}']: s => s === '-1' ? ['the inputs, numbered as layer −1', ['Shape', '$B \\times N_{-1}$ = $B$ × 27,687']] : [`activations of ${lay(s)}`, perSample(s), ['Formula', `$\\tanh(${BS}{\\zeta}_{${s || 'l'}})$`]],
+    ['\\tilde{' + B + '{h}}']: s => [`activations after dropout, in ${lay(s)}; the same as $${B}{h}_{${s || 'l'}}$, since dropout is never applied`, perSample(s)],
+    [B + '{d}']: s => [`dropout mask of ${lay(s)}: 0 for dropped nodes, 1 for kept ones`, perSample(s)],
     s: () => ['DeepLIFT importance of one node, summed over the training samples'],
     C: () => ['DeepLIFT contribution: the part of the change in $o_6$ credited to one node'],
     'Δ': () => ['change from the reference input to the actual input'],
@@ -2048,21 +2058,21 @@ const QTIP = (() => {
     [B + '{w}']: s => [`trainable weights of ${lay(s)}, as P-NET stores them: one per edge`, ['Shape', `$E_{${s || 'l'}}$${s in E ? ' = ' + f(E[s]) : ''} values`]],
     Q: s => [`edge list of ${lay(s)}: each row holds an edge's input and its node`, ['Shape', `$E_{${s || 'l'}} \\times 2$`]],
     [B + '{b}']: s => [`biases of ${lay(s)}`, perNode(s)],
-    [BS + '{δ}']: s => [`gradient of the loss with respect to $${BS}{\\zeta}_{${s || 'l'}}$`, perNode(s)],
-    o: s => [`output of ${head(s)}: its probability that the tumor is metastatic`, ['Formula', `$\\sigma(z_{${s || 'm'}})$`]],
-    z: s => [`pre-activation of ${head(s)}: its weighted sum before the sigmoid`],
+    [BS + '{δ}']: s => [`gradient of the loss with respect to $${BS}{\\zeta}_{${s || 'l'}}$`, perSample(s)],
+    o: s => [`output of ${head(s)}: its probability that the tumor is metastatic`, ['Formula', `$\\sigma(z_{${s || 'm'}})$`], ['Shape', '$B$: one value per sample']],
+    z: s => [`pre-activation of ${head(s)}: its weighted sum before the sigmoid`, ['Shape', '$B$: one value per sample']],
     c: s => [`bias of ${head(s)}`, [(s in C ? 'Value' : 'Values') + ' after training', vals(C, s, 'heads')[1]]],
     [B + '{v}']: s => [`weights of ${head(s)}: one per node of the layer it reads`, ['Shape', '$N_{m-1}$ values']],
     'α': s => [`loss coefficient of ${head(s)}`, vals(ALPHA, s, 'heads')],
     'μ': s => [`L2 coefficient of ${head(s)}`, vals(MU, s, 'heads')],
     'λ': () => ['L2 coefficient shared by all layers', ['Value', '0.001']],
     'Ω': () => ['L2 penalty: the sum of squared weights, times their coefficients'],
-    '\\mathcal{L}': s => s ? [`loss of ${head(s)} alone, for one sample: the cross-entropy between its output and the sample's label`] : ['the loss that training minimizes'],
-    B: () => ['number of samples in a batch', ['Value', '50']],
-    y: () => ['a sample\'s label', ['Values', '0 (primary) or 1 (metastatic)']],
-    '\\hat{y}': () => ['overall prediction: the mean of the six heads\' outputs'],
-    [B + '{y}']: () => ['labels of the training samples', ['Shape', '807 values']],
-    ['\\hat{' + B + '{y}}']: () => ['predictions for the training samples', ['Shape', '807 values']],
+    '\\mathcal{L}': s => s ? [`loss of ${head(s)} alone: the cross-entropy between its outputs and the labels, averaged over the batch`, ['Shape', 'one number per batch']] : [`the loss that training minimizes: the heads' losses, scaled by their loss coefficients, plus the L2 penalty`, ['Shape', 'one number per batch']],
+    B: () => ['number of samples in the batch', ['Values', '50 in training (7 in each epoch\'s last batch), or $N^{\\text{samples}}$ = 807 to consider the whole training set']],
+    y: () => ['a sample\'s label', ['Shape', '$B$: one value per sample'], ['Values', '0 (primary) or 1 (metastatic)']],
+    '\\hat{y}': () => ['overall prediction: the mean of the six heads\' outputs', ['Shape', '$B$: one value per sample']],
+    [B + '{y}']: () => ['labels of the training samples', ['Shape', '$N^{\\text{samples}}$ = 807 values']],
+    ['\\hat{' + B + '{y}}']: () => ['predictions for the training samples', ['Shape', '$N^{\\text{samples}}$ = 807 values']],
     'θ': (s, p) => p ? ['the decision threshold that is kept', ['Value', '0.35 in our retraining']] : ['decision threshold: predictions at or above it are called metastatic'],
     F: () => ['F1 score: the harmonic mean of precision and recall'],
     'κ': s => [s === '0' ? 'weight of class 0 (primary)' : s === '1' ? 'weight of class 1 (metastatic)' : /k/.test(s) ? 'weight of the class that sample $k$ belongs to' : 'weight of class $r$', ['Values', '0.746 (primary), 1.517 (metastatic)']],
@@ -2105,7 +2115,7 @@ const QTIP = (() => {
   const CARD = {
     indices: 'Every symbol on this page, with its indices, shape and range.', forward: 'The equations from the inputs to the prediction.', 'side-heads': 'How each head is built, and why a large weight isn\'t the same as importance.',
     'stored-weights': 'P-NET keeps one weight per edge in a flat vector, $\\mathbf{w}_l$, and rebuilds the full matrix $W_l$ on every pass.', 'param-count': '$N_l^{\\text{params}} = E_l + N_l$: one weight per edge plus one bias per node.',
-    missing: '4,480 of the 9,229 genes have no edge into h1, because they belong to no leaf pathway.', loss: 'The six heads\' cross-entropies, scaled by their loss coefficients, plus the L2 penalty: $\\mathcal{L} = \\sum_m \\alpha_m \\frac{1}{B}\\sum_k \\mathcal{L}_m[k] + \\Omega$.',
+    missing: '4,480 of the 9,229 genes have no edge into h1, because they belong to no leaf pathway.', loss: 'The six heads\' cross-entropies, averaged over the batch and scaled by their loss coefficients, plus the L2 penalty: $\\mathcal{L} = \\sum_m \\alpha_m \\mathcal{L}_m + \\Omega$.',
     'reg-h': 'The L2 penalty, $\\Omega = \\lambda\\sum_l \\lVert W_l\\rVert^2 + \\sum_m \\mu_m \\lVert\\mathbf{v}_m\\rVert^2$, and its size after training.', sparsity: 'Only 0.71% of the inputs are 1, and 31% of them are never 1 in training.',
     threshold: 'How the threshold $\\theta$ is chosen: the best F1 score on the training samples.', deeplift: 'How the paper scores each node\'s importance.', 'head-o6': 'The magnified panel at the top right of the diagram, with this head\'s 26 trained weights.',
   };
