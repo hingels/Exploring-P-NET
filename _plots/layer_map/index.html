@@ -105,21 +105,23 @@ canvas { display: block; width: 100%; height: 640px; cursor: crosshair; }
 .settings label[class*="c-"] .count { color: inherit; opacity: .8; }
 .settings select { max-width: 100%; font: inherit; font-size: .84rem; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); }
 .btn:disabled { opacity: .45; cursor: default; }
-/* architecture figure: the magnified gene inset sits above the diagram on one stage, so the two scroll and scale together.
-   Text inside the inset is sized in container units (cqi) so it shrinks with the drawings. */
-.stage { position: relative; min-width: 760px; container-type: inline-size; display: flex; flex-direction: column; gap: 30px; }
-.inset { position: relative; background: var(--panel); border-radius: 8px; padding: 1.3cqi 1.5cqi; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1cqi 2.4cqi; align-items: start; }
+/* architecture figure: the magnified panels (gene RNF14, head o6) sit above the diagram on one stage, so they scroll and scale together.
+   Text inside the panels is sized in container units (cqi) so it shrinks with the drawings. */
+.stage { position: relative; min-width: 860px; container-type: inline-size; display: flex; flex-direction: column; gap: 30px; }
+.inset { position: relative; background: var(--panel); border-radius: 8px; padding: 1.3cqi 1.5cqi; display: grid; grid-template-columns: minmax(0, 380fr) minmax(0, 356fr); gap: 1cqi 1.8cqi; align-content: start; align-items: center; }
+.insets { display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr); gap: 1.4cqi; }
+.inset-head { grid-template-columns: minmax(0, 1fr); }
+.inset > .note { grid-column: 1 / -1; }
 .inset-h { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 1.2cqi; }
-.inset-h .eyebrow { font-size: clamp(8px, .95cqi, 12px); }
-.inset h3 { margin: 0; font-family: var(--f-display); font-size: clamp(12px, 1.6cqi, 19px); font-weight: 600; }
-.inset-gene { align-self: end; display: flex; flex-direction: column; gap: .6cqi; }
-#gene-svg, #gene-mats { width: 100%; height: auto; display: block; color: var(--ink); }
-#gene-svg text, #gene-mats text { font-family: var(--f-mono); }
-.inset .formula { font-family: var(--f-mono); font-size: clamp(7px, .95cqi, 12px); margin: 0; }
+.inset-h .eyebrow { margin: 0; font-weight: 400; font-size: clamp(8px, .95cqi, 12px); }
+.inset h3:not(.eyebrow) { margin: 0; font-family: var(--f-display); font-size: clamp(12px, 1.6cqi, 19px); font-weight: 600; }
+#gene-svg, #gene-mats, #head-svg { width: 100%; height: auto; display: block; color: var(--ink); }
+#gene-svg text, #gene-mats text, #head-svg text { font-family: var(--f-mono); }
+#gene-svg a text { fill: var(--accent); text-decoration: underline; }
 .inset .note { font-size: clamp(8.5px, 1.1cqi, 13.5px); max-width: none; }
 .inset .lam { font-size: .8em; line-height: 1.25em; min-width: 1em; padding: 0 .2em; }
 .inset .drop-key { height: 1em; }
-/* the panel's border, dashed like the magnifier lines that run to it (CSS dashes can't be sized, so it's an SVG rect) */
+/* a panel's border, dashed like the magnifier lines that run to it (CSS dashes can't be sized, so it's an SVG rect) */
 .inset-border { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .inset-border rect { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
 .callout { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
@@ -181,9 +183,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
 .bar.pen { background: var(--reg); }
 .bar.neg { background: var(--neg); }
 .bar.tot { background: var(--muted); }
-.head-fig { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-.head-fig svg { width: 100%; min-width: 600px; max-width: 900px; height: auto; display: block; margin: 0 auto; color: var(--ink); }
-.head-fig svg text { font-family: var(--f-mono); }
+
 /* errata: with the counts beside collapsed subsections, the only use of --err (magenta) on the page */
 .erratum { font-size: .88rem; border: 1px solid var(--err); border-left-width: 5px; border-radius: 6px; padding: 9px 12px; background: color-mix(in oklab, var(--err) 7%, var(--panel)); }
 .erratum .err-tag { display: block; margin-bottom: 2px; color: var(--err); font-weight: 600; }
@@ -215,6 +215,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     <figure class="arch-fig">
       <div class="scroll" id="arch-scroll">
       <div class="stage" id="arch-stage">
+      <div class="insets">
       <aside class="inset" aria-labelledby="inset-h">
         <svg class="inset-border" aria-hidden="true"><rect width="100%" height="100%" rx="8"/></svg>
         <div class="inset-h">
@@ -222,13 +223,19 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
           <h3 id="inset-h">RNF14</h3>
           <p class="note">The first gene in the trained model's input order (the data loader's order, not alphabetical): input columns 1–3, gene node 1 in h0. Weights are from the paper's trained model.</p>
         </div>
-        <div class="inset-gene">
-          <p class="formula">\((\mathbf{h}_0)_1 = \tanh(0.143\,x_{1,\text{mut}} + 0.513\,x_{1,\text{del}} - 0.206\,x_{1,\text{amp}} + 0.0018)\)</p>
-          <svg id="gene-svg" viewBox="0 0 380 196" role="img" aria-label="RNF14's three inputs are multiplied by their weights 0.143 (mutation), 0.513 (deep deletion) and -0.206 (amplification), summed with the bias 0.0018, and passed through tanh. The result goes to one h1 pathway and to head o1. Dropout of 0.5 is configured on the way to h1 but never applied."></svg>
-        </div>
-        <svg id="gene-mats" viewBox="0 0 380 300" role="img" aria-label="Every combination of RNF14's three binary inputs with the activation it produces and the number of samples that have it. See the table in the figure description for the values."></svg>
-        <p class="note">Each weight has coefficient \(\lambda = 0.001\) in the L2 penalty (Ω). The node feeds one h1 pathway (<em>Antigen processing: Ubiquitination &amp; Proteasome degradation</em>) and head o1 (weight −0.071). The configured dropout <span class="drop-key"></span> would zero its output for half the training samples on the way to h1, but it is never applied (<a href="#err-dropout">Erratum 4</a>). Two rows can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
+        <svg id="gene-svg" viewBox="0 0 380 196" role="group" aria-label="RNF14's three inputs are multiplied by their weights 0.143 (mutation), 0.513 (deep deletion) and -0.206 (amplification), summed with the bias 0.0018, and passed through tanh. The result goes to one h1 pathway and to head o1. Dropout of 0.5 is configured on the way to h1 but never applied."></svg>
+        <svg id="gene-mats" viewBox="20 4 356 290" role="img" aria-label="Every combination of RNF14's three binary inputs with the activation it produces and the number of samples that have it. See the table in the figure description for the values."></svg>
+        <p class="note">In the table on the right, the two hatched rows (“del + amp” and “all three”) can't occur, because deletion and amplification come from one copy-number call per gene. 992 of the 1,011 samples have no RNF14 event, so the node usually outputs tanh(0.0018) ≈ 0.002.</p>
       </aside>
+      <aside class="inset inset-head" id="head-o6" aria-labelledby="inset-o6">
+        <svg class="inset-border" aria-hidden="true"><rect width="100%" height="100%" rx="8"/></svg>
+        <div class="inset-h">
+          <h3 class="eyebrow" id="inset-o6">Magnified · side head 6 of 6</h3>
+          <p class="note">Like all side heads, the \(6^{\text{th}}\) head (\(m=6\)) reads \(\mathbf{h}_{m-1}\) (here, \(\mathbf{h}_5\)). Weights are from the paper's trained model.</p>
+        </div>
+        <svg id="head-svg" viewBox="0 0 474 366" role="img" aria-label="Head o6 magnified: all 26 top-level pathway nodes of h5 connect to one neuron, which sums them with its weights and its bias, −0.0065, and passes the sum through a sigmoid to give o6. Line width and color show each trained weight, and an L2 badge across the lines marks all 26 as included in the L2 penalty; the largest are Immune System +1.32, Metabolism of proteins −1.19 and Cell Cycle −1.13."></svg>
+      </aside>
+      </div>
       <svg class="arch" viewBox="0 0 1290 510" role="group" aria-label="P-NET architecture: 27,687 inputs feed 9,229 gene nodes three at a time, then pathway layers of 1,387, 1,066, 447, 147 and 26 nodes joined by 15,651, 1,396, 1,070, 447 and 148 masked edges. Each layer is also fully connected to its own side head, a single sigmoid neuron, and the six head outputs are averaged into the prediction.">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
@@ -246,7 +253,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       </div>
       </div>
       <div class="code-tip" id="code-tip" role="tooltip" hidden></div>
-      <figcaption>Bar heights are on a log scale (node count). The counts row gives each layer's nodes and parameters: one weight per incoming edge plus one bias per node. Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed box marks the first gene and its three inputs, magnified in the panel above the diagram. Regularization is marked in violet: <span class="lam">L2</span> marks the weights the L2 penalty Ω includes, followed by their coefficient (λ for the layers' masked weights, μ<sub>1</sub>–μ<sub>6</sub> for the heads' weights; see <a href="#reg-h">Regularization</a> below), and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output, drawn where the band enters the next layer. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">Erratum 4</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. Columns are indexed so that layer <i>l</i> and head <i>m</i> share a column when <i>l</i> = <i>m</i>. Head o<sub><i>m</i></sub> reads h<sub><i>m</i>−1</sub>, the layer one column to its left, so o1 reads h0 and o6 reads h5. The translucent band from the layer to the head stands for its n connections. It is drawn like the masked bands, but nothing is masked: it is 100% dense. There is no hidden layer inside a head and no one-to-one wiring. The heads' losses are scaled by α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
+      <figcaption>Bar heights are on a log scale (node count). The counts row gives each layer's nodes and parameters: one weight per incoming edge plus one bias per node. Shaded bands are the masked weight matrices, labeled with the edges kept and the share of a dense matrix that represents. The dashed boxes mark the parts magnified in the panels above the diagram: the first gene with its three inputs, and head o6 with its 26 weights from h5. Regularization is marked in violet: <span class="lam">L2</span> marks the weights the L2 penalty Ω includes, followed by their coefficient (λ for the layers' masked weights, μ<sub>1</sub>–μ<sub>6</sub> for the heads' weights; see <a href="#reg-h">Regularization</a> below), and <span class="drop-key"></span> is the dropout the configuration sets on a layer's output, drawn where the band enters the next layer. It is faded and labeled “off” because the code never applies it (<a href="#err-dropout">Erratum 4</a>). If it were applied, it would affect what the next layer sees during training, but not what the layer's own head sees. Every hidden layer also has its own side head: a single sigmoid neuron (σ) connected to <em>every</em> node of its layer, so it maps n activations to one number. Columns are indexed so that layer <i>l</i> and head <i>m</i> share a column when <i>l</i> = <i>m</i>. Head o<sub><i>m</i></sub> reads h<sub><i>m</i>−1</sub>, the layer one column to its left, so o1 reads h0 and o6 reads h5. The translucent band from the layer to the head stands for its n connections. It is drawn like the masked bands, but nothing is masked: it is 100% dense. There is no hidden layer inside a head and no one-to-one wiring. The heads' losses are scaled by α = 2, 7, 20, 54, 148 and 400, and the reported prediction is the mean of the six head outputs. See <a href="#side-heads">Side heads</a> below. The code tooltips use full names from each file&rsquo;s imports and leave out arguments. Line numbers were recorded while the model was being built, and the links open this repository on GitHub at the matching commit.</figcaption>
     </figure>
 
     <div class="scroll">
@@ -284,10 +291,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       <tbody id="head-body"></tbody>
     </table>
     </div>
-    <figure class="head-fig">
-      <div class="scroll"><svg id="head-svg" viewBox="0 0 860 520" role="img" aria-label="Head o6 magnified: all 26 top-level pathway nodes of h5 connect to one sigmoid neuron. Line width and color show each trained weight; the largest are Immune System +1.32, Metabolism of proteins −1.19 and Cell Cycle −1.13."></svg></div>
-      <figcaption>Head o6, magnified: every one of h5's 26 top-level pathways has its own weight into the single neuron (blue positive, red negative, width ∝ |v|; values from the paper's trained model). The other five heads are built the same way, with 147 to 9,229 inputs instead of 26. Pathways with a large weight are not necessarily important: a node that rarely moves away from its resting value contributes little whatever its weight. DeepLIFT, below, measures that.</figcaption>
-    </figure>
+    <p class="note"><a href="#head-o6">Head o6 is magnified</a> beside RNF14 above the layer diagram, with its 26 trained weights. The other five heads are built the same way, with 147 to 9,229 inputs instead of 26. Pathways with a large weight are not necessarily important: a node that rarely moves away from its resting value contributes little whatever its weight. DeepLIFT, below, measures that.</p>
 
     <div class="erratum" role="note"><span class="err-tag">Erratum 7: two layers that do nothing (not fixed)</span>The code also builds a seventh head on the raw inputs (<span class="mono">o_linear0</span>) and a dropout layer after h5. Nothing connects either one to the model's outputs, so they are not part of the network.</div>
       </div>
@@ -691,7 +695,7 @@ cols.forEach((c, i) => {
     l2Coef(L.x, L.y + 29, 'μ', String(i), String(HEAD_REG[i - 1][0]));
   }
 });
-// key, and the first gene with its three inputs (magnified in the inset)
+// key, and the first gene with its three inputs (magnified in a panel above the diagram)
 l2Badge(gR, KEYX, KEY1);
 { const t = add(gR, 'text', { x: KEYX + 22, y: KEY1, 'font-size': 10, fill: 'var(--muted)' }, 'marks weights included in the L2 penalty (Ω), each with coefficient λ or μ');
   add(t, 'tspan', { dy: 3, 'font-size': 7.5 }, 'm'); }
@@ -702,6 +706,11 @@ const top0 = CY - hgt(cols[0].n) / 2, top1 = CY - hgt(cols[1].n) / 2;
 const focus = el('rect', { x: cx(0) - BW / 2 - 4, y: top0 - 4, width: cx(1) - cx(0) + BW + 8, height: top1 - top0 + 12, rx: 3, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2' });
 gR.appendChild(focus);
 gR.appendChild(el('text', { x: (cx(0) + cx(1)) / 2, y: top1 + 22, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink)' }, 'gene 1: RNF14'));
+// h5, its band and head o6, magnified in the other panel. The outline steps around head o5 and its labels.
+const FH = { l: cx(6) - BW / 2 - 2.5, t: CY - hgt(26) / 2 - 4, b: CY + hgt(26) / 2 + 4, r: cx(7) - 5, m: HY - HR - 6, e: HY + HR + 8 };
+gR.appendChild(el('polygon', { points: `${FH.l},${FH.t} ${FH.r},${FH.t} ${FH.r},${FH.m} ${AW - 3},${FH.m} ${AW - 3},${FH.e} ${cx(7) - HR - 6},${FH.e} ${cx(7) - HR - 6},${FH.m} ${FH.l + 66},${FH.m} ${FH.l + 66},${RY[4] + 24} ${FH.l},${FH.b}`,
+  fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.3, 'stroke-dasharray': '3 2', 'stroke-linejoin': 'round' }));
+const focusHead = add(gR, 'line', { x1: FH.l, y1: FH.t, x2: FH.r, y2: FH.t, stroke: 'none' });  // its top edge, where the magnifier's line lands
 const regBody = document.getElementById('reg-body');
 const regRow = cells => { const tr = document.createElement('tr'); cells.forEach(([t, cls, html]) => { const td = document.createElement('td'); if (html) td.innerHTML = html; else td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); }); regBody.appendChild(tr); };
 REG.forEach(r => regRow([[r.part, 'mono'], ['', 'n', 'λ = ' + r.lam], [fmt(r.n), 'n'], [r.ss.toFixed(1), 'n'], [(r.lam * r.ss).toFixed(3), 'n'], [r.drop]]));
@@ -837,32 +846,46 @@ document.getElementById('head-body').innerHTML = HEAD_REG.map(([lam, n], i) =>
 const O6 = [["Muscle contraction", -0.2692], ["Immune System", 1.32], ["Transport of small molecules", -0.4047], ["Cell-Cell communication", -0.2643], ["Programmed Cell Death", 0.1848], ["Digestion and absorption", -0.1605], ["Metabolism", -0.5446], ["Cell Cycle", -1.1293], ["Developmental Biology", 0.1245], ["Gene expression (Transcription)", 0.9244], ["Organelle biogenesis and maintenance", -0.0433], ["Disease", -0.7524], ["Neuronal System", -0.0394], ["Reproduction", -0.096], ["Cellular responses to external stimuli", -0.8249], ["Metabolism of RNA", 0.2412], ["Metabolism of proteins", -1.1859], ["Mitophagy", -0.3471], ["Vesicle-mediated transport", -0.2836], ["Circadian Clock", -0.2922], ["DNA Replication", 0.2551], ["Extracellular matrix organization", 0.6595], ["Chromatin organization", 0.6931], ["DNA Repair", 0.5988], ["Hemostasis", 0.6016], ["Signal Transduction", -0.9179]];
 {
   const hs = document.getElementById('head-svg');
-  const NXc = 610, NYc = 254, NR = 26, ry = j => 36 + j * 17.6;
+  const NXc = 336, NYc = 189, NR = 20, X0 = 254, ry = j => 26 + j * 13.05;
   const hdefs = add(hs, 'defs', {});
   const hm = add(hdefs, 'marker', { id: 'hah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' });
   add(hm, 'path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--ink)' });
-  add(hs, 'text', { x: 300, y: 16, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'h5 · all 26 nodes');
-  add(hs, 'text', { x: 322, y: 16, 'font-size': 11, fill: 'var(--ink)', 'font-weight': 500 }, 'weight v');
+  add(hdefs, 'marker', { id: 'hahm', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }).appendChild(el('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--muted)' }));
+  add(hs, 'text', { x: 194, y: 10, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--ink)', 'font-weight': 500 }, 'h5 · all 26 nodes');
+  add(hs, 'text', { x: 210, y: 10, 'font-size': 10.5, fill: 'var(--ink)', 'font-weight': 500 }, 'weight v');
   O6.forEach(([name, w], j) => {
-    const y = ry(j), ang = Math.atan2(NYc - y, NXc - 372);
+    const y = ry(j), ang = Math.atan2(NYc - y, NXc - X0);
     const row = add(hs, 'g', {});
     add(row, 'title', {}, `${name}: v = ${minus(w.toFixed(4))}`);
-    add(row, 'line', { x1: 372, y1: y, x2: NXc - (NR + 1) * Math.cos(ang), y2: NYc - (NR + 1) * Math.sin(ang), stroke: w > 0 ? 'var(--pos)' : 'var(--neg)', 'stroke-width': 0.6 + 3 * Math.abs(w), 'stroke-linecap': 'round', opacity: 0.85 });
-    add(row, 'text', { x: 300, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink)' }, name);
-    add(row, 'circle', { cx: 310, cy: y, r: 3.5, fill: 'var(--accent)' });
-    add(row, 'text', { x: 322, y: y + 4, 'font-size': 10.5, fill: 'var(--muted)' }, (w > 0 ? '+' : '−') + Math.abs(w).toFixed(3));
+    add(row, 'line', { x1: X0, y1: y, x2: NXc - (NR + 1) * Math.cos(ang), y2: NYc - (NR + 1) * Math.sin(ang), stroke: w > 0 ? 'var(--pos)' : 'var(--neg)', 'stroke-width': 0.6 + 2.6 * Math.abs(w), 'stroke-linecap': 'round', opacity: 0.85 });
+    add(row, 'text', { x: 194, y: y + 3.7, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink)', style: 'font-family: var(--f-body)' }, name);
+    add(row, 'circle', { cx: 202, cy: y, r: 3, fill: 'var(--accent)' });
+    add(row, 'text', { x: 210, y: y + 3.5, 'font-size': 10, fill: 'var(--muted)' }, (w > 0 ? '+' : '−') + Math.abs(w).toFixed(3));
   });
-  add(hs, 'line', { x1: NXc, y1: NYc - 80, x2: NXc, y2: NYc - NR - 2, stroke: 'var(--muted)', 'stroke-width': 1.2, 'marker-end': 'url(#hah)' });
-  add(hs, 'text', { x: NXc + 8, y: NYc - 70, 'font-size': 11, fill: 'var(--muted)' }, 'bias c₆ = −0.0065');
-  add(hs, 'circle', { cx: NXc, cy: NYc, r: NR, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 1.5 });
-  add(hs, 'text', { x: NXc, y: NYc + 7, 'text-anchor': 'middle', 'font-size': 20, fill: 'var(--ink)' }, 'σ');
-  add(hs, 'text', { x: NXc, y: NYc + NR + 18, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, 'one neuron');
-  add(hs, 'text', { x: NXc, y: NYc + NR + 32, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' }, 'σ(Σ v·h + c₆)');
-  add(hs, 'line', { x1: NXc + NR, y1: NYc, x2: 730, y2: NYc, stroke: 'var(--ink)', 'stroke-width': 1.3, 'marker-end': 'url(#hah)' });
-  add(hs, 'text', { x: 736, y: NYc + 4, 'font-size': 13, fill: 'var(--ink)', 'font-weight': 500 }, 'o6');
-  add(hs, 'text', { x: 736, y: NYc + 20, 'font-size': 10.5, fill: 'var(--muted)' }, '1 number in (0, 1)');
-  add(hs, 'text', { x: 736, y: NYc + 34, 'font-size': 10.5, fill: 'var(--muted)' }, 'averaged with o1–o5');
-  add(hs, 'text', { x: 470, y: 510, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, '26 inputs → 1 output: 26 weights + 1 bias = 27 parameters');
+  add(hs, 'line', { x1: NXc, y1: NYc - 62, x2: NXc, y2: NYc - NR - 2, stroke: 'var(--muted)', 'stroke-width': 1.2, 'marker-end': 'url(#hahm)' });
+  add(hs, 'text', { x: NXc + 7, y: NYc - 54, 'font-size': 10, fill: 'var(--muted)' }, 'bias c₆ = −0.0065');
+  add(hs, 'text', { x: NXc + 7, y: NYc - 41, 'font-size': 10, fill: 'var(--muted)' }, 'no L2');
+  // one L2 badge across all 26 edges: every weight is in the penalty
+  const LXc = 285, spread = (ry(25) - ry(0)) / 2 * (NXc - LXc) / (NXc - X0) + 7;
+  add(hs, 'rect', { x: LXc - 8.5, y: NYc - spread, width: 17, height: 2 * spread, rx: 2.5, fill: 'var(--reg)' });
+  add(hs, 'text', { x: LXc, y: NYc + 3.2, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--panel)', 'font-weight': 600 }, 'L2');
+  add(hs, 'circle', { cx: NXc, cy: NYc, r: NR, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 1.3 });
+  add(hs, 'text', { x: NXc, y: NYc + 6, 'text-anchor': 'middle', 'font-size': 17, fill: 'var(--ink)' }, 'Σ');
+  add(hs, 'text', { x: NXc, y: NYc + NR + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'z₆');
+  // the activation, drawn like RNF14's tanh box: the sigmoid from −6 to 6, above its zero line
+  add(hs, 'line', { x1: NXc + NR, y1: NYc, x2: NXc + 40, y2: NYc, stroke: 'var(--muted)', 'stroke-width': 1.2, 'marker-end': 'url(#hahm)' });
+  const BXc = NXc + 67;
+  add(hs, 'rect', { x: BXc - 25, y: NYc - 22, width: 50, height: 44, rx: 6, fill: 'var(--panel)', stroke: 'var(--accent)', 'stroke-width': 1.5 });
+  add(hs, 'line', { x1: BXc - 21, y1: NYc + 12, x2: BXc + 21, y2: NYc + 12, stroke: 'var(--line)', 'stroke-width': 1 });
+  let sig = '';
+  for (let t = -6; t <= 6.001; t += 0.5) sig += (sig ? ' L' : 'M') + (BXc + t * 3.25).toFixed(1) + ',' + (NYc + 12 - 24 / (1 + Math.exp(-t))).toFixed(1);
+  add(hs, 'path', { d: sig, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 1.8 });
+  add(hs, 'text', { x: BXc, y: NYc + 37, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, 'o₆ = σ(z₆)');
+  add(hs, 'line', { x1: BXc + 25, y1: NYc, x2: BXc + 47, y2: NYc, stroke: 'var(--ink)', 'stroke-width': 1.2, 'marker-end': 'url(#hah)' });
+  add(hs, 'text', { x: BXc + 52, y: NYc + 4, 'font-size': 12.5, fill: 'var(--ink)', 'font-weight': 500 }, 'o6');
+  // about the output and the parameters, under the neuron and clear of the lines (right-aligned with the panel)
+  [['1 number in (0, 1),', 70], ['averaged with o1–o5', 83], ['26 weights + 1 bias', 140], ['= 27 parameters', 153]]
+    .forEach(([t, dy]) => add(hs, 'text', { x: 472, y: NYc + dy, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--muted)' }, t));
 }
 
 // ---------- bar lists for the training section (values are printed beside every bar) ----------
@@ -917,7 +940,7 @@ add(gs, 'path', { d: `M322,${SY} L322,${SY + 50} L374,${SY + 50}`, fill: 'none',
 add(gs, 'line', { x1: 346, y1: SY - 58, x2: 346, y2: SY - 42, stroke: 'var(--reg)', opacity: 0.6, 'stroke-width': 2, 'stroke-dasharray': '4 3' });
 add(gs, 'text', { x: 378, y: SY - 62, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--ink)' }, 'to h1');
 add(gs, 'text', { x: 378, y: SY - 30, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'drop 0.5');
-add(gs, 'text', { x: 378, y: SY - 18, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, '(off)');
+add(add(gs, 'a', { href: '#err-dropout', 'aria-label': 'Dropout off: see Erratum 4' }), 'text', { x: 378, y: SY - 18, 'text-anchor': 'end', 'font-size': 9.5 }, '(off)');
 add(gs, 'text', { x: 378, y: SY + 42, 'text-anchor': 'end', 'font-size': 10, fill: 'var(--ink)' }, 'to o1');
 add(gs, 'text', { x: 378, y: SY + 66, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'no dropout');
 
@@ -958,21 +981,25 @@ add(gm, 'rect', { x: KX, y: KY, width: KW, height: 9, rx: 2, fill: 'url(#divkey)
 [['−1', 0], ['0', 0.5], ['+1', 1]].forEach(([t, f]) => add(gm, 'text', { x: KX + KW * f, y: KY + 22, 'text-anchor': 'middle', 'font-size': 9.5, fill: 'var(--muted)' }, t));
 add(gm, 'text', { x: KX - 8, y: KY + 8, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted)' }, 'activation');
 
-// ---------- the magnifier: one dashed line from the marked gene in the diagram up to the inset ----------
-// the inset and the diagram share one stage, so the line scrolls and scales with both.
-// It runs between the columns of layers -1 and 0, through the widest gap that no text crosses.
-const stage = document.getElementById('arch-stage'), callout = document.getElementById('callout'), inset = stage.querySelector('.inset');
-function drawCallout() {
+// ---------- the magnifiers: one dashed line from each dashed box in the diagram up to its panel ----------
+// the panels and the diagram share one stage, so the lines scroll and scale with both.
+// Each runs straight up from its box, through the widest gap that no text crosses.
+const stage = document.getElementById('arch-stage'), callout = document.getElementById('callout'), insets = stage.querySelector('.insets');
+const MAGNIFIED = [[focus, insets.children[0]], [focusHead, insets.children[1]]];
+function drawCallouts() {
   callout.textContent = '';
-  const g = stage.getBoundingClientRect(), f = focus.getBoundingClientRect(), ib = inset.getBoundingClientRect();
+  MAGNIFIED.forEach(([box, panel]) => drawCallout(box, panel));
+}
+function drawCallout(box, panel) {
+  const g = stage.getBoundingClientRect(), f = box.getBoundingClientRect(), ib = panel.getBoundingClientRect();
   const top = ib.bottom, bot = f.top;
-  // every piece of text between the panel and the dashed box: text nodes, plus typeset math (MathJax draws its glyphs with CSS)
+  // every piece of text between the panels and the dashed box: text nodes, plus typeset math (MathJax draws its glyphs with CSS)
   const rects = [], walk = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT), r = document.createRange();
   for (let t; (t = walk.nextNode());) {
-    if (!t.textContent.trim() || inset.contains(t) || t.parentElement.closest('mjx-container')) continue;
+    if (!t.textContent.trim() || insets.contains(t) || t.parentElement.closest('mjx-container')) continue;
     r.selectNodeContents(t); rects.push(...r.getClientRects());
   }
-  stage.querySelectorAll('mjx-container').forEach(m => { if (!inset.contains(m)) rects.push(m.getBoundingClientRect()); });
+  stage.querySelectorAll('mjx-container').forEach(m => { if (!insets.contains(m)) rects.push(m.getBoundingClientRect()); });
   const blocks = rects.filter(q => q.width && q.bottom > top && q.top < bot && q.right > f.left && q.left < f.right)
     .map(q => [q.left - 3, q.right + 3]).sort((p, q) => p[0] - q[0]);
   // the widest stretch of the box's width that none of them covers
@@ -982,8 +1009,8 @@ function drawCallout() {
   const x = (best[0] + best[1]) / 2 - g.left;
   callout.appendChild(el('line', { x1: x, y1: bot - g.top, x2: x, y2: top - g.top, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
 }
-new ResizeObserver(drawCallout).observe(stage);
-if (document.fonts) document.fonts.ready.then(drawCallout);
+new ResizeObserver(drawCallouts).observe(stage);
+if (document.fonts) document.fonts.ready.then(drawCallouts);
 
 // ---------- explorer ----------
 const cv = document.getElementById('cv'), box = document.getElementById('box'), tip = document.getElementById('tip');
