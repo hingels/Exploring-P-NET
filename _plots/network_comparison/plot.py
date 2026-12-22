@@ -14,14 +14,15 @@ def bold_face():
     fm.fontManager.ttflist.append(fm.FontEntry(f.name, 'Helvetica Neue', 'normal', 'normal', 700, 'normal', 'scalable')); return f  # the file lasts as long as this object
 BOLD = bold_face()
 BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
-NAME = {'original': 'Original P-NET', 'class_weights': 'Erratum 2 fixed: class weights applied', 'initial_weights': 'Erratum 3 fixed: initial weights scaled by each node\u2019s inputs',
-        'both': 'Errata 2 and 3 fixed', 'dropout': 'Erratum 4 fixed: dropout applied in training',
-        'carry': 'Idea 3: repeats pass values on', 'skip': 'Ideas 3 + 4: repeats pass values on; heads read each pathway once',
-        'signed_copy': 'Idea 5: deletion weights \u2264\u00a00, amplification weights \u2265\u00a00',
-        'levels': 'Ideas 5\u20137: activity levels (signed weights, no biases)', 'levels_bias': 'Ideas 5 + 6: activity levels, with biases', 'no_bias': 'Idea 7: original P-NET without biases',
-        'single_head': 'Idea 2: single head reading every layer', 'single_head_low': 'Idea 2: single head reading every layer', 'single_head_high': 'Idea 2: single head reading every layer',
-        'single_first': 'Ideas 2 + 4: single head; reads each pathway once', 'single_skip': 'Ideas 2\u20134: single head; repeats pass values on, read once',
-        'longest': 'Idea 1: longest-route layering (12 pathway layers)', 'longest_bottom': 'Idea 1: longest-route layering (12 pathway layers)', 'longest_top': 'Idea 1: longest-route layering (12 pathway layers)'}
+NAME = {'original': 'Original P-NET', 'dropout': 'Erratum 3 fixed: dropout applied in training',
+        'class_weights': 'Erratum 5 fixed: class weights applied', 'initial_weights': 'Erratum 6 fixed: initial weights scaled by each node\u2019s inputs',
+        'both': 'Errata 5 and 6 fixed',
+        'carry': 'Idea 1: repeats pass values on', 'skip': 'Ideas 1 + 2: repeats pass values on; heads read each pathway once',
+        'signed_copy': 'Idea 3: deletion weights \u2264\u00a00, amplification weights \u2265\u00a00',
+        'levels_bias': 'Ideas 3 + 4: activity levels, with biases', 'levels': 'Ideas 3\u20135: activity levels (signed weights, no biases)', 'no_bias': 'Idea 5: original P-NET without biases',
+        'single_head': 'Idea 6: single head reading every layer', 'single_head_low': 'Idea 6: single head reading every layer', 'single_head_high': 'Idea 6: single head reading every layer',
+        'single_first': 'Ideas 2 + 6: single head; reads each pathway once', 'single_skip': 'Ideas 1 + 2 + 6: single head; repeats pass values on, read once',
+        'longest': 'Idea 7: longest-route layering (12 pathway layers)', 'longest_bottom': 'Idea 7: longest-route layering (12 pathway layers)', 'longest_top': 'Idea 7: longest-route layering (12 pathway layers)'}
 # Errata and ideas are numbered as in the README. Setups that differ only in something the erratum or idea doesn't
 # specify (such as the loss coefficients) share a name; their α line tells them apart.
 NAME = {c: n for c, n in NAME.items() if c in P}
@@ -142,15 +143,15 @@ dots = 'Dots: one training each (20 per setup), inside the trainings’ smoothed
     'the kernel’s standard deviation is n^(−1/5) (0.549 for n = 20) times the scores’ sample standard deviation (n − 1 in the denominator). Each estimate is evaluated at 200 evenly spaced points (numpy.linspace), ' \
     'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum. Each dot’s height is a fraction of the distribution’s height at its score; the fractions, from the lowest score to the highest, are the terms of the base-2 van der Corput sequence, which spreads them evenly.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
-GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes',
-           'Errata 2\u20134 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 2) act only on the training loss: '
+GROUPS = [('dropout class_weights initial_weights both', '#5f5f5f', 'fixes', 'Training fixes',
+           'Errata 3, 5 and 6 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 5) act only on the training loss: '
            'in every training step, each sample\u2019s term in every head\u2019s loss is multiplied by its class\u2019s weight (1.52 for metastatic, 0.75 for primary). The factor is the same for '
            'every head, so it doesn\u2019t weight the heads against each other; the heads\u2019 loss coefficients \u03b1 are unchanged, the prediction is still the plain mean of the heads, '
-           'and the validation and test scores and the decision threshold are unweighted. Dropout (Erratum 4) also acts in training only.'),
-          ('carry skip', PINK, 'repeats', 'No repeated pathways', 'Idea 3: P-NET copies a pathway into every layer between its genes and its parent, and each copy has its own weight, bias and tanh. Here a copy passes its pathway\u2019s value on unchanged. Idea 4: the heads read each pathway once, at its first (lowest) node.'),
-          ('signed_copy levels levels_bias no_bias', BROWN, 'signs', 'Forced signs and no biases', 'Idea 5: deletion weights forced \u2264 0 and amplification weights \u2265 0. Idea 6: pathway-to-pathway weights forced positive, or negative where the child pathway\u2019s name says it works against its parent. Idea 7: no biases in the gene and pathway layers. Together, Ideas 5\u20137 try to make each activation readable as an activity level.'),
-          ('single_head single_head_low single_head_high single_first single_skip', AQUA, 'single', 'A single output head', 'Idea 2: one head reads every gene and pathway node together, instead of one head per layer and the mean of their outputs. Its loss coefficient \u03b1 scales its term in the training loss; the three Idea 2 rows differ only in \u03b1.'),
-          ('longest longest_bottom longest_top', ORANGE, 'longest', 'Longest-route layering', 'Idea 1: every pathway at the depth of its longest route to a top-level pathway, giving 12 pathway layers instead of 5, and so 13 heads. Nothing says what their loss coefficients should be, so three schedules were tried.')]
+           'and the validation and test scores and the decision threshold are unweighted. Dropout (Erratum 3) also acts in training only.'),
+          ('carry skip', PINK, 'repeats', 'No repeated pathways', 'Idea 1: P-NET copies a pathway into every layer between its genes and its parent, and each copy has its own weight, bias and tanh. Here a copy passes its pathway\u2019s value on unchanged. Idea 2: the heads read each pathway once, at its first (lowest) node.'),
+          ('signed_copy levels_bias levels no_bias', BROWN, 'signs', 'Forced signs and no biases', 'Idea 3: deletion weights forced \u2264 0 and amplification weights \u2265 0. Idea 4: pathway-to-pathway weights forced positive, or negative where the child pathway\u2019s name says it works against its parent. Idea 5: no biases in the gene and pathway layers. Together, Ideas 3\u20135 try to make each activation readable as an activity level.'),
+          ('single_head single_head_low single_head_high single_first single_skip', AQUA, 'single', 'A single output head', 'Idea 6: one head reads every gene and pathway node together, instead of one head per layer and the mean of their outputs. Its loss coefficient \u03b1 scales its term in the training loss; the three Idea 6 rows differ only in \u03b1.'),
+          ('longest longest_bottom longest_top', ORANGE, 'longest', 'Longest-route layering', 'Idea 7: every pathway at the depth of its longest route to a top-level pathway, giving 12 pathway layers instead of 5, and so 13 heads. Nothing says what their loss coefficients should be, so three schedules were tried.')]
 for i, (cs, gc, g, t, about) in enumerate(GROUPS):
     rows = ['original'] + [c for c in cs.split() if c in NAME]
     scores(rows, '2%s_scores_%s.png' % ('abcde'[i], t.lower().replace(' ', '_').replace('-', '_')), 'Scores of every training: ' + t.lower(),
@@ -172,7 +173,7 @@ for k in (0, 1):
 # 5. AUC of each head
 fig, ax = plt.subplots(figsize=(9, 4.3)); fig.subplots_adjust(left=.085, right=.97, bottom=.14, top=.96)
 for c, cc, mk, n in (('original', BLUE, 'o', 'Original P-NET'), ('longest', ORANGE, 'o', '   α geometric, 2 to 400'), ('longest_bottom', ORANGE, 's', '   α ×e per head from 2')):
-    if c == 'longest': ax.plot([], [], lw=0, label='Idea 1: longest-route layering')  # the name once, its variants below
+    if c == 'longest': ax.plot([], [], lw=0, label='Idea 7: longest-route layering')  # the name once, its variants below
     h = np.array([[A.auc(y, q[k][TE]) for k in range(q.shape[0])] for q in P[c]]); x = np.arange(h.shape[1]); ax.fill_between(x, h.min(0), h.max(0), color=cc, alpha=.1, lw=0); ax.plot(x, h.mean(0), color=cc, lw=2, marker=mk, ms=7, mec='white', mew=1.5, ls='-' if mk == 'o' else (0, (4, 2)), label=n)
 ax.set_xticks(range(13), ['genes'] + ['h%d' % i for i in range(1, 13)]); ax.set(xlabel='Layer the head reads (h5 is the top of the original network, h12 of the longest-route network)', ylabel='Test AUC of that head alone', ylim=(.86, .97)); ax.grid(axis='x', visible=False); ax.legend(frameon=False, loc='lower left')
 save(fig, '5_auc_by_head.png', 'Score of each output head by depth', 'Average of 20 trainings; shading: lowest to highest. P-NET’s prediction is the plain average of its heads.')
