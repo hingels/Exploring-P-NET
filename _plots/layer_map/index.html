@@ -232,22 +232,23 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     // Each row: quantities, indices, shape, what each index runs over. A cell with several entries puts each on its own line.
     // $...$ is TeX and the rest is plain text.
     {
+      const L = '$l^{\\text{th}}$ layer', M = '$m^{\\text{th}}$ head\'s', NODES = '$1,\\dots,N_l$ (' + L + '\'s nodes)';
       const ROWS = [
-        [['The layers themselves', '$N_l$ (node count)', '$E_l$ (incoming edge count, which is also the number of trainable weights)', '$N_l^{\\text{params}}$ (parameter count)', '$\\rho_l$ (dropout rate; $l\\le 4$)'], ['$l$'], ['one value per layer'], ['$0,\\dots,5$ ($-1$ for the inputs, which have only $N_{-1}$)']],
-        [['$\\mathbf x\\equiv\\mathbf h_{-1}$ (the inputs)'], ['$i_{-1}$'], ['$N_{-1}=27{,}687$'], ['$1,\\dots,N_{-1}$ (inputs: three per gene)']],
-        [['$x_{i_0,t}$ (the same inputs, by gene and data type)', '$w_{i_0,t}$ (their weights)'], ['$i_0$', '$t$'], ['$N_0\\times 3$'], ['$1,\\dots,N_0$ (genes)', 'mut, del, amp (data types)']],
-        [['$\\boldsymbol{\\zeta}_l=W_l\\mathbf h_{l-1}+\\mathbf b_l$ (pre-activation)'], ['$j_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
-        [['$\\mathbf h_l=\\tanh(\\boldsymbol{\\zeta}_l)$ (activation)', '$\\mathbf d_l$ (dropout mask)', '$\\tilde{\\mathbf h}_l$ (activation after dropout)', '$s_{i_l}$ (DeepLIFT importance)'], ['$i_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
-        [['$W_l$ (weight matrix, 0 where there is no edge)', '$M_l$ (Reactome mask: 1 where there is an edge, else 0)'], ['$p_l$', '$i_{l-1}$'], ['$N_l\\times N_{l-1}$'], ['$1,\\dots,N_l$ (rows: layer $l$\'s nodes)', '$1,\\dots,N_{l-1}$ (columns: the nodes they read)']],
-        [['$\\mathbf w_l$ (trainable weights, as P-NET stores them)'], ['$q_l$'], ['$E_l$'], ['$1,\\dots,E_l$ (layer $l$\'s incoming edges)']],
-        [['$Q_l$ (edge list: the mask, as P-NET stores it)'], ['$q_l$', 'column (no symbol)'], ['$E_l\\times 2$'], ['$1,\\dots,E_l$ (rows: layer $l$\'s incoming edges)', '1 (the edge\'s input, $i_{l-1}$), 2 (its node, $p_l$)']],
-        [['$\\mathbf b_l$ (biases)', '$\\boldsymbol{\\delta}_l$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l$)'], ['$p_l$'], ['$N_l$'], ['$1,\\dots,N_l$ (layer $l$\'s nodes)']],
-        [['The side heads themselves', '$z_m$ (pre-activation)', '$o_m$ (output)', '$c_m$ (bias)', '$\\alpha_m$ (loss coefficient)', '$\\mu_m$ (L2 coefficient)'], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
-        [['$\\mathbf v_m$ (weights)'], ['$i_{m-1}$'], ['$N_{m-1}$'], ['$1,\\dots,N_{m-1}$ (nodes of the layer the head reads)']],
-        [['Samples, as in $y[k]$ (sample $k$\'s label)'], ['$k$'], ['one value per sample'], ['$1,\\dots,B$ (a batch, $B=50$), or all 807 training samples']],
-        [['$\\kappa_y$ (class weight)', '$N_y$ (training samples in the class)'], ['$y$'], ['one value per class'], ['0 (primary), 1 (metastatic)']],
-        [['$\\eta_e$ (learning rate)'], ['$e$'], ['one value per epoch'], ['$1,\\dots,300$ (epochs)']],
-        [['$\\hat y$ (overall prediction)', '$\\theta$ (decision threshold)', '$\\mathcal L$ (loss)', '$\\Omega$ (L2 penalty)', '$\\lambda$ (L2 coefficient of the layers)'], ['none'], ['scalars'], ['N/A']],
+        [['The layers themselves', `$N_l$ (${L} node count)`, `$E_l$ (${L} incoming edge count, which is also its number of trainable weights)`, `$N_l^{\\text{params}}$ (${L} parameter count)`, `$\\rho_l$ (${L} dropout rate; $l\\le 4$)`], ['$l$'], ['one value per layer'], ['$0,\\dots,5$ ($-1$ for the inputs, which have only $N_{-1}$)']],
+        [['$\\mathbf x\\equiv\\mathbf h_{-1}$ (the inputs, numbered as layer $-1$)'], ['$i_{-1}$'], ['$N_{-1}=27{,}687$'], ['$1,\\dots,N_{-1}$ (inputs: three per gene)']],
+        [['$x_{i_0,t}$ (the same inputs: gene $i_0$\'s input of data type $t$)', '$w_{i_0,t}$ (weight of gene $i_0$\'s input of data type $t$)'], ['$(i_0,\\,t)$'], ['$N_0\\times 3$'], ['$i_0=1,\\dots,N_0$ (genes)', '$t=\\text{mut},\\,\\text{del},\\,\\text{amp}$ (data types)']],
+        [[`$\\boldsymbol{\\zeta}_l=W_l\\mathbf h_{l-1}+\\mathbf b_l$ (${L} pre-activation)`], ['$j_l$'], ['$N_l$'], [NODES]],
+        [[`$\\mathbf h_l=\\tanh(\\boldsymbol{\\zeta}_l)$ (${L} activation)`, `$\\mathbf d_l$ (${L} dropout mask)`, `$\\tilde{\\mathbf h}_l=\\mathbf d_l\\odot\\mathbf h_l/(1-\\rho_l)$ (${L} activation after dropout, if it were applied)`, `$s_{i_l}$ (DeepLIFT importance of the ${L}'s $i_l^{\\text{th}}$ node)`], ['$i_l$'], ['$N_l$'], [NODES]],
+        [[`$W_l$ (${L} weight matrix, 0 where there is no edge)`, `$M_l$ (${L} Reactome mask: 1 where there is an edge, else 0)`], ['$(p_l,\\,i_{l-1})$'], ['$N_l\\times N_{l-1}$'], [`$p_l=1,\\dots,N_l$ (rows: ${L}'s nodes)`, '$i_{l-1}=1,\\dots,N_{l-1}$ (columns: their inputs)']],
+        [[`$\\mathbf w_l$ (${L} trainable weights, as P-NET stores them)`], ['$q_l$'], ['$E_l$'], [`$1,\\dots,E_l$ (${L}'s incoming edges)`]],
+        [[`$Q_l$ (${L} edge list: its mask, as P-NET stores it)`], ['$(q_l,\\,\\text{column})$'], ['$E_l\\times 2$'], [`$q_l=1,\\dots,E_l$ (rows: ${L}'s incoming edges)`, '$\\text{column}=1$ (the edge\'s input, $i_{l-1}$), $2$ (its node, $p_l$)']],
+        [[`$\\mathbf b_l$ (${L} biases)`, '$\\boldsymbol{\\delta}_l$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l$, the ' + L + ' pre-activation)'], ['$p_l$'], ['$N_l$'], [NODES]],
+        [['The side heads themselves', `$z_m$ (${M} pre-activation)`, `$o_m$ (${M} output)`, `$c_m$ (${M} bias)`, `$\\alpha_m$ (${M} loss coefficient)`, `$\\mu_m$ (${M} L2 coefficient)`], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
+        [[`$\\mathbf v_m$ (${M} weights)`], ['$i_{m-1}$'], ['$N_{m-1}$'], ['$1,\\dots,N_{m-1}$ (nodes of the layer the head reads)']],
+        [['Samples, as in $y[k]$ ($k^{\\text{th}}$ sample\'s label, which is its class $r$)'], ['$k$'], ['one value per sample'], ['$1,\\dots,B$ (a batch, $B=50$), or all 807 training samples']],
+        [['$\\kappa_r$ (weight of class $r$)', '$N_r^{\\text{samples}}$ (number of training samples in class $r$)'], ['$r$'], ['one value per class'], ['0 (primary), 1 (metastatic)']],
+        [['$\\eta_e$ ($e^{\\text{th}}$ epoch\'s learning rate)'], ['$e$'], ['one value per epoch'], ['$1,\\dots,300$ (epochs)']],
+        [['$\\hat y$ (overall prediction)', '$\\theta$ (decision threshold)', '$\\mathcal L$ (loss)', '$\\Omega$ (L2 penalty)', '$\\lambda$ (L2 coefficient shared by all layers)'], ['none'], ['scalars'], ['N/A']],
       ];
       const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
       const cell = lines => lines.map(s => `<div>\u200b${s.split('$').map((t, i) => i % 2 ? '\\(' + esc(t) + '\\)' : esc(t)).join('')}</div>`).join('');
@@ -436,12 +437,12 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       <details class="card">
         <summary><h3>Class weights: computed, then ignored</h3></summary>
         <div class="sub-body">
-        \[ \kappa_y = \frac{N}{2\,N_y}, \qquad \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \]
-        <p>\(\kappa_y\) is the weight for class \(y\) (0 = primary, 1 = metastatic), and \(N_y\) is the number of training samples in that class, out of \(N = 807\). The training set has 541 primary and 266 metastatic tumors. The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes the values above and passes them to Keras.</p>
+        \[ \kappa_r = \frac{N^{\text{samples}}}{2\,N_r^{\text{samples}}}, \qquad \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \]
+        <p>\(\kappa_r\) is the weight for class \(r\) (0 = primary, 1 = metastatic), and \(N_r^{\text{samples}}\) is the number of training samples in that class, out of \(N^{\text{samples}} = 807\). The training set has 541 primary and 266 metastatic tumors. The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes the values above and passes them to Keras.</p>
         <div class="erratum" role="note"><span class="err-tag">Erratum 2: class weights have no effect (fix available, off by default)</span>For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The loss above is therefore unweighted, as written. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5). Training with <span class="mono">train/run_me.py --fix-class-weights</span> applies the weights to all six outputs.</div>
         <p><strong>Where the fix applies them.</strong> Only in training, and only in the loss. In every training step, each sample's term in every head's loss is multiplied by the weight of its class:</p>
         \[ \mathcal{L} \;=\; \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \kappa_{y[k]}\, \ell_m[k] \;+\; \Omega \]
-        <p>\(\ell_m[k]\) is the bracketed cross-entropy in the loss above. Every head's term gets the same factor \(\kappa_{y[k]}\), so the class weights don't weight the heads against each other, and the loss coefficients \(\alpha_m\) are unchanged. They change which weights training finds, but not how the network predicts: \(\hat{y}\) is still the plain mean of the six heads. The validation and test scores, the validation loss Keras reports, and the decision threshold are all unweighted.</p>
+        <p>\(\ell_m[k]\) is the bracketed cross-entropy in the loss above. Sample \(k\)'s label \(y[k]\) is its class, so \(\kappa_{y[k]}\) is the weight of that class. Every head's term gets this same factor, so the class weights don't weight the heads against each other, and the loss coefficients \(\alpha_m\) are unchanged. They change which weights training finds, but not how the network predicts: \(\hat{y}\) is still the plain mean of the six heads. The validation and test scores, the validation loss Keras reports, and the decision threshold are all unweighted.</p>
         </div>
       </details>
 
