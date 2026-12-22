@@ -175,6 +175,7 @@ svg.arch { position: relative; z-index: 1; }
 .q-tip .err-tag { display: block; color: var(--err); font-weight: 600; }
 mjx-container:has(svg [data-q]), :is(text, tspan)[data-q] { cursor: help; }
 mjx-container svg [data-q].q-same { fill: var(--accent); stroke: var(--accent); }
+mjx-container svg [data-th] { fill: currentColor; stroke: currentColor; }
 .wrap :is(text, tspan)[data-q].q-same { fill: var(--accent); }
 mjx-container:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 /* equations (MathJax) and the training details */
@@ -2023,7 +2024,7 @@ const QTIP = (() => {
     k: () => ['sample number', ['Range', '1 to $B$ in a batch, or all 807 training samples']],
     t: () => ['data type of an input', ['Range', 'mutation, deletion or amplification']],
     r: () => ['class', ['Range', '0 (primary) or 1 (metastatic)']],
-    e: (s, p) => p && p !== T + '{th}' ? [`Euler's number (2.718…) to the power $${p}$`, ...(p === 'm' ? [['Values', '2.7 · 7.4 · 20 · 55 · 148 · 403 ($m$ = 1–6)']] : [])] : ['epoch number', ['Range', '1 to 300']],
+    e: (s, p) => p ? [`Euler's number (2.718…) to the power $${p}$`, ...(p === 'm' ? [['Values', '2.7 · 7.4 · 20 · 55 · 148 · 403 ($m$ = 1–6)']] : [])] : ['epoch number', ['Range', '1 to 300']],
     i: s => node(s), j: s => node(s), p: s => node(s, ', as a row of $W_{' + (s || 'l') + '}$'),
     q: s => [`index of an edge into ${lay(s)}`, ['Range', `1 to $E_{${s || 'l'}}$`]],
     [T + '{mut}']: () => ['mutation'], [T + '{del}']: () => ['deep deletion'], [T + '{amp}']: () => ['high-level amplification'],
@@ -2088,9 +2089,12 @@ const QTIP = (() => {
   const tag = n => {
     if (!n) return;
     const script = { msub: [1, 0], msup: [0, 1], msubsup: [1, 2] }[n.kind], b = tex(script ? n.childNodes[0] : n);
+    // the "th" of an ordinal is English, not notation: it's no part of the symbol
+    const ord = script && script[1] && tex(n.childNodes[script[1]]) === T + '{th}';
+    if (ord) { n.childNodes[script[1]].attributes.set('data-th', '1'); if (n.kind === 'msup') return tag(n.childNodes[0]); }
     if (Object.hasOwn(DEF, b) && (script || n.isToken || n.kind === 'mover')) {
-      n.attributes.set('data-q', JSON.stringify([b, script && script[0] ? tex(n.childNodes[script[0]]) : '', script && script[1] ? tex(n.childNodes[script[1]]) : '']));
-      if (script) n.childNodes.slice(1).forEach(tag);
+      n.attributes.set('data-q', JSON.stringify([b, script && script[0] ? tex(n.childNodes[script[0]]) : '', script && script[1] && !ord ? tex(n.childNodes[script[1]]) : '']));
+      if (script) n.childNodes.slice(1, ord ? 2 : undefined).forEach(tag);
       return;
     }
     if (n.kind === 'mi') missed.add(b);
@@ -2134,7 +2138,8 @@ const QTIP = (() => {
   };
   // the symbol at a point: the smallest tagged one whose box holds it, so a subscript wins over the symbol it belongs to
   const symbols = c => [...c.querySelectorAll('svg [data-q]')];
-  const at = (c, x, y) => { let best = null, area = Infinity; for (const e of symbols(c)) { const r = e.getBoundingClientRect(), a = r.width * r.height; if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1 && a < area) { best = e; area = a; } } return best; };
+  const inBox = (e, x, y) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const at = (c, x, y) => { if ([...c.querySelectorAll('svg [data-th]')].some(e => inBox(e, x, y))) return null; let best = null, area = Infinity; for (const e of symbols(c)) { const r = e.getBoundingClientRect(), a = r.width * r.height; if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1 && a < area) { best = e; area = a; } } return best; };
   const point = ev => {
     const t = ev.target; if (!t.closest) return hide();
     const c = t.closest('mjx-container'), a = t.closest('a[href^="#"]:not(.pcount)');
