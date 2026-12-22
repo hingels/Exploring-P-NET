@@ -135,6 +135,7 @@ svg.arch { position: relative; z-index: 1; }
 .part { cursor: pointer; pointer-events: all; outline: none; }
 .part:is(:hover, :focus-visible, .on) > .shape { stroke: var(--ink); stroke-width: 2; }
 #arch-reg, #arch-blabels { pointer-events: none; }
+#arch-reg [data-q] { pointer-events: auto; }
 .code-tip { position: absolute; z-index: 6; box-sizing: border-box; width: max-content; max-width: min(480px, 100%); background: color-mix(in srgb, var(--panel) 84%, transparent); pointer-events: none; color: var(--ink); border: 1px solid var(--muted); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: .82rem; line-height: 1.4; }
 .code-tip.pinned { background: color-mix(in srgb, var(--panel) 95%, transparent); pointer-events: auto; }
 .code-tip h3 { margin: 0 0 6px; font-family: var(--f-display); font-size: 1rem; font-weight: 600; }
@@ -302,7 +303,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         [[`$\\mathbf w_l$ (${L} trainable weights, as P-NET stores them)`], ['$q_l$'], ['$E_l$'], [`$1,\\dots,E_l$ (${L}'s incoming edges)`]],
         [[`$Q_l$ (${L} edge list: its mask, as P-NET stores it)`], ['$(q_l,\\,\\text{column})$'], ['$E_l\\times 2$'], [`$q_l=1,\\dots,E_l$ (rows: ${L}'s incoming edges)`, '$\\text{column}=1$ (the edge\'s input, $i_{l-1}$), $2$ (its node, $p_l$)']],
         [[`$\\mathbf b_l$ (${L} biases)`, '$\\boldsymbol{\\delta}_l$ (gradient of the loss with respect to $\\boldsymbol{\\zeta}_l$, the ' + L + ' pre-activation)'], ['$p_l$'], ['$N_l$'], [NODES]],
-        [['The side heads themselves', `$z_m$ (${M} pre-activation)`, `$o_m$ (${M} output)`, `$c_m$ (${M} bias)`, `$\\alpha_m$ (${M} loss coefficient)`, `$\\mu_m$ (${M} L2 coefficient)`], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
+        [['The side heads themselves', `$z_m$ (${M} pre-activation)`, `$o_m$ (${M} output)`, `$c_m$ (${M} bias)`, `$\\mathcal L_m$ (${M} loss, for one sample)`, `$\\alpha_m$ (${M} loss coefficient)`, `$\\mu_m$ (${M} L2 coefficient)`], ['$m$'], ['one value per head'], ['$1,\\dots,6$']],
         [[`$\\mathbf v_m$ (${M} weights)`], ['$i_{m-1}$'], ['$N_{m-1}$'], ['$1,\\dots,N_{m-1}$ (nodes of the layer the head reads)']],
         [['Samples, as in $y[k]$ ($k^{\\text{th}}$ sample\'s label, which is its class $r$)'], ['$k$'], ['one value per sample'], ['$1,\\dots,B$ (a batch, $B=50$), or all 807 training samples']],
         [['$\\kappa_r$ (weight of class $r$)', '$N_r^{\\text{samples}}$ (number of training samples in class $r$)'], ['$r$'], ['one value per class'], ['0 (primary), 1 (metastatic)']],
@@ -456,7 +457,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         <summary><h3>Loss</h3></summary>
         <div class="sub-body">
 
-      \[ \begin{aligned} \mathcal{L} &= \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \ell_m[k] + \Omega \\ \ell_m[k] &= -y[k] \log o_m[k] - (1 - y[k]) \log\big(1 - o_m[k]\big) \end{aligned} \]
+      \[ \begin{aligned} \mathcal{L} &= \sum_{m=1}^{6} \alpha_m \cdot \frac{1}{B} \sum_{k=1}^{B} \mathcal{L}_m[k] + \Omega \\ \mathcal{L}_m[k] &= -y[k] \log o_m[k] - (1 - y[k]) \log\big(1 - o_m[k]\big) \end{aligned} \]
       <p>Every head is scored against the same label. The loss coefficients grow roughly as \(e^m\), so o6 carries 400 of the 631 total (63%), and the shallow heads mostly add extra training signal to the lower layers. At epoch 300 of our retraining, the loss of 59.90 breaks down like this (each head's bar is \(\alpha_m\) × its cross-entropy):</p>
       <div class="bars" id="loss-bars"></div>
         </div>
@@ -503,7 +504,7 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
         \[ \kappa_r = \frac{N^{\text{samples}}}{2\,N_r^{\text{samples}}}, \qquad \kappa_0 = \frac{807}{2 \cdot 541} = 0.746, \qquad \kappa_1 = \frac{807}{2 \cdot 266} = 1.517 \]
         <p>The configuration asks for balanced class weights (<span class="mono">class_weight='auto'</span>), and the code computes these values and passes them to Keras.</p>
         <div class="erratum" id="err-class-weights" role="note"><span class="err-tag">Erratum 2: class weights have no effect (fix available, off by default)</span>For a model with several outputs, Keras 2.2.4 looks class weights up by output name (o1 … o6). This dictionary is keyed by class (0, 1), so every lookup comes back empty and training runs unweighted. In a two-output test in the same environment, weighting class 1 by 100 left the loss unchanged. The 2:1 imbalance is handled only by the decision threshold. The logistic-regression baseline does use class weights (0.75 and 1.5). Training with <span class="mono">train/run_me.py --fix-class-weights</span> applies the weights.</div>
-        <p>With the fix, every \(\ell_m[k]\) in the <a href="#loss">loss</a> is multiplied by \(\kappa_{y[k]}\), the weight of that sample's class. The factor is the same for all six heads, so the heads' shares of the loss don't shift against each other. Predictions, the decision threshold, and the validation and test scores stay unweighted.</p>
+        <p>With the fix, every \(\mathcal{L}_m[k]\) in the <a href="#loss">loss</a> is multiplied by \(\kappa_{y[k]}\), the weight of that sample's class. The factor is the same for all six heads, so the heads' shares of the loss don't shift against each other. Predictions, the decision threshold, and the validation and test scores stay unweighted.</p>
         </div>
       </details>
       <details class="card" id="initial-weights">
@@ -628,9 +629,9 @@ const rich = (g, x, y, fs, segs, attrs = {}) => {
   return t;
 };
 // symbols in the diagram's own text get the equations' tooltips: data-q holds [base, subscript] in TeX
-const SVGQ = { h: '\\mathbf{h}', o: 'o', N: 'N', 'α': 'α', 'μ': 'μ', l: 'l', m: 'm', 'ŷ': '\\hat{y}', 'θ': 'θ', 'Ω': 'Ω', 'λ': 'λ', '𝓛': '\\mathcal{L}' };
+const SVGQ = { h: '\\mathbf{h}', o: 'o', N: 'N', 'α': 'α', 'μ': 'μ', l: 'l', m: 'm', 'ŷ': '\\hat{y}', 'θ': 'θ', 'Ω': 'Ω', 'λ': 'λ', '𝓛': '\\mathcal{L}', 'σ': 'σ' };
 const tagSymbols = t => { const k = [...t.children]; k.forEach((c, i) => {
-  const b = SVGQ[c.textContent], n = k[i + 1], sub = n && /^[lm]$/.test(n.textContent) && n.getAttribute('font-size') ? n.textContent : ''; if (!b || c.getAttribute('font-size')) return;
+  const b = SVGQ[c.textContent], n = k[i + 1], sub = n && /^[lm](−1)?$/.test(n.textContent) && n.getAttribute('font-size') ? n.textContent.replace('−', '-') : ''; if (!b || c.getAttribute('font-size')) return;
   const q = JSON.stringify([b, sub]); c.setAttribute('data-q', q); if (sub) n.setAttribute('data-q', q);
 }); };
 // one hoverable, focusable group per vector or matrix; CODE (below) holds what its tooltip says
@@ -727,7 +728,7 @@ rich(pT, (cx(2) + cx(7)) / 2, TY + 5, 14, [['predict metastatic if ', 'm'], ['ŷ
 const KEYX = LX;
 gH.appendChild(el('polygon', { points: `${KEYX},${KEY2 - 10} ${KEYX + 8.5},${KEY2 - 4} ${KEYX},${KEY2 + 2}`, fill: 'var(--accent)', 'fill-opacity': 0.25 }));
 gH.appendChild(el('circle', { cx: KEYX + 13, cy: KEY2 - 4, r: 4.5, fill: 'var(--panel)', stroke: 'currentColor', 'stroke-width': 1.1 }));
-gH.appendChild(el('text', { x: KEYX + 24, y: KEY2, 'font-size': 10, fill: 'var(--muted)' }, 'side head: one sigmoid neuron (σ), fully connected to every node of its layer (the translucent band), n inputs → 1 output'));
+tagSymbols(rich(gH, KEYX + 24, KEY2, 10, ['side head: one sigmoid neuron (', 'σ', '), fully connected to every node of its layer (the translucent band), ', ['N', 'mi'], ['m−1', '_'], ' inputs → 1 output'], { fill: 'var(--muted)' }));
 // the loss badge's key, under the L2 badge's and worded like it
 lossBadge(gH, KEYX, KEYL);
 tagSymbols(rich(gH, KEYX + 22, KEYL, 10, ['marks predictions included in the loss (', '𝓛', '), each with loss coefficient ', 'α', ['m', '_']], { fill: 'var(--muted)' }));
@@ -2022,7 +2023,7 @@ const QTIP = (() => {
     k: () => ['sample number', ['Range', '1 to $B$ in a batch, or all 807 training samples']],
     t: () => ['data type of an input', ['Range', 'mutation, deletion or amplification']],
     r: () => ['class', ['Range', '0 (primary) or 1 (metastatic)']],
-    e: (s, p) => p && p !== T + '{th}' ? ['Euler\'s number, 2.718…'] : ['epoch number', ['Range', '1 to 300']],
+    e: (s, p) => p && p !== T + '{th}' ? [`Euler's number (2.718…) to the power $${p}$`, ...(p === 'm' ? [['Values', '2.7 · 7.4 · 20 · 55 · 148 · 403 ($m$ = 1–6)']] : [])] : ['epoch number', ['Range', '1 to 300']],
     i: s => node(s), j: s => node(s), p: s => node(s, ', as a row of $W_{' + (s || 'l') + '}$'),
     q: s => [`index of an edge into ${lay(s)}`, ['Range', `1 to $E_{${s || 'l'}}$`]],
     [T + '{mut}']: () => ['mutation'], [T + '{del}']: () => ['deep deletion'], [T + '{amp}']: () => ['high-level amplification'],
@@ -2055,8 +2056,7 @@ const QTIP = (() => {
     'μ': s => [`L2 coefficient of ${head(s)}`, vals(MU, s, 'heads')],
     'λ': () => ['L2 coefficient shared by all layers', ['Value', '0.001']],
     'Ω': () => ['L2 penalty: the sum of squared weights, times their coefficients'],
-    '\\mathcal{L}': () => ['the loss that training minimizes'],
-    'ℓ': s => [`cross-entropy between ${head(s)}'s output and a sample's label`],
+    '\\mathcal{L}': s => s ? [`loss of ${head(s)} alone, for one sample: the cross-entropy between its output and the sample's label`] : ['the loss that training minimizes'],
     B: () => ['number of samples in a batch', ['Value', '50']],
     y: () => ['a sample\'s label', ['Values', '0 (primary) or 1 (metastatic)']],
     '\\hat{y}': () => ['overall prediction: the mean of the six heads\' outputs'],
@@ -2101,7 +2101,7 @@ const QTIP = (() => {
   const CARD = {
     indices: 'Every symbol on this page, with its indices, shape and range.', forward: 'The equations from the inputs to the prediction.', 'side-heads': 'How each head is built, and why a large weight isn\'t the same as importance.',
     'stored-weights': 'P-NET keeps one weight per edge in a flat vector, $\\mathbf{w}_l$, and rebuilds the full matrix $W_l$ on every pass.', 'param-count': '$N_l^{\\text{params}} = E_l + N_l$: one weight per edge plus one bias per node.',
-    missing: '4,480 of the 9,229 genes have no edge into h1, because they belong to no leaf pathway.', loss: 'The six heads\' cross-entropies, scaled by their loss coefficients, plus the L2 penalty: $\\mathcal{L} = \\sum_m \\alpha_m \\frac{1}{B}\\sum_k \\ell_m[k] + \\Omega$.',
+    missing: '4,480 of the 9,229 genes have no edge into h1, because they belong to no leaf pathway.', loss: 'The six heads\' cross-entropies, scaled by their loss coefficients, plus the L2 penalty: $\\mathcal{L} = \\sum_m \\alpha_m \\frac{1}{B}\\sum_k \\mathcal{L}_m[k] + \\Omega$.',
     'reg-h': 'The L2 penalty, $\\Omega = \\lambda\\sum_l \\lVert W_l\\rVert^2 + \\sum_m \\mu_m \\lVert\\mathbf{v}_m\\rVert^2$, and its size after training.', sparsity: 'Only 0.71% of the inputs are 1, and 31% of them are never 1 in training.',
     threshold: 'How the threshold $\\theta$ is chosen: the best F1 score on the training samples.', deeplift: 'How the paper scores each node\'s importance.', 'head-o6': 'The magnified panel at the top right of the diagram, with this head\'s 26 trained weights.',
   };
