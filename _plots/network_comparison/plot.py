@@ -14,9 +14,8 @@ def bold_face():
     fm.fontManager.ttflist.append(fm.FontEntry(f.name, 'Helvetica Neue', 'normal', 'normal', 700, 'normal', 'scalable')); return f  # the file lasts as long as this object
 BOLD = bold_face()
 BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
-NAME = {'original': 'Original P-NET', 'dropout': 'Erratum 3 fixed: dropout applied in training',
+NAME = {'original': 'Original P-NET', 'pathways': 'Erratum 2 fixed: left-out pathways added', 'dropout': 'Erratum 3 fixed: dropout applied in training',
         'class_weights': 'Erratum 5 fixed: class weights applied', 'initial_weights': 'Erratum 6 fixed: initial weights scaled by each node\u2019s inputs',
-        'dropout_class': 'Errata 3 and 5 fixed', 'dropout_initial': 'Errata 3 and 6 fixed', 'both': 'Errata 5 and 6 fixed', 'all_fixes': 'Errata 3, 5 and 6 fixed',
         'carry': 'Idea 1: repeats pass values on', 'skip': 'Ideas 1 + 2: repeats pass values on; heads read each pathway once',
         'signed_copy': 'Idea 3: deletion weights \u2264\u00a00, amplification weights \u2265\u00a00',
         'levels_bias': 'Ideas 3 + 4: activity levels, with biases', 'levels': 'Ideas 3\u20135: activity levels (signed weights, no biases)', 'no_bias': 'Idea 5: original P-NET without biases',
@@ -26,6 +25,8 @@ NAME = {'original': 'Original P-NET', 'dropout': 'Erratum 3 fixed: dropout appli
 # Errata and ideas are numbered as in the README. Setups that differ only in something the erratum or idea doesn't
 # specify (such as the loss coefficients) share a name; their α line tells them apart.
 NAME = {c: n for c, n in NAME.items() if c in P}
+# trained but not drawn, only written to scores.csv: the combinations of the fixes to Errata 3, 5 and 6
+HIDDEN = [c for c in ('dropout_class', 'dropout_initial', 'both', 'all_fixes') if c in P]
 # each setup's loss coefficients, one per head, as train_networks.py sets them (ALPHAS)
 K13 = np.arange(13); g3 = lambda v: '[%s]' % ','.join(('%d' % float('%.3g' % a)) if a >= 100 else '%.3g' % a for a in v)  # 3 significant figures, never in e-notation
 ALPHA = {c: 'α=[2,7,20,54,148,400] (original)' for c in NAME}
@@ -143,8 +144,8 @@ dots = 'Dots: one training each (20 per setup), inside the trainings’ smoothed
     'the kernel’s standard deviation is n^(−1/5) (0.549 for n = 20) times the scores’ sample standard deviation (n − 1 in the denominator). Each estimate is evaluated at 200 evenly spaced points (numpy.linspace), ' \
     'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum. Each dot’s height is a fraction of the distribution’s height at its score; the fractions, from the lowest score to the highest, are the terms of the base-2 van der Corput sequence, which spreads them evenly.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
-GROUPS = [('dropout class_weights initial_weights dropout_class dropout_initial both all_fixes', '#5f5f5f', 'fixes', 'Training fixes',
-           'Errata 3, 5 and 6 fixed, alone and in every combination: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 5) act only on the training loss: '
+GROUPS = [('pathways dropout class_weights initial_weights', '#5f5f5f', 'fixes', 'Training fixes',
+           'Errata 2, 3, 5 and 6 fixed, one at a time. The fix to Erratum 2 changes the network: it adds the pathways that the original code leaves out (11 nodes in h1) and their connections (501 edges). The others leave the network unchanged and correct training settings. Class weights (Erratum 5) act only on the training loss: '
            'in every training step, each sample\u2019s term in every head\u2019s loss is multiplied by its class\u2019s weight (1.52 for metastatic, 0.75 for primary). The factor is the same for '
            'every head, so it doesn\u2019t weight the heads against each other; the heads\u2019 loss coefficients \u03b1 are unchanged, the prediction is still the plain mean of the heads, '
            'and the validation and test scores and the decision threshold are unweighted. Dropout (Erratum 3) also acts in training only.'),
@@ -195,9 +196,9 @@ with open(HERE + '/figures.html', 'w') as f:
     for i, (file, t, c) in enumerate(FIGS):
         f.write('<figure id="%s"><img src="%s" alt="%s"><figcaption><b>%s</b>%s <span class="file">%s</span></figcaption></figure>\n' % (file[:-4], file, H.escape(t, True), H.escape(t), H.escape(c), file))
     f.write('</body></html>\n')
-pd.DataFrame([dict(setup=c, seed=i, test_auc=S[c][i, 0], test_auprc=S[c][i, 1], test_accuracy=S[c][i, 2], validation_auc=V[c][i, 0], validation_auprc=V[c][i, 1], validation_accuracy=V[c][i, 2]) for c in order for i in range(len(S[c]))]).round(4).to_csv(HERE + '/scores.csv', index=False)
+pd.DataFrame([dict(setup=c, seed=i, test_auc=S[c][i, 0], test_auprc=S[c][i, 1], test_accuracy=S[c][i, 2], validation_auc=V[c][i, 0], validation_auprc=V[c][i, 1], validation_accuracy=V[c][i, 2]) for c in order + HIDDEN for i in range(len(S[c]))]).round(4).to_csv(HERE + '/scores.csv', index=False)
 # test and validation pooled: 204 samples
 m = A.TE | A.VA; A.pos, A.neg = np.where(Y[m] == 1)[0], np.where(Y[m] == 0)[0]
-for c in NAME: q = P[c].mean(1)[:, m]; a, b = q[:, A.pos][:, :, None], q[:, A.neg][:, None, :]; A.T[c] = (a > b) + .5 * (a == b)
-for c in NAME: print('%-16s pooled AUC %.3f diff %+.3f %s' % (c, A.T[c].mean(), A.T[c].mean() - A.T['original'].mean(), '' if c == 'original' else np.round(A.boot(c, 'original', 3000), 3)))
-h = {c: np.array([A.auc(Y[m], q.mean(0)[m]) for q in P[c]]) for c in NAME}; print({c: round(v.std(ddof=1), 4) for c, v in h.items()})
+for c in order + HIDDEN: q = P[c].mean(1)[:, m]; a, b = q[:, A.pos][:, :, None], q[:, A.neg][:, None, :]; A.T[c] = (a > b) + .5 * (a == b)
+for c in order + HIDDEN: print('%-16s pooled AUC %.3f diff %+.3f %s' % (c, A.T[c].mean(), A.T[c].mean() - A.T['original'].mean(), '' if c == 'original' else np.round(A.boot(c, 'original', 3000), 3)))
+h = {c: np.array([A.auc(Y[m], q.mean(0)[m]) for q in P[c]]) for c in order + HIDDEN}; print({c: round(v.std(ddof=1), 4) for c, v in h.items()})

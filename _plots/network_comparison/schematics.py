@@ -16,6 +16,7 @@ COLS = [('A', 'B'), ('P', 'Q'), ("P'", 'R'), ('T',)]
 EDGES = [('A', 'P'), ('B', 'P'), ('B', 'Q'), ('P', "P'"), ('Q', 'R'), ("P'", 'T'), ('R', 'T')]
 PATHWAY_SIGN = {('P', "P'"): '+', ('Q', 'R'): '\u2212', ("P'", 'T'): '+', ('R', 'T'): '+'}  # gene-to-pathway weights stay free
 R_, RH, YH, YB = .3, .2, 1.0, .4  # node and head radius; the heads' height, and that of the line their outputs meet on
+NEW, RN = (3.2, 2.4), .19  # the pathway that Erratum 2's fix adds, between P and Q
 YHAT, LOSS = (9.1, YB), (8.7, 1.95)
 HEAD = [(N[c[0]][0] + .8, YH) for c in COLS]
 
@@ -35,8 +36,9 @@ def _loss(ax, xy, color=None):
     ax.text(*xy, r'$\mathcal{L}$', ha='center', va='center', size=8.5, color='white' if color else '#808080', zorder=7)
 
 def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weights=False, dropout=False,
-         pass_on=False, single=False, unread_copy=False, class_weights=False, loss=False, alpha=None):
+         pass_on=False, single=False, unread_copy=False, class_weights=False, loss=False, alpha=None, new=False):
     """biases: None (not drawn), 'kept' (gray) or 'cut' (removed). weights: every weight's initial range changes.
+    new: a pathway the original leaves out, with its connections.
     pass_on: P' is no longer a neuron; it passes P on. unread_copy: no head reads P'. loss: draw 𝓛.
     alpha: the single head's loss coefficient, written on its way into 𝓛 (None: it varies, so a colored α)."""
     _setup(ax); hl = lambda on: (color, 1.5) if on else (BASE, .9)
@@ -60,6 +62,9 @@ def tiny(ax, color, inputs_signed=False, pathway_signed=False, biases=None, weig
         ax.add_patch(Circle(xy, R_, fc=COPY if n in ('P', "P'") else FILL, ec=BASE, lw=1, zorder=5, alpha=.4 if dropped else 1))
         if dropout and n != 'T': ax.add_patch(Circle(xy, R_ + .13, fc='none', ec=color, lw=1.1, ls=(0, (1.5, 1.2)), zorder=4))
         if dropped: _cross(ax, xy, color, .15, 1.4)
+    if new:
+        for n in 'AB': _line(ax, N[n], NEW, color, 1.5, r1=RN)
+        _line(ax, NEW, N['R'], color, 1.5, r0=RN); _line(ax, NEW, HEAD[1], color, .8, r0=RN, r1=RH); ax.add_patch(Circle(NEW, RN, fc=color, ec='none', zorder=6))
     r0 = lambda n: .1 if pass_on and n == "P'" else R_
     def unread(xy, to, r1): _line(ax, xy, to, color, 1, r0=r0("P'"), r1=r1, ls=(0, (1.5, 1.5)), arrow=False); _cross(ax, tuple(np.array(xy) * .75 + np.array(to) * .25), color)  # near P', clear of R
     if single:  # every node feeds one head, whose output is the prediction
@@ -123,7 +128,7 @@ def size_key(ax):
 def draw(ax, c, color, group, varied=False):
     """The diagram for setup c, in the figure of the given group. varied: it stands for several setups that differ only in α, which is marked."""
     if group == 'longest': _setup(ax); _bars(ax, LAYERS[False], YC, YHEAD); _heads(ax, ALPHAS[c], YHEAD); return  # the original; for the others, layering_variants
-    k = dict(class_weights=dict(class_weights=True), initial_weights=dict(weights=True), both=dict(class_weights=True, weights=True), dropout=dict(dropout=True),
+    k = dict(class_weights=dict(class_weights=True), initial_weights=dict(weights=True), both=dict(class_weights=True, weights=True), dropout=dict(dropout=True), pathways=dict(new=True),
              dropout_class=dict(dropout=True, class_weights=True), dropout_initial=dict(dropout=True, weights=True), all_fixes=dict(dropout=True, class_weights=True, weights=True),
              carry=dict(pass_on=True), skip=dict(pass_on=True, unread_copy=True),
              signed_copy=dict(inputs_signed=True, biases='kept'), levels=dict(inputs_signed=True, pathway_signed=True, biases='cut'),
@@ -157,6 +162,7 @@ def legend(ax, group, color, unit):
     row(lambda x, yy: _yhat(ax, (x, yy)), 'Prediction', .34)
     if group in ('fixes', 'single'): row(lambda x, yy: _loss(ax, (x, yy)), 'Training loss', .34)
     if group == 'fixes':
+        row(circle(RN, fc=color, ec='none'), 'Added pathway', RN)
         row(lambda x, yy: _line(ax, (x - .5, yy), (x + .5, yy), color, 1.5, r0=0, r1=0), 'New initial range')
         row(lambda x, yy: (circle(.3, fc=color, ec='none')(x - .25, yy), circle(.16, fc='white', ec=color, lw=1.2)(x + .39, yy)), 'Class weight: metastatic, primary', .55)
         row(circle(R_ + .13, fc='none', ec=color, lw=1.1, ls=(0, (1.5, 1.2))), 'Dropout', .43)

@@ -13,7 +13,7 @@ ROOT = sys.argv[1]; f4 = np.float32
 R = np.load(ROOT + '/_reference/pnet_reference.npz'); X = R['x'].astype(f4); Y = R['y'].astype(f4); TR, TE, VA = R['is_train'], R['is_test'], R['is_validation']
 def network(name):
     if name == 'original': return [R['edges%d' % i].astype(np.int64) for i in range(1, 6)], [9229] + [len(R['h%d_pathway_ids' % i]) for i in range(1, 6)]
-    L = json.load(open(ROOT + '/_plots/layer_map/pnet_graph.json'))[name]; pos = {g: i for i, g in enumerate(R['gene_names'])}
+    L = json.load(open(ROOT + '/_plots/layer_map/pnet_graph.json')); L = L if name == 'fixed' else L[name]; pos = {g: i for i, g in enumerate(R['gene_names'])}
     E = [np.array(e, np.int64).reshape(-1, 2) for e in L['edges']]; E[0][:, 0] = [pos[L['names'][0][i]] for i in E[0][:, 0]]
     return E, [len(n) for n in L['names']]
 @nb.njit(fastmath=True)
@@ -123,7 +123,8 @@ CONFIGS = {'levels': ('original', 'original', 'nrzw'), 'levels_bias': ('original
            'signed_copy': ('original', 'original', 'n'),
            'carry': ('original', 'original', 's'), 'skip': ('original', 'original', 'sf'), 'single_first': ('original', 'single', 'f'), 'single_skip': ('original', 'single', 'sf'),
            'single_head': ('original', 'single', ''), 'single_head_low': ('original', 'single_low', ''), 'single_head_high': ('original', 'single_high', ''), 'original': ('original', 'original', ''), 'class_weights': ('original', 'original', 'c'), 'initial_weights': ('original', 'original', 'i'), 'both': ('original', 'original', 'ci'), 'dropout': ('original', 'original', 'd'),
-           'dropout_class': ('original', 'original', 'cd'), 'dropout_initial': ('original', 'original', 'di'), 'all_fixes': ('original', 'original', 'cdi'),  # with both: every combination of the three fixes
+           'dropout_class': ('original', 'original', 'cd'), 'dropout_initial': ('original', 'original', 'di'), 'all_fixes': ('original', 'original', 'cdi'),  # with both: every combination of these three fixes
+           'pathways': ('fixed', 'original', ''),  # Erratum 2 fixed: the network that --fix-terminal-pathways builds
            'longest': ('longest', 'geometric', ''), 'longest_top': ('longest', 'top', ''), 'longest_bottom': ('longest', 'bottom', '')}
 def train(job, epochs=300):
     cfg, seed = job; name, alpha, opt = CONFIGS[cfg]; n = Net(name, alpha, opt); q = np.random.RandomState(seed); t0 = time.time()

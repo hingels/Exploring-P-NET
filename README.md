@@ -31,15 +31,12 @@ The effect of the training fixes, averaged over 20 trainings with different rand
 | Training flags | Test AUC | Validation AUC | Test AUPRC | Test accuracy |
 |---|---|---|---|---|
 | None (original P-NET) | 0.938 | 0.927 | 0.893 | 0.865 |
+| `--fix-terminal-pathways` (Erratum 2) | 0.935 | 0.926 | 0.888 | 0.865 |
 | `--fix-dropout` (Erratum 3) | 0.948 | 0.919 | 0.898 | 0.883 |
 | `--fix-class-weights` (Erratum 5) | 0.923 | 0.928 | 0.879 | 0.858 |
 | `--fix-initial-weights` (Erratum 6) | 0.920 | 0.921 | 0.877 | 0.852 |
-| Dropout and class weights (Errata 3 and 5) | 0.942 | 0.918 | 0.892 | 0.874 |
-| Dropout and initial weights (Errata 3 and 6) | 0.926 | 0.910 | 0.880 | 0.866 |
-| Class weights and initial weights (Errata 5 and 6) | 0.914 | 0.918 | 0.872 | 0.858 |
-| All three (Errata 3, 5 and 6) | 0.922 | 0.906 | 0.876 | 0.863 |
 
-The test and validation sets have 102 samples each, so small differences can be chance. With the two sets pooled, no single fix scores clearly differently from the original. The combinations that include the initial-weight fix (Erratum 6) score lower: AUC difference −0.015 with dropout (95% range −0.030 to −0.001), −0.017 with class weights (−0.035 to −0.002) and −0.019 with both (−0.036 to −0.003). The ranges aren't adjusted for testing seven setups, and the first only just excludes 0. The dropout fix (Erratum 3) scores higher on the test set but lower on the validation set, alone and together with class weights. The other settings, such as the learning rate and regularization, were not re-tuned. These trainings used a faster reimplementation, described under [Network comparison](#network-comparison), not `run_me.py`.
+The test and validation sets have 102 samples each, so small differences can be chance. With the two sets pooled, no fix scores clearly differently from the original. The dropout fix (Erratum 3) scores higher on the test set but lower on the validation set. Combinations of the fixes to Errata 3, 5 and 6 were trained too. None beats the original, and those that include the initial-weight fix (Erratum 6) score lower (pooled AUC differences −0.015 to −0.019; all three 95% ranges are below 0, one only just). The figures leave the combinations out, but their scores are in [`scores.csv`](_plots/network_comparison/scores.csv). The other settings, such as the learning rate and regularization, were not re-tuned. These trainings used a faster reimplementation, described under [Network comparison](#network-comparison), not `run_me.py`.
 
 ## Other changes this copy makes
 
