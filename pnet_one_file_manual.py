@@ -20,9 +20,13 @@
 # $$(W_l)_{p_l, i_{l-1}} = \sum_{q_l=1}^{E_l} (\mathbf{w}_l)_{q_l}[(Q_l)_{q_l} = (i_{l-1}, p_l)]$$
 
 # %% [markdown]
-# $$\mathcal L = \sum_{m=1}^6 \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
+# $$\mathcal L = \sum_{m=1}^{n_\text{layers}} \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
 #
-# $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,i_{l-1}} {(W_l)_{p_l,i_{l-1}}}^2 + \sum_{m=1}^6 \mu_m \sum_{i_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2\end{align}$$
+# $$\begin{align}
+# \Omega &= \lambda\sum_{l=0}^{n_\text{layers}-1} \|W_l\|^2 + \sum_{m=1}^{n_\text{layers}} \mu_m \|\mathbf{v}_m\|^2
+# \\ &= \lambda\sum_{l=0}^{n_\text{layers}-1} \|\mathbf{w}_l\|^2 + \sum_{m=1}^{n_\text{layers}} \mu_m \|\mathbf{v}_m\|^2
+# \\ &= \lambda\sum_{l=0}^{n_\text{layers}-1} \sum_{q_l=1}^{E_l} {(\mathbf{w}_l)_{q_l}}^2 + \sum_{m=1}^{n_\text{layers}} \mu_m \sum_{i_{m-1}=1}^{N_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2
+# \end{align}$$
 #
 # Here, $\|\cdots\|$ is the Frobenius norm.
 #
@@ -49,7 +53,7 @@
 # $$\tanh'\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr) = 1 - \Bigl(\tanh\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr)\Bigr)^2 = 1 - {(\mathbf{h}_l)_{j_l}}^2$$
 
 # %% [markdown]
-# $$\begin{aligned} \frac{\partial\mathcal L}{\partial o_{m}[k]} &= \sum_{m'=1}^6 \left[ \alpha_{m'}\cdot\frac{1}{B} \sum_{k'=1}^B\Bigl(\frac{-y[k']}{o_{m'}[k']}[m'=m][k'=k]+\frac{1-y[k']}{1-o_{m'}[k']}[m'=m][k'=k]\Bigr)\right] \\ &= \frac{\alpha_m}{B}\cdot\frac{-y[k](1-o_{m}[k]) + o_{m}[k](1-y[k])}{(1-o_{m}[k])\ o_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])\ o_{m}[k]}\right) \end{aligned}$$
+# $$\begin{aligned} \frac{\partial\mathcal L}{\partial o_{m}[k]} &= \sum_{m'=1}^{n_\text{layers}} \left[ \alpha_{m'}\cdot\frac{1}{B} \sum_{k'=1}^B\Bigl(\frac{-y[k']}{o_{m'}[k']}[m'=m][k'=k]+\frac{1-y[k']}{1-o_{m'}[k']}[m'=m][k'=k]\Bigr)\right] \\ &= \frac{\alpha_m}{B}\cdot\frac{-y[k](1-o_{m}[k]) + o_{m}[k](1-y[k])}{(1-o_{m}[k])\ o_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])\ o_{m}[k]}\right) \end{aligned}$$
 
 # %% [markdown]
 # <!-- $$\mathcal L = \mathcal L\Bigl(\Bigl\{o_m\bigl(z_m(\mathbf{h}_{m-1}(\cdots), \mathbf{v}_m, c_m)\bigr)\Bigr\}, \Omega\bigl(\{W_l\}, \{\mathbf{v}_m\}\bigr)\Bigr)$$ -->
@@ -57,7 +61,12 @@
 # $$\begin{aligned} \frac{\partial\mathcal L}{\partial z_{m}[k]} &= \frac{\partial\mathcal L}{\partial o_{m}[k]} \cdot \frac{\partial o_{m}[k]}{\partial z_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])o_{m}[k]}\right)\cdot\sigma'(z_m[k])\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{\cancel{(1-o_{m}[k])o_{m}[k]}}\right)\cdot\cancel{(1-o_m[k])o_m[k]}\\ &= \frac{\alpha_m}{B}(o_{m}[k]-y[k]) \end{aligned}$$
 
 # %% [markdown]
-# $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}\overbrace{\frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}}^{\text{layer }l+1\text{ dependence on layer }l} = \frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{i_l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} (W_{l+1})_{j_{l+1},i_l}$$
+# <!-- $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}\overbrace{\frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}}^{\text{layer }l+1\text{ dependence on layer }l} = \frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{i_l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} (W_{l+1})_{j_{l+1},i_l}$$ -->
+#
+# $$\begin{aligned}
+# \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}} &= \frac{\partial\mathcal L}{\partial z_{l+1}} \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}\frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}
+# \\ &= \frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{i_l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} (W_{l+1})_{j_{l+1},i_l}
+# \end{aligned}$$
 
 # %% [markdown]
 # $$\begin{aligned}
@@ -81,8 +90,6 @@
 
 # %%
 import numpy as np
-import torch
-from torch import nn
 from matplotlib import pyplot as plt
 
 
@@ -267,11 +274,13 @@ r['prediction_all']
 # %%
 r['out_prediction'].shape
 
-
-# %% [markdown] jp-MarkdownHeadingCollapsed=true
+# %% [markdown]
 # # Optional
 
 # %%
+import torch
+from torch import nn
+
 def print_loss():
     L2_penalty = λ*np.sum([(w(l)**2).sum() for l in range(n_layers)]) + np.sum([μ_m*(v(m)**2).sum() for m, μ_m in enumerate(μ_values, start=1)])
     print(f'{L2_penalty=};\t{r['loss_l2']=}')
@@ -287,7 +296,7 @@ def print_loss():
     print(f'{loss=};\t{r['loss_total']=}')
 print_loss()
 
-# %% [markdown] jp-MarkdownHeadingCollapsed=true
+# %% [markdown]
 # # Checking answers
 
 # %%
