@@ -25,6 +25,8 @@
 # $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,i_{l-1}} {(W_l)_{p_l,i_{l-1}}}^2 + \sum_{m=1}^6 \mu_m \sum_{i_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2\end{align}$$
 #
 # Here, $\|\cdots\|$ is the Frobenius norm.
+#
+# (Note: $\|W_l\|=\|\mathbf{w}_l\|$.)
 
 # %% [markdown]
 # $$z_m = \mathbf{v}_m^\top\mathbf{h}_{m-1} + c_m = \sum_{i_{m-1}}\Bigl((\mathbf{v}_m)_{i_{m-1}}(\mathbf{h}_{m-1})_{i_{m-1}}\Bigr) + c_m$$
@@ -79,182 +81,21 @@
 
 # %%
 import numpy as np
+import torch
+from torch import nn
 from matplotlib import pyplot as plt
 
 
 # %%
 def sigmoid(x):
     return 1 / (1 + np.exp(-x))
-# def frobenius_norm(W):
-#     return np.sum(W.flatten()**2)
-
-
-# %%
-n_layers = 6
-
-alpha_values = np.array([2, 7, 20, 54, 148, 400])
-def alpha(m: int):
-    '''Loss coefficient for head m=1,2,…'''
-    return alpha_values[m-1]
-
-N_values = np.array([9229, 1387, 1066, 447, 147, 26])
-def N(l: int):
-    '''Number of nodes (N_l) for layer l=0,1,…'''
-    if l < 0:
-        assert l == -1
-        return N_values[0]*3
-    return N_values[l]
-
-λ = 0.001
-μ_values = [0.005] + [0.01]*5
-
-# %%
-r = np.load('_reference/pnet_reference.npz')
-x_full = r['x'].astype('float32')      # (1011, 27687)
-# x_batch = x_full[r['batch']]             # the 50 samples that the out_, loss_, grad_ and step_ values are for
-x = x_full[r['batch']]             # the 50 samples that the out_, loss_, grad_ and step_ values are for
-
-# %%
-y = r['y'][r['batch']]
-
-
-# %%
-def w(l: int):
-    return r[f'w{l}']
-def b(l: int):
-    return r[f'b{l}']
-
-def v(m: int):
-    return r[f'v{m}']
-def c(m: int):
-    return r[f'c{m}']
-
-Q0 = np.array([
-    [i, i//3]
-    for i in range(len(w(0)))
-])
-def Q(l: int):
-    if l == 0:
-        return Q0
-    return r[f'edges{l}']
-
-
-# %%
-# def get_zeta0(
-#     x, # Shape [B, N_{-1}] = [50, 27687]
-#     w0, # Shape [E_0] = [27687]
-#     b0, # Shape [N_0] = [9229]
-# ):
-#     weighted_x = w0*x # Shape: same as x
-#     a, b = weighted_x.shape
-#     assert b/3 == b//3
-#     weighted_x_in_threes = np.reshape(weighted_x, shape=(a,b//3,3)) # Shape [B, N_{-1}/3, 3] = [B, N_0, 3] = [50, 9229, 3]
-#     zeta = weighted_x_in_threes.sum(axis=-1) + b0 # Shape: same as b0
-#     return zeta
-
-# %%
-# zeta0 = get_zeta0(x, w(0), b(0))
-# h0 = np.tanh(zeta0)
-# z1 = (h0 * v(1)).sum(axis=1) + c(1)
-# o1 = sigmoid(z1)
-
-# W_list = [w(0)]
-# h_list = [h0]
-# o_list = [o1]
-W_list = []
-h_list = []
-o_list = []
-for l, N_l in enumerate(N_values):
-    size_lMinus1 = N(l-1)
-    if l == 0:
-        # continue
-        h_lMinus1 = x
-    else:
-        h_lMinus1 = h_list[l-1]
-    # h_lMinus1 = h_list[l-1]
-    W_l = np.zeros(shape = (N_l, size_lMinus1))
-    W_l.T[*Q(l).T] = w(l)
-    W_list.append(W_l)
-    
-    zeta_l = np.einsum('jl,kl', W_l, h_lMinus1).T + b(l)
-    h_l = np.tanh(zeta_l)
-    
-    m = l+1
-    z_m = (h_l * v(m)).sum(axis=1) + c(m)
-    o_m = sigmoid(z_m)
-    
-    h_list.append(h_l)
-    o_list.append(o_m)
-
-# prediction = np.mean(o_list, axis=0)
-# prediction, r['out_prediction']
-
-# %%
-def o(head: int):
-    return o_list[head-1]
-
-
-# %%
-# print([len(_W.shape) for _W in W_list])
-# print([len(frobenius_norm(_W).shape) for _W in W_list])
-
-# %%
-import torch
-from torch import nn
-
-# L2_penalty = λ*np.sum([frobenius_norm(_W) for _W in W_list]) + np.sum([μ_m*frobenius_norm(v(m)) for m, μ_m in enumerate(μ_values, start=1)])
-L2_penalty = λ*np.sum([(w(l)**2).sum() for l in range(n_layers)]) + np.sum([μ_m*(v(m)**2).sum() for m, μ_m in enumerate(μ_values, start=1)])
-print(f'{L2_penalty=};\t{r['loss_l2']=}')
-y_tensor = torch.Tensor(y)
-losses = np.array([
-    np.mean([
-        nn.functional.binary_cross_entropy(torch.Tensor(o_m), y_tensor, reduction = 'none')
-    ])
-    for o_m in o_list
-])
-print(f'{losses=};\t{r['loss_heads']=}')
-loss = (alpha_values*losses).sum() + L2_penalty
-print(f'{loss=};\t{r['loss_total']=}')
-
-# %%
-B = r['batch'].size
-
-def get_delta_values():
-    delta_vals = [None]*n_layers
-    for l in range(n_layers)[::-1]: # For n_layers=6, this is [5, 4, 3, 2, 1, 0]. Fills in delta_vals backward.
-        term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * v(l+1) # Shape [B, N_l]
-        term_2 = 0
-        if l != n_layers-1:
-            term_2 = delta_vals[l+1] @ W_list[l+1] # Shape [B, N_{l+1}] @ [N_{l+1}, N_l] = [B, N_l]
-        delta_vals[l] = (term_1+term_2) * (1 - h_list[l]**2)
-    return delta_vals
-
-delta_vals = get_delta_values()
-
-# %%
-
-# %%
-
-
-def dLdv(m):
-    return alpha(m) * np.mean((o(m)-y)[:,None] * h_list[m-1], axis=0) + 2*mu(m)*v(m)
-def dLdc(m):
-    return alpha(m) * np.mean(o(m)-y)
-def dLdW(l):
-    j, i = Q(l).T if l != 0 else Q0.T
-    h_l_minus_1 = h_list[l-1] if l != 0 else x
-    δ_l = delta_vals[l]
-    return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*λ*w(l)
-def dLdb(l):
-    δ_l = delta_vals[l]
-    return np.sum(δ_l, axis=0)
 
 
 # %%
 import numbers
 
 class SimpleAdam:
-    def __init__(self, params, learning_rate = 1e-3, decay_rates = (0.9, 0.999), epsilon = 1e-8):
+    def __init__(self, params, learning_rate = 1e-3, decay_rates = (0.9, 0.999), epsilon = 1e-7):
         self.params = self._flatten_params(params)
         self.learning_rate = learning_rate
         self.β1, self.β2 = decay_rates
@@ -293,23 +134,161 @@ class SimpleAdam:
             update = self.learning_rate * m_hat / (np.sqrt(v_hat) + self.epsilon)
             p[...] -= update.reshape(p.shape)
 
-params = [[w(l), v(l+1), b(l), c(l+1)] for l in range(n_layers)]
-grads = [[dLdW(l), dLdv(l+1), dLdb(l), dLdc(l+1)] for l in range(n_layers)]
 
-print(params[0][0])
+# %%
+n_layers = 6
 
-optimizer = SimpleAdam(params, learning_rate = 0.001)
-optimizer.step(grads)
+alpha_values = np.array([2, 7, 20, 54, 148, 400])
+def alpha(m: int):
+    '''Loss coefficient for head m=1,2,…'''
+    return alpha_values[m-1]
 
-print(params[0][0])
+N_values = np.array([9229, 1387, 1066, 447, 147, 26])
+def N(l: int):
+    '''Number of nodes (N_l) for layer l=0,1,…'''
+    if l < 0:
+        assert l == -1
+        return N_values[0]*3
+    return N_values[l]
 
-print(r['step_w0'])
+λ = 0.001
+μ_values = [0.005] + [0.01]*5
+def μ(m: int):
+    return μ_values[m-1]
+
+
+# %%
+r = np.load('_reference/pnet_reference.npz')
+
+# %%
+B = r['batch'].size
+
+
+# %%
+def w(l: int):
+    return r[f'w{l}']
+def b(l: int):
+    return r[f'b{l}']
+
+def v(m: int):
+    return r[f'v{m}']
+def c(m: int):
+    return r[f'c{m}']
+
+Q0 = np.array([
+    [i, i//3]
+    for i in range(N(-1))
+])
+def Q(l: int):
+    if l == 0:
+        return Q0
+    return r[f'edges{l}']
+
+
+# %%
+def pnet(x, y, get_prediction = False):
+    W_list, h_list, o_list = [], [], []
+    for l, N_l in enumerate(N_values):
+        size_lMinus1 = N(l-1)
+        if l == 0:
+            h_lMinus1 = x
+        else:
+            h_lMinus1 = h_list[l-1]
+        W_l = np.zeros(shape = (N_l, size_lMinus1))
+        W_l.T[*Q(l).T] = w(l)
+        W_list.append(W_l)
+        
+        zeta_l = np.einsum('jl,kl', W_l, h_lMinus1).T + b(l)
+        h_l = np.tanh(zeta_l)
+        
+        m = l+1
+        z_m = (h_l * v(m)).sum(axis=1) + c(m)
+        o_m = sigmoid(z_m)
+        
+        h_list.append(h_l)
+        o_list.append(o_m)
+    
+    if get_prediction:
+        return np.mean(o_list, axis=0)
+
+    def o(head: int):
+        return o_list[head-1]
+
+    def get_delta_values():
+        delta_vals = [None]*n_layers
+        for l in range(n_layers)[::-1]: # For n_layers=6, this is [5, 4, 3, 2, 1, 0]. Fills in delta_vals backward.
+            term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * v(l+1) # Shape [B, N_l]
+            term_2 = 0
+            if l != n_layers-1:
+                term_2 = delta_vals[l+1] @ W_list[l+1] # Shape [B, N_{l+1}] @ [N_{l+1}, N_l] = [B, N_l]
+            delta_vals[l] = (term_1+term_2) * (1 - h_list[l]**2)
+        return delta_vals
+    
+    delta_vals = get_delta_values()
+
+    def dLdv(m):
+        return alpha(m) * np.mean((o(m)-y)[:,None] * h_list[m-1], axis=0) + 2*μ(m)*v(m)
+    def dLdc(m):
+        return alpha(m) * np.mean(o(m)-y)
+    def dLdW(l):
+        j, i = Q(l).T
+        h_l_minus_1 = h_list[l-1] if l != 0 else x
+        δ_l = delta_vals[l]
+        return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*λ*w(l)
+    def dLdb(l):
+        δ_l = delta_vals[l]
+        return np.sum(δ_l, axis=0)
+
+    params = [[w(l), v(l+1), b(l), c(l+1)] for l in range(n_layers)]
+    grads = [[dLdW(l), dLdv(l+1), dLdb(l), dLdc(l+1)] for l in range(n_layers)]
+    
+    print(params[0][0])
+    
+    optimizer = SimpleAdam(params, learning_rate = 0.001)
+    optimizer.step(grads)
+    
+    print(params[0][0])
+    
+    print(r['step_w0'])
+
+x_full = r['x'].astype('float32')
+# x_batch = x_full[r['batch']]
+x = x_full[r['batch']]
+y = r['y'][r['batch']]
+
+pnet(x, y)
+
+# %%
+pnet(x_full, r['y'], get_prediction = True)
 
 # %%
 r['prediction_all']
 
 # %%
 r['out_prediction'].shape
+
+
+# %% [markdown] jp-MarkdownHeadingCollapsed=true
+# # Optional
+
+# %%
+def print_loss():
+    L2_penalty = λ*np.sum([(w(l)**2).sum() for l in range(n_layers)]) + np.sum([μ_m*(v(m)**2).sum() for m, μ_m in enumerate(μ_values, start=1)])
+    print(f'{L2_penalty=};\t{r['loss_l2']=}')
+    y_tensor = torch.Tensor(y)
+    losses = np.array([
+        np.mean([
+            nn.functional.binary_cross_entropy(torch.Tensor(o_m), y_tensor, reduction = 'none')
+        ])
+        for o_m in o_list
+    ])
+    print(f'{losses=};\t{r['loss_heads']=}')
+    loss = (alpha_values*losses).sum() + L2_penalty
+    print(f'{loss=};\t{r['loss_total']=}')
+print_loss()
+
+# %% [markdown] jp-MarkdownHeadingCollapsed=true
+# # Checking answers
 
 # %%
 from scipy import stats
