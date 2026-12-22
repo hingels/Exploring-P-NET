@@ -76,14 +76,19 @@ import schematics as SC
 def cloud(v, cut=2):
     """Smoothed distribution of v (a Gaussian kernel, Scott's bandwidth), scaled to a peak of 1 and drawn to cut bandwidths past the data."""
     kde = matplotlib.mlab.GaussianKDE(v); bw = kde.factor * v.std(ddof=1); x = np.linspace(v.min() - cut * bw, v.max() + cut * bw, 200); d = kde(x); return x, d / d.max()
-def raincloud(a, v, i, u, color, r):
-    """v's distribution and average above, its box plot in the middle, and every value below, around height i. u: inches (the y axis's units) per unit of height."""
-    x, d = cloud(v); base = i + .05 * u
-    a.fill_between(x, base - .28 * u * d, base, color=color, alpha=.3, lw=0, zorder=2); a.plot(x, base - .28 * u * d, color=color, lw=1.1, zorder=2)
-    line = dict(color=color, lw=1.2, solid_capstyle='butt'); a.boxplot(v, positions=[i + .14 * u], widths=.12 * u, orientation='horizontal', showfliers=False, showcaps=False, manage_ticks=False, patch_artist=True, zorder=3,
-        boxprops=dict(facecolor=color, edgecolor=color, lw=.8, alpha=.55), whiskerprops=line, medianprops=dict(color=INK, lw=1.6, solid_capstyle='butt'))
+def corput(n):
+    """The first n terms of the base-2 van der Corput sequence (1/2, 1/4, 3/4, 1/8, ...): quasi-random, so any run of them is spread evenly over 0 to 1."""
+    return np.array([sum((k >> b & 1) / 2 ** (b + 1) for b in range(k.bit_length())) for k in range(1, n + 1)])
+def raincloud(a, v, i, u, color):
+    """v's distribution with every value inside it and a line at the average, and its box plot below, around height i. u: inches (the y axis's units) per unit of height."""
+    x, d = cloud(v); base = i + .22 * u; d = .45 * u * d
+    a.fill_between(x, base - d, base, color=color, alpha=.22, lw=0, zorder=2); a.plot(x, base - d, color=color, lw=1.1, zorder=2)
+    # each value's height: from left to right, the next van der Corput term's share of the distribution's height there, less a dot's radius at each end
+    q = np.sort(v); top = np.interp(q, x, d); size = 16 * u ** 2; rad = np.minimum(size ** .5 / 2 / 72, top / 2)
+    a.scatter(q, base - rad - corput(len(q)) * (top - 2 * rad), s=size, color=color, alpha=.75, lw=0, zorder=3)
     a.plot([v.mean()] * 2, [base, i - .26 * u], color=INK, lw=1.4, solid_capstyle='butt', zorder=4)  # the average, up to its number
-    a.scatter(v, i + u * (.31 + r.uniform(-.065, .065, len(v))), s=13, color=color, alpha=.55, lw=0, zorder=2)
+    line = dict(color=color, lw=1.2, solid_capstyle='butt'); a.boxplot(v, positions=[base + .11 * u], widths=.12 * u, orientation='horizontal', showfliers=False, showcaps=False, manage_ticks=False, patch_artist=True, zorder=3,
+        boxprops=dict(facecolor=color, edgecolor=color, lw=.8, alpha=.55), whiskerprops=line, medianprops=dict(color=INK, lw=1.6, solid_capstyle='butt'))
 WIDTH = 10.5  # inches, for every figure; type sizes assume it is shrunk to about 6.5 on a page
 def scores(rows, file, title, caption, diagram=None):
     """diagram: (group, color) to draw each setup's change to the network beside its row (schematics.py), and a legend below."""
@@ -97,7 +102,7 @@ def scores(rows, file, title, caption, diagram=None):
         mid.append(h + high / 2); tops.append(h + .1 + max(0, head - .17 * len(name) - .02)); h += high; ends.append(h)
     hgt = h + .45 + foot; fig.set_size_inches(WIDTH, hgt); Y = lambda d: hgt - .45 - d
     plot_w = WIDTH - label_w - diagram_w - .05; step = plot_w / 4; top = 1 - .45 / hgt; bot = foot / hgt
-    r = np.random.RandomState(0); rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
+    rule = lambda x, y: fig.add_artist(matplotlib.lines.Line2D(x, y, color='#c2c2c2', lw=1))
     for e in ends[:-1]: fig.add_artist(matplotlib.lines.Line2D([.15 / WIDTH, 1 - .1 / WIDTH], [Y(e) / hgt] * 2, color='#d9d9d9', lw=.8))  # between setups with different names
     for j, (t, D, k) in enumerate(cells):
         x0 = label_w + j * step; rule([x0 / WIDTH] * 2, [bot - .3 / hgt, 1 - .1 / hgt])  # separators between the panels
@@ -112,7 +117,7 @@ def scores(rows, file, title, caption, diagram=None):
         for c in rows:
             i = at[c]; v = D[c][:, k]; box = dict(fc='white', ec='none', pad=.8)
             if c == 'longest_top': a.text(l[0], i, '\u2190 off the scale\n(average %.2f)' % v.mean(), va='center', size=9.5, color=MUTE, bbox=box, zorder=6); continue
-            raincloud(a, v, i, u, col(c), r)
+            raincloud(a, v, i, u, col(c))
             a.text(np.clip(v.mean(), l[0] + half, l[1] - half), i - u * .25, '%.3f' % v.mean(), ha='center', va='bottom', size=10, zorder=6, path_effects=[matplotlib.patheffects.withStroke(linewidth=2.5, foreground='white', alpha=.85)])
     def label(lines, y):  # right-aligned lines of (text, size, color, height), from y inches down
         for t, size, color, h in lines: fig.text((label_w - .08) / WIDTH, y / hgt, t, ha='right', va='top', size=size, color=color); y -= h
@@ -132,10 +137,10 @@ def scores(rows, file, title, caption, diagram=None):
         if long: SC.size_key(fig.add_axes([(WIDTH - dw - .08) / WIDTH, .05 / hgt, dw / WIDTH, (foot - .05) / hgt]))  # in the diagrams' column, so it doesn't seem to describe the scores
         else: rule([.15 / WIDTH, 1 - .1 / WIDTH], [(foot - .5) / hgt] * 2); SC.legend(fig.add_axes([.2 / WIDTH, .05 / hgt, (WIDTH - .3) / WIDTH, (foot - .6) / hgt]), diagram[0], diagram[1], dw / SC.W)
     save(fig, file, title, caption)
-dots = 'Small dots: one training each (20 per setup). Above them: a box plot (box: middle half of the trainings; black line: median; whiskers: the rest, up to 1.5 box lengths away) and the trainings’ smoothed distribution, whose tails extend a little past the actual scores; every peak is drawn at the same height. Vertical line and number: average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; setups listed under one name differ only in α. ' \
+dots = 'Dots: one training each (20 per setup), inside the trainings’ smoothed distribution, whose tails extend a little past the actual scores; every peak is drawn at the same height, and a dot’s height within the shape has no meaning. Below: a box plot (box: middle half of the trainings; black line: median; whiskers: the rest, up to 1.5 box lengths away). Vertical line and number: average. Dashed line: the original P-NET’s average. Test and validation have 102 samples each. α: each head’s loss coefficient, from the gene layer’s head up. Errata and ideas are numbered as in the README; setups listed under one name differ only in α. ' \
     'Smoothed distributions: Gaussian kernel density estimates of each setup’s 20 scores, from matplotlib.mlab.GaussianKDE(scores) with its default bw_method=None, which is Scott’s rule: ' \
     'the kernel’s standard deviation is n^(−1/5) (0.549 for n = 20) times the scores’ sample standard deviation (n − 1 in the denominator). Each estimate is evaluated at 200 evenly spaced points (numpy.linspace), ' \
-    'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum.'
+    'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum. Each dot’s height is a fraction of the distribution’s height at its score; the fractions, from the lowest score to the highest, are the terms of the base-2 van der Corput sequence, which spreads them evenly.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
 GROUPS = [('class_weights initial_weights both dropout', '#5f5f5f', 'fixes', 'Training fixes',
            'Errata 2\u20134 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 2) act only on the training loss: '
