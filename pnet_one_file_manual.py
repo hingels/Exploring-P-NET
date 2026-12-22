@@ -27,15 +27,115 @@ x_batch = x_full[r['batch']]             # the 50 samples that the out_, loss_, 
 x_full.shape, x_batch.shape
 
 # %%
-alpha_values = np.array([2,7,20,54,148,400])
-def alpha(head: int):
-    return alpha_values[head-1]
+y = r['y'][r['batch']]
 
+# %%
+# # class Index:
+# #     def __init__(self, )
+# class OffsetArray:
+#     '''
+#     Simple class for representing both 0-indexed and 1-indexed arrays
+#     '''
+#     def __init__(self, data, first_index = 0):
+#         self.data = np.asarray(data)
+#         self.first_index = first_index
+#     def __call__(self, *indices):
+#         indices = np.asarray(indices)
+#         indices = indices - 1
+#         assert np.all(indices >= 0)
+#         return self.data[*indices]
+
+# _someMatrix = np.array([
+#     [1,2,3],
+#     [4,5,6]
+# ])
+# _something = OffsetArray(_someMatrix, first_index=1)
+
+# _something(2,3)
+
+# %%
+n_layers = 6
+
+
+# %%
+# import xarray as xr
+# from dataclasses import dataclass
+# from numpy.typing import NDArray
+
+# @dataclass
+# class Index:
+#     symbol: str
+#     dimension_name: str
+#     possible_values: NDArray[np.int_]
+    
+#     def __post_init__(self):
+#         self.possible_values = np.asarray(self.possible_values, dtype=int)
+
+# def DA(data, *indices: Index):
+#     dims = []
+#     coords = dict()
+#     for index in indices:
+#         dimname = index.dimension_name
+#         dims.append(dimname)
+#         coords[index.symbol] = (dimname, index.possible_values)
+#     return xr.DataArray(data, dims = dims, coords = coords)
+
+# l_Index = Index('l', 'layer', np.arange(n_layers))
+# m_Index = Index('m', 'head', l_Index.possible_values+1)
+
+# alpha = DA([2,7,20,54,148,400], m_Index)
+# # N = DA([9229, 1387, 1066, 447, 147, 26], )
+
+# %%
 def sigmoid(x):
     return 1 / (1 + np.exp(-x))
 def frobenius_norm(W):
     return np.sum(W.flatten()**2)
 
+
+# %%
+l_range = range(n_layers)
+m_range = range(1, n_layers+1)
+
+# # def OffsetList(_list, first_index):
+# def make_l_indexed(_list):
+    
+
+
+alpha_values = np.array([2, 7, 20, 54, 148, 400])
+def alpha(m: int): # Loss coefficient for head m=1,2,…
+    return alpha_values[m-1]
+N_values = np.array([9229, 1387, 1066, 447, 147, 26])
+def N(l: int): # Number of nodes (N_l) for layer l=0,1,…
+    return N_values[l]
+
+
+
+# w_values = [r[f'w{l}'] for l in l_range]
+def w(l: int):
+    # return w_values[l]
+    return r[f'w{l}']
+# b_values = [r[f'b{l}'] for l in l_range]
+def b(l: int):
+    # return b_values[l]
+    return r[f'b{l}']
+
+# v_values = [r[f'v{m}'] for m in m_range]
+def v(m: int):
+    # return v_values[m-1]
+    return r[f'v{m}']
+# c_values = [r[f'c{m}'] for m in m_range]
+def c(m: int):
+    # return c_values[m-1]
+    return r[f'c{m}']
+
+
+# %%
+def Q(l: int):
+    return r[f'edges{l}']
+
+
+# %%
 
 # %%
 def get_z0(x, w0, b0, print_shapes = False):
@@ -62,34 +162,34 @@ def get_z0(x, w0, b0, print_shapes = False):
 
 
 # %%
-z0 = get_z0(x_batch, r['w0'], r['b0'], print_shapes=True)
+z0 = get_z0(x_batch, w(0), b(0), print_shapes=True)
 h0 = np.tanh(z0)
 
 # %%
-zo1 = (h0 * r['v1']).sum(axis=1) + r['c1']
+zo1 = (h0 * v(1)).sum(axis=1) + c(1)
 o1 = sigmoid(zo1)
 
 # %%
-layer_sizes = [9229, 1387, 1066, 447, 147, 26]
-W_list = [r['w0']]
+W_list = [w(0)]
 h_list = [h0]
 o_list = [o1]
-for i, size_i in enumerate(layer_sizes):
-    if i == 0: continue
-    print(i, size_i)
-    size_iMinus1, h_iMinus1 = layer_sizes[i-1], h_list[i-1]
-    W_i = np.zeros(shape = (size_i, size_iMinus1))
-    W_i.T[*r[f'edges{i}'].T] = r[f'w{i}']
-    W_list.append(W_i)
+for l, N_l in enumerate(N_values):
+    if l == 0: continue
+    print(l, N_l)
+    size_lMinus1, h_lMinus1 = N(l-1), h_list[l-1]
+    W_l = np.zeros(shape = (N_l, size_lMinus1))
+    W_l.T[*Q(l).T] = w(l)
+    W_list.append(W_l)
     
-    z_i = np.einsum('jl,kl', W_i, h_iMinus1).T + r[f'b{i}']
-    h_i = np.tanh(z_i)
+    zeta_l = np.einsum('jl,kl', W_l, h_lMinus1).T + b(l)
+    h_l = np.tanh(zeta_l)
     
-    zo_iPlus1 = (h_i * r[f'v{i+1}']).sum(axis=1) + r[f'c{i+1}']
-    o_iPlus1 = sigmoid(zo_iPlus1)
+    m = l+1
+    z_m = (h_l * v(m)).sum(axis=1) + c(m)
+    o_m = sigmoid(z_m)
     
-    h_list.append(h_i)
-    o_list.append(o_iPlus1)
+    h_list.append(h_l)
+    o_list.append(o_m)
 len(h_list)
 
 
@@ -113,20 +213,18 @@ print([len(frobenius_norm(_W).shape) for _W in W_list])
 import torch
 from torch import nn
 
-y = r['y'][r['batch']]
-
 layers_L2_coeff = 0.001
 heads_L2_coeffs = [0.005] + [0.01]*5
 def mu(head: int):
     return heads_L2_coeffs[head-1]
 
-L2_penalty = layers_L2_coeff*np.sum([frobenius_norm(_W) for _W in W_list]) + np.sum([head_L2_coeff*frobenius_norm(r[f'v{k}']) for k, head_L2_coeff in enumerate(heads_L2_coeffs, start=1)])
+L2_penalty = layers_L2_coeff*np.sum([frobenius_norm(_W) for _W in W_list]) + np.sum([head_L2_coeff*frobenius_norm(r[f'v{m}']) for m, head_L2_coeff in enumerate(heads_L2_coeffs, start=1)])
 print(f'{L2_penalty=};\t{r['loss_l2']=}')
 losses = np.array([
     np.mean([
-        nn.functional.binary_cross_entropy(torch.Tensor(o_k), torch.Tensor(y), reduction = 'none')
+        nn.functional.binary_cross_entropy(torch.Tensor(o_m), torch.Tensor(y), reduction = 'none')
     ])
-    for o_k in o_list
+    for o_m in o_list
 ])
 print(f'{losses=};\t{r['loss_heads']=}')
 loss = (alpha_values*losses).sum() + L2_penalty
@@ -184,15 +282,14 @@ print(f'{loss=};\t{r['loss_total']=}')
 
 # %%
 B = r['batch'].size
-num_layers = len(h_list)
 
 def get_delta_values():
-    delta_vals = [None]*num_layers
-    for l in range(num_layers)[::-1]: # For num_layers=6, this is [5, 4, 3, 2, 1, 0]. Fills in delta_vals backward.
-        term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * r[f'v{l+1}']
+    delta_vals = [None]*n_layers
+    for l in range(n_layers)[::-1]: # For n_layers=6, this is [5, 4, 3, 2, 1, 0]. Fills in delta_vals backward.
+        term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * v(l+1)
         print(term_1.shape)
         term_2 = 0
-        if l != num_layers-1:
+        if l != n_layers-1:
             term_2 = delta_vals[l+1] @ W_list[l+1]
             print(delta_vals[l+1].shape, W_list[l+1].shape, term_2.shape)
         delta_vals[l] = (term_1+term_2) * (1 - h_list[l]**2)
@@ -201,31 +298,86 @@ def get_delta_values():
 delta_vals = get_delta_values()
 
 # %%
-edges0 = np.array([
+Q0 = np.array([
     [i, i//3]
-    for i in range(len(r['w0']))
+    for i in range(len(w(0)))
 ])
 
-def dLdv(l):
-    return alpha(l) * np.mean((o(l)-y)[:,None] * h_list[l-1], axis=0) + 2*mu(l)*r[f'v{l}']
-def dLdc(l):
-    return alpha(l) * np.mean(o(l)-y)
+def dLdv(m):
+    return alpha(m) * np.mean((o(m)-y)[:,None] * h_list[m-1], axis=0) + 2*mu(m)*v(m)
+def dLdc(m):
+    return alpha(m) * np.mean(o(m)-y)
 def dLdW(l):
-    j, i = r[f'edges{l}'].T if l != 0 else edges0.T
+    j, i = Q(l).T if l != 0 else Q0.T
     h_l_minus_1 = h_list[l-1] if l != 0 else x_batch
     δ_l = delta_vals[l]
-    return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*layers_L2_coeff*r[f'w{l}']
+    return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*layers_L2_coeff*w(l)
 def dLdb(l):
     δ_l = delta_vals[l]
     return np.sum(δ_l, axis=0)
 
 
 # %%
+import numbers
+
+class SimpleAdam:
+    def __init__(self, params, learning_rate = 1e-3, decay_rates = (0.9, 0.999), epsilon = 1e-8):
+        self.params = self._flatten_params(params)
+        self.learning_rate = learning_rate
+        self.β1, self.β2 = decay_rates
+        self.epsilon = epsilon # Tiny number to prevent numerical issues
+        self.t = 0 # "Time" step
+        self.m = [np.zeros(p.size, dtype=p.dtype) for p in self.params] # First moment, analogous to momentum. Uses p.size to match the flattened gradient size used to update m.
+        self.v = [np.zeros(p.size, dtype=p.dtype) for p in self.params] # Second moment
+
+    def _flatten_params(self, nested):
+        if isinstance(nested, np.ndarray) or isinstance(nested, numbers.Number):
+            return [nested]
+        flattened = []
+        for item in nested:
+            flattened.extend(self._flatten_params(item))
+        return flattened
+
+    def step(self, grads):
+        flat_grads = self._flatten_params(grads)
+        assert len(flat_grads) == len(self.params)
+
+        β1, β2 = self.β1, self.β2
+        
+        self.t += 1
+        bias_corr1 = 1 - β1 ** self.t
+        bias_corr2 = 1 - β2 ** self.t
+
+        for i, (p, g) in enumerate(zip(self.params, flat_grads)):
+            g_flat = np.ravel(g) # Gradient of loss w.r.t. parameter p; flattened for simple element-wise calculations.
+
+            self.m[i] = β1 * self.m[i] + (1 - β1) * g_flat
+            self.v[i] = β2 * self.v[i] + (1 - β2) * (g_flat ** 2)
+
+            m_hat = self.m[i] / bias_corr1
+            v_hat = self.v[i] / bias_corr2
+
+            update = self.learning_rate * m_hat / (np.sqrt(v_hat) + self.epsilon)
+            p[...] -= update.reshape(p.shape)
+
+params = [[w(l), v(l+1), b(l), c(l+1)] for l in range(n_layers)]
+grads = [[dLdW(l), dLdv(l+1), dLdb(l), dLdc(l+1)] for l in range(n_layers)]
+
+print(params[0][0])
+
+optimizer = SimpleAdam(params, learning_rate = 0.001)
+optimizer.step(grads)
+
+print(params[0][0])
+
+print(r['step_w0'])
+
+# %%
 from scipy import stats
 
-fig, axs = plt.subplots(num_layers,2)
+fig, axs = plt.subplots(n_layers,2)
 fig.set_figwidth(fig.get_figheight()*2)
-fig.set_figheight(fig.get_figheight()*num_layers)
+fig.set_figheight(fig.get_figheight()*n_layers)
 linewidth = 0.5
 
 for i, ax in enumerate(axs[:,0],start=0):
