@@ -17,6 +17,9 @@
 # This is a Jupytext file.
 
 # %% [markdown]
+# $$(W_l)_{p_l, i_{l-1}} = \sum_{q_l=1}^{E_l} (\mathbf{w}_l)_{q_l}[(Q_l)_{q_l} = (i_{l-1}, p_l)]$$
+
+# %% [markdown]
 # $$\mathcal L = \sum_{m=1}^6 \left[ \alpha_m\cdot\frac{1}{B}\sum_{k=1}^B\Bigl(-y[k]\log o_{m}[k]-(1-y[k])\log(1-o_{m}[k])\Bigr)\right] + \Omega$$
 #
 # $$\begin{align}\Omega &= \lambda\sum_{l=0}^5 \|W_l\|^2 + \sum_{m=1}^6 \mu_m \|\mathbf{v}_m\|^2\\ &= \lambda\sum_{l=0}^5 \sum_{p_l,i_{l-1}} {(W_l)_{p_l,i_{l-1}}}^2 + \sum_{m=1}^6 \mu_m \sum_{i_{m-1}} {(\mathbf{v}_m)_{i_{m-1}}}^2\end{align}$$
@@ -52,10 +55,18 @@
 # $$\begin{aligned} \frac{\partial\mathcal L}{\partial z_{m}[k]} &= \frac{\partial\mathcal L}{\partial o_{m}[k]} \cdot \frac{\partial o_{m}[k]}{\partial z_{m}[k]}\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{(1-o_{m}[k])o_{m}[k]}\right)\cdot\sigma'(z_m[k])\\ &= \frac{\alpha_m}{B}\left(\frac{o_{m}[k]-y[k]}{\cancel{(1-o_{m}[k])o_{m}[k]}}\right)\cdot\cancel{(1-o_m[k])o_m[k]}\\ &= \frac{\alpha_m}{B}(o_{m}[k]-y[k]) \end{aligned}$$
 
 # %% [markdown]
-# $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}\overbrace{\frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}}^{\text{layer }l+1\text{ dependence on layer }l}$$
+# $$\overbrace{\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{loss dependence on layer }l} = \frac{\partial\mathcal L}{\partial z_{l+1}} \overbrace{\frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}}}^{\text{head }l+1\text{ dependence on layer }l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}\overbrace{\frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}}^{\text{layer }l+1\text{ dependence on layer }l} = \frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{i_l} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} (W_{l+1})_{j_{l+1},i_l}$$
+
+# %% [markdown]
+# $$\begin{aligned}
+# (\boldsymbol{\delta}_l)_{j_l} \equiv \frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_l)_{j_l}} &= \sum_{i_l}\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}} \cdot \overbrace{\frac{\partial(\mathbf{h}_l)_{i_l}}{\partial(\boldsymbol{\zeta}_l)_{j_l}}}^{[i_l{=}j_l]\, \tanh'\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr)}\\
+# &= \frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{j_l}} \cdot \tanh'\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr)\\
+# &= \left(\frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{j_l} + \sum_{j_{l+1}}(\boldsymbol{\delta}_{l+1})_{j_{l+1}} (W_{l+1})_{j_{l+1},j_l}\right) \cdot (1 - {(\mathbf{h}_l)_{j_l}}^2)
+# \end{aligned}$$
 #
-# $$\begin{aligned} (\boldsymbol{\delta}_l)_{j_l} \equiv \frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_l)_{j_l}} &= \sum_{i_l}\frac{\partial\mathcal L}{\partial(\mathbf{h}_l)_{i_l}} \cdot \frac{\partial(\mathbf{h}_l)_{i_l}}{\partial(\boldsymbol{\zeta}_l)_{j_l}}\\ &= \sum_{i_l}\left(\frac{\partial\mathcal L}{\partial z_{l+1}} \cdot \frac{\partial z_{l+1}}{\partial(\mathbf{h}_l)_{i_l}} + \sum_{j_{l+1}}\frac{\partial\mathcal L}{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}} \frac{\partial(\boldsymbol{\zeta}_{l+1})_{j_{l+1}}}{\partial (\mathbf{h}_l)_{i_l}}\right) \cdot \underbrace{[i_l{=}j_l]\,\tanh'\bigl((\boldsymbol{\zeta}_l)_{j_l}\bigr)}_{[i_l{=}j_l]\,(1 - {(\mathbf{h}_l)_{i_l}}^2)}\\ &= \left(\frac{\alpha_{l+1}}{B}(o_{l+1}-y) \cdot (\mathbf{v}_{l+1})_{j_l} + \sum_{j_{l+1}}(\boldsymbol{\delta}_{l+1})_{j_{l+1}} (W_{l+1})_{j_{l+1},j_l}\right) \cdot (1 - {(\mathbf{h}_l)_{j_l}}^2) \end{aligned}$$
-#
+# <!-- $$(W_{l+1})_{j_{l+1}, j_{l}} = \sum_{q_{l+1}=1}^{E_{l+1}} (\mathbf{w}_{l+1})_{q_{l+1}}[(Q_{l+1})_{q_{l+1}} = (j_{l}, j_{l+1})]$$ -->
+
+# %% [markdown]
 # $$(\mathbf{h}_{0-1}[k])_{i_{0-1}} = (\mathbf{h}_{-1}[k])_{i_{-1}} \equiv (\mathbf x[k])_{i_{-1}}$$
 
 # %% [markdown]
@@ -89,6 +100,9 @@ def alpha(m: int):
 N_values = np.array([9229, 1387, 1066, 447, 147, 26])
 def N(l: int):
     '''Number of nodes (N_l) for layer l=0,1,…'''
+    if l < 0:
+        assert l == -1
+        return N_values[0]*3
     return N_values[l]
 
 λ = 0.001
@@ -97,16 +111,14 @@ def N(l: int):
 # %%
 r = np.load('_reference/pnet_reference.npz')
 x_full = r['x'].astype('float32')      # (1011, 27687)
-x_batch = x_full[r['batch']]             # the 50 samples that the out_, loss_, grad_ and step_ values are for
-x_full.shape, x_batch.shape
+# x_batch = x_full[r['batch']]             # the 50 samples that the out_, loss_, grad_ and step_ values are for
+x = x_full[r['batch']]             # the 50 samples that the out_, loss_, grad_ and step_ values are for
 
 # %%
 y = r['y'][r['batch']]
 
 
 # %%
-def Q(l: int):
-    return r[f'edges{l}']
 def w(l: int):
     return r[f'w{l}']
 def b(l: int):
@@ -117,33 +129,49 @@ def v(m: int):
 def c(m: int):
     return r[f'c{m}']
 
-
-# %%
-def get_zeta0(
-    x, # Shape [B, N_{-1}] = [50, 27687]
-    w0, # Shape [E_0] = [27687]
-    b0, # Shape [N_0] = [9229]
-):
-    weighted_x = w0*x # Shape: same as x
-    a, b = weighted_x.shape
-    assert b/3 == b//3
-    weighted_x_in_threes = np.reshape(weighted_x, shape=(a,b//3,3)) # Shape [B, N_{-1}/3, 3] = [B, N_0, 3] = [50, 9229, 3]
-    zeta = weighted_x_in_threes.sum(axis=-1) + b0 # Shape: same as b0
-    return zeta
+Q0 = np.array([
+    [i, i//3]
+    for i in range(len(w(0)))
+])
+def Q(l: int):
+    if l == 0:
+        return Q0
+    return r[f'edges{l}']
 
 
 # %%
-zeta0 = get_zeta0(x_batch, w(0), b(0))
-h0 = np.tanh(zeta0)
-z1 = (h0 * v(1)).sum(axis=1) + c(1)
-o1 = sigmoid(z1)
+# def get_zeta0(
+#     x, # Shape [B, N_{-1}] = [50, 27687]
+#     w0, # Shape [E_0] = [27687]
+#     b0, # Shape [N_0] = [9229]
+# ):
+#     weighted_x = w0*x # Shape: same as x
+#     a, b = weighted_x.shape
+#     assert b/3 == b//3
+#     weighted_x_in_threes = np.reshape(weighted_x, shape=(a,b//3,3)) # Shape [B, N_{-1}/3, 3] = [B, N_0, 3] = [50, 9229, 3]
+#     zeta = weighted_x_in_threes.sum(axis=-1) + b0 # Shape: same as b0
+#     return zeta
 
-W_list = [w(0)]
-h_list = [h0]
-o_list = [o1]
+# %%
+# zeta0 = get_zeta0(x, w(0), b(0))
+# h0 = np.tanh(zeta0)
+# z1 = (h0 * v(1)).sum(axis=1) + c(1)
+# o1 = sigmoid(z1)
+
+# W_list = [w(0)]
+# h_list = [h0]
+# o_list = [o1]
+W_list = []
+h_list = []
+o_list = []
 for l, N_l in enumerate(N_values):
-    if l == 0: continue
-    size_lMinus1, h_lMinus1 = N(l-1), h_list[l-1]
+    size_lMinus1 = N(l-1)
+    if l == 0:
+        # continue
+        h_lMinus1 = x
+    else:
+        h_lMinus1 = h_list[l-1]
+    # h_lMinus1 = h_list[l-1]
     W_l = np.zeros(shape = (N_l, size_lMinus1))
     W_l.T[*Q(l).T] = w(l)
     W_list.append(W_l)
@@ -194,22 +222,19 @@ B = r['batch'].size
 def get_delta_values():
     delta_vals = [None]*n_layers
     for l in range(n_layers)[::-1]: # For n_layers=6, this is [5, 4, 3, 2, 1, 0]. Fills in delta_vals backward.
-        term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * v(l+1)
-        print(term_1.shape)
+        term_1 = (alpha(l+1)/B) * (o(l+1)-y)[:,None] * v(l+1) # Shape [B, N_l]
         term_2 = 0
         if l != n_layers-1:
-            term_2 = delta_vals[l+1] @ W_list[l+1]
-            print(delta_vals[l+1].shape, W_list[l+1].shape, term_2.shape)
+            term_2 = delta_vals[l+1] @ W_list[l+1] # Shape [B, N_{l+1}] @ [N_{l+1}, N_l] = [B, N_l]
         delta_vals[l] = (term_1+term_2) * (1 - h_list[l]**2)
     return delta_vals
 
 delta_vals = get_delta_values()
 
 # %%
-Q0 = np.array([
-    [i, i//3]
-    for i in range(len(w(0)))
-])
+
+# %%
+
 
 def dLdv(m):
     return alpha(m) * np.mean((o(m)-y)[:,None] * h_list[m-1], axis=0) + 2*mu(m)*v(m)
@@ -217,7 +242,7 @@ def dLdc(m):
     return alpha(m) * np.mean(o(m)-y)
 def dLdW(l):
     j, i = Q(l).T if l != 0 else Q0.T
-    h_l_minus_1 = h_list[l-1] if l != 0 else x_batch
+    h_l_minus_1 = h_list[l-1] if l != 0 else x
     δ_l = delta_vals[l]
     return np.sum(δ_l[:, i] * h_l_minus_1[:, j], axis=0) + 2*λ*w(l)
 def dLdb(l):
