@@ -16,7 +16,7 @@ BOLD = bold_face()
 BLUE, ORANGE, AQUA, PINK, BROWN, INK, MUTE = '#257de0', '#f47230', '#00b894', '#e24d8b', '#8a5a00', '#191919', '#666666'; P, S, V, Y, TE = A.P, A.S, A.V, A.Y, A.TE; grid = np.linspace(0, 1, 201); y = Y[TE]
 NAME = {'original': 'Original P-NET', 'dropout': 'Erratum 3 fixed: dropout applied in training',
         'class_weights': 'Erratum 5 fixed: class weights applied', 'initial_weights': 'Erratum 6 fixed: initial weights scaled by each node\u2019s inputs',
-        'both': 'Errata 5 and 6 fixed',
+        'dropout_class': 'Errata 3 and 5 fixed', 'dropout_initial': 'Errata 3 and 6 fixed', 'both': 'Errata 5 and 6 fixed', 'all_fixes': 'Errata 3, 5 and 6 fixed',
         'carry': 'Idea 1: repeats pass values on', 'skip': 'Ideas 1 + 2: repeats pass values on; heads read each pathway once',
         'signed_copy': 'Idea 3: deletion weights \u2264\u00a00, amplification weights \u2265\u00a00',
         'levels_bias': 'Ideas 3 + 4: activity levels, with biases', 'levels': 'Ideas 3\u20135: activity levels (signed weights, no biases)', 'no_bias': 'Idea 5: original P-NET without biases',
@@ -143,8 +143,8 @@ dots = 'Dots: one training each (20 per setup), inside the trainings’ smoothed
     'the kernel’s standard deviation is n^(−1/5) (0.549 for n = 20) times the scores’ sample standard deviation (n − 1 in the denominator). Each estimate is evaluated at 200 evenly spaced points (numpy.linspace), ' \
     'from 2 kernel standard deviations below the lowest score to 2 above the highest, and divided by its maximum. Each dot’s height is a fraction of the distribution’s height at its score; the fractions, from the lowest score to the highest, are the terms of the base-2 van der Corput sequence, which spreads them evenly.'
 scores(order, '2_scores_by_seed.png', 'Scores of every training', dots)
-GROUPS = [('dropout class_weights initial_weights both', '#5f5f5f', 'fixes', 'Training fixes',
-           'Errata 3, 5 and 6 fixed: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 5) act only on the training loss: '
+GROUPS = [('dropout class_weights initial_weights dropout_class dropout_initial both all_fixes', '#5f5f5f', 'fixes', 'Training fixes',
+           'Errata 3, 5 and 6 fixed, alone and in every combination: three settings the original code asks for but never applies. The network is unchanged. Class weights (Erratum 5) act only on the training loss: '
            'in every training step, each sample\u2019s term in every head\u2019s loss is multiplied by its class\u2019s weight (1.52 for metastatic, 0.75 for primary). The factor is the same for '
            'every head, so it doesn\u2019t weight the heads against each other; the heads\u2019 loss coefficients \u03b1 are unchanged, the prediction is still the plain mean of the heads, '
            'and the validation and test scores and the decision threshold are unweighted. Dropout (Erratum 3) also acts in training only.'),

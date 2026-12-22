@@ -123,6 +123,7 @@ CONFIGS = {'levels': ('original', 'original', 'nrzw'), 'levels_bias': ('original
            'signed_copy': ('original', 'original', 'n'),
            'carry': ('original', 'original', 's'), 'skip': ('original', 'original', 'sf'), 'single_first': ('original', 'single', 'f'), 'single_skip': ('original', 'single', 'sf'),
            'single_head': ('original', 'single', ''), 'single_head_low': ('original', 'single_low', ''), 'single_head_high': ('original', 'single_high', ''), 'original': ('original', 'original', ''), 'class_weights': ('original', 'original', 'c'), 'initial_weights': ('original', 'original', 'i'), 'both': ('original', 'original', 'ci'), 'dropout': ('original', 'original', 'd'),
+           'dropout_class': ('original', 'original', 'cd'), 'dropout_initial': ('original', 'original', 'di'), 'all_fixes': ('original', 'original', 'cdi'),  # with both: every combination of the three fixes
            'longest': ('longest', 'geometric', ''), 'longest_top': ('longest', 'top', ''), 'longest_bottom': ('longest', 'bottom', '')}
 def train(job, epochs=300):
     cfg, seed = job; name, alpha, opt = CONFIGS[cfg]; n = Net(name, alpha, opt); q = np.random.RandomState(seed); t0 = time.time()

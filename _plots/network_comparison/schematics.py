@@ -124,6 +124,7 @@ def draw(ax, c, color, group, varied=False):
     """The diagram for setup c, in the figure of the given group. varied: it stands for several setups that differ only in α, which is marked."""
     if group == 'longest': _setup(ax); _bars(ax, LAYERS[False], YC, YHEAD); _heads(ax, ALPHAS[c], YHEAD); return  # the original; for the others, layering_variants
     k = dict(class_weights=dict(class_weights=True), initial_weights=dict(weights=True), both=dict(class_weights=True, weights=True), dropout=dict(dropout=True),
+             dropout_class=dict(dropout=True, class_weights=True), dropout_initial=dict(dropout=True, weights=True), all_fixes=dict(dropout=True, class_weights=True, weights=True),
              carry=dict(pass_on=True), skip=dict(pass_on=True, unread_copy=True),
              signed_copy=dict(inputs_signed=True, biases='kept'), levels=dict(inputs_signed=True, pathway_signed=True, biases='cut'),
              levels_bias=dict(inputs_signed=True, pathway_signed=True, biases='kept'), no_bias=dict(biases='cut'),
