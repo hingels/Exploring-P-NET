@@ -178,7 +178,7 @@ details.sub { border-top: 1px solid var(--line); padding-top: 10px; }
 :is(details.sub, details.card) > summary::-webkit-details-marker { display: none; }
 :is(details.sub, details.card) > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 :is(details.sub, details.card)[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-:is(details.sub, details.card) > summary:hover :is(h3) { color: var(--accent); }
+:is(details.sub, details.card) > summary:hover :is(h2, h3) { color: var(--accent); }
 :is(details.sub, details.card) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 summary .sub-h { margin: 0; }
 .err-count { color: var(--err); font-size: .82rem; font-weight: 600; white-space: nowrap; }
@@ -224,8 +224,10 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
       All counts and edges below come from the repository's model code run against its data bundle. They match the parameter counts in the saved model summary exactly.</p>
   </header>
 
-  <section id="indices">
-    <h2>Array indices and shapes</h2>
+  <section>
+    <details class="sub">
+      <summary><h2 id="indices">Array indices and shapes</h2></summary>
+      <div class="sub-body">
     <p class="note">The equations on this page use the index rules of the <a href="https://claude.ai/artifact/7ewFDbHWLjA639uFKgPq3m">P-NET dependency graph</a>. Layers are numbered \(l = 0, \dots, 5\), with the input \(\mathbf{x} \equiv \mathbf{h}_{-1}\), and side heads \(m = 1, \dots, 6\): the \(m^{\text{th}}\) head reads \(\mathbf{h}_{m-1}\). Within one equation, an index takes the same value everywhere it appears — such as \(i_2\), whether it is written \(i_{l-1}\) with \(l=3\) or \(i_{m-1}\) with \(m=3\). A summed index is local to its sum. If an expression involving indices \(a\) and \(b\) (for example) is multiplied by \([a{=}b]\) — a Kronecker delta in Iverson bracket notation, equal to 1 if \(a=b\) or 0 otherwise — then every instance of the product for which \(a\neq b\) is zero.</p>
     <div class="scroll idx" id="index-table"></div>
     <script>
@@ -257,6 +259,8 @@ svg.arch a text { fill: var(--accent); text-decoration: underline; }
     }
     </script>
     <p class="note"><a href="#stored-weights">How P-NET stores the mask and weights</a> relates \(Q_l\) and \(\mathbf{w}_l\) to \(M_l\) and \(W_l\), and <a href="#param-count">Parameter count</a> gives the formula for \(N_l^{\text{params}}\). The sample index \(k\) is written only where samples are told apart, as in \(y[k]\).</p>
+      </div>
+    </details>
   </section>
 
   <section>
