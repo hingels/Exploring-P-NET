@@ -416,6 +416,9 @@ function build() {
   statusEl.hidden = true;
   renderer.on('scale', () => { resize(); renderer.rerender(); });
   renderer.run();
+  // on every window resize the renderer recenters by its own offset, which ignores this page's zoom and panning and
+  // throws the graph out of view; the page centers the graph itself (fit, keepCentered)
+  graphics.graphCenterChanged = () => {};
   // wrapped only now: VivaGraph replaces beginRender while run() initializes the WebGL canvas
   const begin = graphics.beginRender;
   graphics.beginRender = function () {
@@ -560,6 +563,18 @@ function centerOn(i) {
   cur.graphics.translateRel(w / 2 - q.x, h / 2 - q.y);
   cur.renderer.rerender();
 }
+// VivaGraph never resizes its canvas: do it whenever the box changes size, at the same zoom and with the same point
+// of the graph in the middle
+function keepCentered() {
+  const canvas = vivaEl.querySelector('canvas');
+  if (!cur || !canvas || !vivaEl.clientWidth || (canvas.width === vivaEl.offsetWidth && canvas.height === vivaEl.offsetHeight)) return;
+  const g = cur.graphics, mid = g.transformClientToGraphCoordinates({ x: canvas.width / 2, y: canvas.height / 2 });
+  g.updateSize();
+  const q = g.transformGraphToClientCoordinates({ x: mid.x, y: mid.y }), { w, h } = viewSize();
+  g.translateRel(w / 2 - q.x, h / 2 - q.y);
+  cur.renderer.rerender();
+}
+new ResizeObserver(keepCentered).observe(vivaEl);
 function scaleNow() { return cur ? cur.renderer.getTransform().scale : 1; }
 
 // ---------- overlay: labels for the selection, its neighbors and the hovered reaction ----------
