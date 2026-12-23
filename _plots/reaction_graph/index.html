@@ -137,7 +137,7 @@ header { display: flex; flex-direction: column; gap: 10px; }
       <output class="count" id="o-layout"></output>
     </div>
     <details class="help-box"><summary>About these settings</summary>
-      <p>Reaction order is Reactome's "preceding event": an arrow from the earlier reaction to the later one. A shared-entity arrow runs from reaction A to reaction B when a physical entity that A outputs is an input or catalyst of B. Entities are compartment-specific, as in Reactome, so "ATP [cytosol]" and "ATP [mitochondrial matrix]" are different entities. Very common entities would join most reactions to each other (ATP [cytosol] alone is an input of 1,134 reactions), so an entity only links reactions while it is used by at most the chosen number of reactions, as an input or catalyst and as an output; a link stays while at least one of its shared entities passes. With every entity allowed there would be about 183,000 shared-entity links; this page keeps the 37,004 that pass at 100. A reaction belongs to a top-level pathway when any pathway that directly contains it lies under that top-level pathway; 486 reactions lie under more than one and take the color of the first in the legend's order. Choosing a neighborhood view keeps the selected reaction and the reactions within that many links of it, in either direction. The layout is a force simulation that runs beside the drawing, so panning and zooming stay smooth while it works: links pull toward their link length, every reaction pushes every other away (repulsion), friction takes away part of each reaction's speed on every step, and a weak pull toward the center keeps separate clusters from drifting off. The forces scale with a temperature that falls from 1 to 0 over a few hundred steps, so the layout comes to rest; changing a physics setting or filter warms it up again, and Restart layout starts it from full temperature. A link's strength is divided by the smaller link count of its two reactions, so reactions with many links are not pulled around by each one. The page opens with positions settled in advance for the default settings. Drag a reaction to move it, drag the background to pan, and scroll to zoom. The arc center offset sets how far each arc's circle center sits from the middle of the straight line between its ends, as a multiple of that line's length; 0 draws straight lines.</p>
+      <p>Reaction order is Reactome's "preceding event": an arrow from the earlier reaction to the later one. A shared-entity arrow runs from reaction A to reaction B when a physical entity that A outputs is an input or catalyst of B. Entities are compartment-specific, as in Reactome, so "ATP [cytosol]" and "ATP [mitochondrial matrix]" are different entities. Very common entities would join most reactions to each other (ATP [cytosol] alone is an input of 1,134 reactions), so an entity only links reactions while it is used by at most the chosen number of reactions, as an input or catalyst and as an output; a link stays while at least one of its shared entities passes. With every entity allowed there would be about 183,000 shared-entity links; this page keeps the 37,004 that pass at 100. A reaction belongs to a top-level pathway when any pathway that directly contains it lies under that top-level pathway; 486 reactions lie under more than one and take the color of the first in the legend's order. When "Reactions" is set to one top-level pathway, the colors instead show which other top-level pathway each of its reactions is also in, if any; a reaction in several others takes the color of the first in the legend's order. Choosing a neighborhood view keeps the selected reaction and the reactions within that many links of it, in either direction. The layout is a force simulation that runs beside the drawing, so panning and zooming stay smooth while it works: links pull toward their link length, every reaction pushes every other away (repulsion), friction takes away part of each reaction's speed on every step, and a weak pull toward the center keeps separate clusters from drifting off. The forces scale with a temperature that falls from 1 to 0 over a few hundred steps, so the layout comes to rest; changing a physics setting or filter warms it up again, and Restart layout starts it from full temperature. A link's strength is divided by the smaller link count of its two reactions, so reactions with many links are not pulled around by each one. The page opens with positions settled in advance for the default settings. Drag a reaction to move it, drag the background to pan, and scroll to zoom. The arc center offset sets how far each arc's circle center sits from the middle of the straight line between its ends, as a multiple of that line's length; 0 draws straight lines.</p>
     </details>
   </fieldset>
 
@@ -166,7 +166,7 @@ const box = $('box'), vivaEl = $('viva'), overlay = $('overlay'), octx = overlay
 const ORDER = 1, MOL = 2;
 const S = { scope: -1, focus: 0, order: true, mol: true, uses: 20, iso: true, arc: 1 };
 let D = null, N = 0;            // data, number of reactions
-let colorTop = null;            // top-level pathway index -> palette slot (0-7) or 8 for other
+let colorTop = null;            // top-level pathway index -> palette slot (0-7) or 8 for other, with every reaction in scope
 let cur = null;                 // current view: { nodes: Int32Array, links: [{a,b,bits,m}], out, inn, graph, layout, graphics, renderer, program }
 let sel = null, hover = null, paused = false, follow = false;  // follow: keep the selection centered while the layout moves
 const pos = new Map();          // last known layout position of every reaction ever shown
@@ -308,12 +308,40 @@ function init(d) {
   colorTop = new Array(d.topNames.length).fill(8);
   byCount.slice(0, 8).forEach((t, k) => colorTop[t] = k);
   D.topCount = count; D.byCount = byCount;
-  D.slot = d.tops.map(ts => ts.length ? Math.min(...ts.map(t => colorTop[t])) : 8);
   for (let i = 0; i < N; i++) pos.set(i, { x: d.xy[2 * i], y: d.xy[2 * i + 1] });
   const sc = $('s-scope');
   sc.innerHTML = `<option value="-1">All ${fmt(N)} reactions</option>` + byCount.map(t => `<option value="${t}">${esc(d.topNames[t])} (${fmt(count[t])})</option>`).join('');
   D.lc = d.names.map((n, i) => [n.toLowerCase(), d.ids[i].toLowerCase()]);
   readColors(); readSettings(); build(); renderInspector();
+}
+
+// ---------- which color each reaction gets, and the legend's pathway entries ----------
+// With every reaction in scope, the eight largest top-level pathways have a color each. With one top-level pathway
+// in scope, every reaction belongs to it, so the colors tell apart the reactions that are only in it from those also
+// in another one: up to seven others get a color, those sharing the most reactions with it first.
+function assignColors() {
+  if (S.scope < 0) {
+    D.slot = D.tops.map(ts => ts.length ? Math.min(...ts.map(t => colorTop[t])) : 8);
+    D.key = D.byCount.slice(0, 8).map((t, k) => ({ slot: k, label: D.topNames[t] }));
+    D.key.push({ slot: 8, label: 'Other top-level pathways' });
+    return;
+  }
+  const shared = new Array(D.topNames.length).fill(0);
+  for (const ts of D.tops) if (ts.includes(S.scope)) for (const t of ts) if (t !== S.scope) shared[t]++;
+  const others = D.byCount.filter(t => shared[t]).sort((a, b) => shared[b] - shared[a]).slice(0, 7);
+  // the eight largest keep their usual colors; the rest take colors that are free in this view
+  const named = [S.scope, ...others], slotOf = new Map();
+  for (const t of named) if (colorTop[t] < 8) slotOf.set(t, colorTop[t]);
+  const used = new Set(slotOf.values()), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !used.has(k));
+  for (const t of named) if (!slotOf.has(t)) slotOf.set(t, free.shift());
+  D.slot = D.tops.map(ts => {
+    if (!ts.includes(S.scope)) return 8;  // not drawn
+    if (ts.length === 1) return slotOf.get(S.scope);
+    const t = others.find(o => ts.includes(o));
+    return t === undefined ? 8 : slotOf.get(t);
+  });
+  const name = D.topNames[S.scope];
+  D.key = [{ slot: slotOf.get(S.scope), label: name + ' only' }, ...others.map(t => ({ slot: slotOf.get(t), label: name + ' + ' + D.topNames[t] })), { slot: 8, label: name + ' + other top-level pathways' }];
 }
 
 // ---------- the view for the current settings ----------
@@ -363,6 +391,7 @@ function teardown() {
 
 function build() {
   teardown();
+  assignColors();
   const v = compute();
   const graph = Viva.Graph.graph();
   for (const i of v.nodes) graph.addNode(i, i);
@@ -656,12 +685,11 @@ function updateStats() {
 }
 // only colors that occur in the current graph get an entry
 function updateLegend() {
-  const slots = SLOTS(), shown = new Array(9).fill(0);
+  const shown = new Array(9).fill(0);
   if (cur) for (const i of cur.nodes) shown[D.slot[i]]++;
   const hasLink = bits => !!cur && cur.links.some(e => e.bits === bits);
   let html = '';
-  D.byCount.slice(0, 8).forEach((t, k) => { if (shown[k]) html += `<span><i class="sw" style="background:var(--s${k + 1})"></i>${esc(D.topNames[t])} <span class="mono">${fmt(shown[k])}</span></span>`; });
-  if (shown[8]) html += `<span><i class="sw" style="background:var(--other)"></i>Other top-level pathways <span class="mono">${fmt(shown[8])}</span></span>`;
+  for (const { slot, label } of D.key) if (shown[slot]) html += `<span><i class="sw" style="background:var(--${slot < 8 ? 's' + (slot + 1) : 'other'})"></i>${esc(label)} <span class="mono">${fmt(shown[slot])}</span></span>`;
   if (hasLink(ORDER)) html += '<span><i class="ln" style="color:var(--order)"></i>reaction order</span>';
   if (hasLink(MOL)) html += '<span><i class="ln" style="color:var(--mol)"></i>shared entity</span>';
   if (hasLink(ORDER | MOL)) html += '<span><i class="ln" style="color:var(--both)"></i>both</span>';
