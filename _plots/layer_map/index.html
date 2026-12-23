@@ -1338,7 +1338,7 @@ const ctx = cv.getContext('2d');
 let G = null, D = null, sel = null, hover = null, colors = {}, NETS = null, DR = null;
 // vertical view: zoom k and center c over the zoomed-out range base.lo..base.hi; horizontal view: zoom and center over column positions 0..1
 let view = { k: 1, c: 0.5 }, base = { lo: 0, hi: 1 }, vx = { k: 1, c: 0.5 };
-const TOP = 44, BOT = 12, PAD = 8, MAXK = 800, MAXKX = 20;
+const TOP0 = 44, BOT = 12, PAD = 8, MAXK = 800, MAXKX = 20;
 const S = { net: 'pnet', spacing: 'layer', hideDead: true, hideTrivial: false, repeats: false, arcF: 0.5, lw: 1, fade: false, multi: false, dropped: true, droppedPlain: false, added: true, order: false };
 // edge flags: 2 = added by the bug fix, 4 = a Reactome relation P-NET's masks drop (counted as an edge);
 // gene -> reaction edges: 16 input, 32 output, 64 catalyst (the gene's roles in the reaction)
@@ -1611,6 +1611,7 @@ function rebuild() {
 }
 
 // ---------- geometry ----------
+let TOP = TOP0;  // where the plot starts, below the column headers
 let W = 0, H = 0, colX = [], gap = 0, X0 = 18, XW = 1;
 function layoutX() {
   const n = Math.max(1, G ? G.L - 1 : 5);
@@ -1701,8 +1702,31 @@ function computeBase() {
   const spare = Math.max(0, avail - (b - a)) / 2;
   base = { lo: lo0 + (a - PAD - spare) / best, hi: lo0 + (b + PAD + spare) / best };
 }
+// Column headers: a layer's name, then its node count ("shown of total unit"), wrapped onto as many lines as the
+// space before the next column requires, in the largest font (11 to 8 px) whose longest piece fits that space.
+const HEAD_FONT = '"IBM Plex Mono", ui-monospace, monospace';
+function headers(gapPx) {
+  const parts = G.LN.map((_, l) => {
+    const shown = D.sorted[l].idx.length, total = G.names[l].length, unit = G.units && G.units[l] ? G.units[l] : l === 0 ? 'genes' : '';
+    return [...(shown < total ? [fmt(shown), 'of ' + fmt(total)] : [fmt(total)]), ...(unit ? [unit] : [])];
+  });
+  const room = gapPx - 7;  // the last column has free space to its right
+  let size = 11, fits = false;
+  for (; ; size--) {
+    ctx.font = `${size}px ${HEAD_FONT}`;
+    fits = parts.slice(0, -1).every(p => p.every(t => ctx.measureText(t).width <= room));
+    if (fits || size === 8) break;
+  }
+  const lines = parts.map((p, l) => {
+    const out = [];
+    for (const t of p) { const last = out.length - 1, joined = last >= 0 ? out[last] + ' ' + t : t; if (last >= 0 && (l === parts.length - 1 || ctx.measureText(joined).width <= room)) out[last] = joined; else out.push(t); }
+    return out;
+  });
+  return { size, fits, lines, rows: Math.max(...lines.map(x => x.length)) };
+}
 function refit() {
   if (!D || !W) return;
+  TOP = TOP0 + 13 * (headers(gap / vx.k).rows - 1);  // for the unzoomed columns, so zooming doesn't move the plot
   computeBase();
   if (view.k <= 1) { view.k = 1; view.c = (base.lo + base.hi) / 2; } else view.c = clampC(view.c);
   draw();
@@ -1773,13 +1797,18 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = colors.panel; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic';
+  const HD = headers(gap);
+  let free = -Infinity;  // on a very narrow plot, a header that would touch the one before it is left out until you zoom in
   G.LN.forEach((nm, l) => {
-    ctx.font = '500 12px "IBM Plex Mono", ui-monospace, monospace';
-    ctx.fillStyle = colors.ink; ctx.fillText(nm, colX[l] - 4, 18);
-    ctx.fillStyle = colors.muted; ctx.font = '11px "IBM Plex Mono", ui-monospace, monospace';
-    const shown = D.sorted[l].idx.length, total = G.names[l].length;
-    const unit = G.units && G.units[l] ? ' ' + G.units[l] : l === 0 ? ' genes' : '';
-    ctx.fillText((shown < total ? fmt(shown) + ' of ' : '') + fmt(total) + unit, colX[l] - 4, 33);
+    const x = colX[l] - 4;
+    ctx.font = `500 12px ${HEAD_FONT}`;
+    const nameW = ctx.measureText(nm).width;
+    ctx.font = `${HD.size}px ${HEAD_FONT}`;
+    const w = Math.max(nameW, ...HD.lines[l].map(t => ctx.measureText(t).width));
+    if (!HD.fits && x < free) return;
+    free = x + w + 5;
+    ctx.fillStyle = colors.muted; HD.lines[l].forEach((t, j) => ctx.fillText(t, x, 33 + 13 * j));
+    ctx.font = `500 12px ${HEAD_FONT}`; ctx.fillStyle = colors.ink; ctx.fillText(nm, x, 18);
   });
   ctx.save(); ctx.beginPath(); ctx.rect(0, TOP - 4, W, H - TOP + 4); ctx.clip();
   const ytop = TOP - 4, ybot = H, E = D.edges;
