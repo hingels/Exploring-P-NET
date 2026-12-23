@@ -654,16 +654,18 @@ function updateStats() {
   $('c-mol').textContent = S.mol ? fmt(cur.nMol) + ' links shown' : '';
   $('c-iso').textContent = fmt(cur.isolated) + ' reactions';
 }
+// only colors that occur in the current graph get an entry
 function updateLegend() {
   const slots = SLOTS(), shown = new Array(9).fill(0);
   if (cur) for (const i of cur.nodes) shown[D.slot[i]]++;
+  const hasLink = bits => !!cur && cur.links.some(e => e.bits === bits);
   let html = '';
-  D.byCount.slice(0, 8).forEach((t, k) => { html += `<span><i class="sw" style="background:var(--s${k + 1})"></i>${esc(D.topNames[t])} <span class="mono">${fmt(shown[k])}</span></span>`; });
-  html += `<span><i class="sw" style="background:var(--other)"></i>Other top-level pathways <span class="mono">${fmt(shown[8])}</span></span>`;
-  if (S.order) html += '<span><i class="ln" style="color:var(--order)"></i>reaction order</span>';
-  if (S.mol) html += '<span><i class="ln" style="color:var(--mol)"></i>shared entity</span>';
-  if (S.order && S.mol) html += '<span><i class="ln" style="color:var(--both)"></i>both</span>';
-  html += '<span>arrowheads, mid-arc, point from the earlier or producing reaction</span>';
+  D.byCount.slice(0, 8).forEach((t, k) => { if (shown[k]) html += `<span><i class="sw" style="background:var(--s${k + 1})"></i>${esc(D.topNames[t])} <span class="mono">${fmt(shown[k])}</span></span>`; });
+  if (shown[8]) html += `<span><i class="sw" style="background:var(--other)"></i>Other top-level pathways <span class="mono">${fmt(shown[8])}</span></span>`;
+  if (hasLink(ORDER)) html += '<span><i class="ln" style="color:var(--order)"></i>reaction order</span>';
+  if (hasLink(MOL)) html += '<span><i class="ln" style="color:var(--mol)"></i>shared entity</span>';
+  if (hasLink(ORDER | MOL)) html += '<span><i class="ln" style="color:var(--both)"></i>both</span>';
+  if (cur && cur.links.length) html += '<span>arrowheads, mid-arc, point from the earlier or producing reaction</span>';
   $('legend').innerHTML = html;
 }
 
